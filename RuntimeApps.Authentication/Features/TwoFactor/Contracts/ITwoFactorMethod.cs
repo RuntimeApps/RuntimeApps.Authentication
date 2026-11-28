@@ -26,6 +26,13 @@ public interface ITwoFactorMethod<TUser> where TUser : class {
     /// <summary>True when the user can currently complete a login challenge with this method.</summary>
     Task<bool> IsEnrolledAsync(TUser user, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// True when enrollment of this method can start for the user (for example, a delivery method needs a confirmed
+    /// email address or phone number). The framework checks it before <see cref="BeginEnrollmentAsync"/> and reports a
+    /// client error instead of failing. The default is true.
+    /// </summary>
+    Task<bool> CanEnrollAsync(TUser user, CancellationToken cancellationToken) => Task.FromResult(true);
+
     /// <summary>Starts enrollment and returns method-specific data for the client. Must fail if the user is already enrolled.</summary>
     Task<TwoFactorEnrollmentInfo> BeginEnrollmentAsync(TUser user, CancellationToken cancellationToken);
 
