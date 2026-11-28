@@ -22,6 +22,15 @@ public interface ITwoFactorChallengeStore<TKey> where TKey : IEquatable<TKey> {
     /// </summary>
     Task<bool> TryReserveAttemptAsync(TKey challengeId, int maxAttempts, DateTimeOffset now, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Counts one code delivery before it is sent. Succeeds only while the challenge is pending and unexpired, has
+    /// fewer than <paramref name="maxSends"/> deliveries, the challenge's last delivery is at least
+    /// <paramref name="cooldown"/> ago, and no other challenge of the same user was delivered to within
+    /// <paramref name="userCooldown"/>. The check and the update are one atomic step, so parallel requests cannot
+    /// exceed the limits. The delivery is spent whether or not sending later succeeds.
+    /// </summary>
+    Task<bool> TryReserveSendAsync(TKey challengeId, int maxSends, TimeSpan cooldown, TimeSpan userCooldown, DateTimeOffset now, CancellationToken cancellationToken = default);
+
     /// <summary>Marks a pending, unexpired challenge as completed. Returns false if it was already consumed, superseded or expired.</summary>
     Task<bool> TryConsumeAsync(TKey challengeId, DateTimeOffset now, CancellationToken cancellationToken = default);
 

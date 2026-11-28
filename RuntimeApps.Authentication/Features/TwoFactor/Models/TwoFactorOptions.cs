@@ -46,6 +46,18 @@ public sealed class TwoFactorOptions {
     /// <summary>Second-factor completion requests accepted per minute from one client IP address. Default 10.</summary>
     public int CompleteRequestsPerMinute { get; set; } = 10;
 
+    /// <summary>Most code deliveries (email, SMS) one login challenge can trigger. Default 3.</summary>
+    public int MaxSendsPerChallenge { get; set; } = 3;
+
+    /// <summary>Minimum time between two deliveries for the same challenge. Default 30 seconds.</summary>
+    public TimeSpan SendCooldown { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Minimum time between deliveries for the same user across different challenges, so repeated logins cannot
+    /// be used to flood an inbox or phone. Default 10 seconds; zero turns the check off.
+    /// </summary>
+    public TimeSpan UserSendCooldown { get; set; } = TimeSpan.FromSeconds(10);
+
     public void Validate() {
         if(string.IsNullOrWhiteSpace(Issuer) || Issuer.Length > 100 || Issuer.Contains(':') || Issuer.Any(char.IsControl))
             throw new InvalidOperationException("A two-factor issuer is required. It must be at most 100 characters and must not contain ':' or control characters.");
@@ -65,6 +77,12 @@ public sealed class TwoFactorOptions {
             throw new InvalidOperationException("The two-factor policy for external logins is not a valid value.");
         if(CompleteRequestsPerMinute is < 1 or > 1000)
             throw new InvalidOperationException("The two-factor completion request limit must be between 1 and 1000 per minute.");
+        if(MaxSendsPerChallenge is < 1 or > 10)
+            throw new InvalidOperationException("The two-factor code delivery limit per challenge must be between 1 and 10.");
+        if(SendCooldown < TimeSpan.FromSeconds(5) || SendCooldown > TimeSpan.FromMinutes(10))
+            throw new InvalidOperationException("The two-factor send cooldown must be between 5 seconds and 10 minutes.");
+        if(UserSendCooldown < TimeSpan.Zero || UserSendCooldown > TimeSpan.FromMinutes(10))
+            throw new InvalidOperationException("The two-factor per-user send cooldown must be between zero and 10 minutes.");
         if(CleanupBatchSize is < 1 or > 10000)
             throw new InvalidOperationException("The two-factor cleanup batch size must be between 1 and 10000.");
     }

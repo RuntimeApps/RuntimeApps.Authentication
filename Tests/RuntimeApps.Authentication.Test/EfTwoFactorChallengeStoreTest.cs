@@ -104,6 +104,73 @@ public class EfTwoFactorChallengeStoreTest {
         Assert.False(await fixture.Store.TryReserveAttemptAsync(superseded, 5, Now.AddSeconds(2), fixture.Token));
     }
 
+    private static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan UserCooldown = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task ReserveSend_IsBlockedByTheChallengeCooldown_AndAllowedAgainAfterIt() {
+        await using var fixture = await Fixture.CreateAsync();
+        var id = await CreateAndGetIdAsync(fixture, 10, "h");
+
+        Assert.True(await fixture.Store.TryReserveSendAsync(id, 5, Cooldown, UserCooldown, Now.AddSeconds(1), fixture.Token));
+        Assert.False(await fixture.Store.TryReserveSendAsync(id, 5, Cooldown, UserCooldown, Now.AddSeconds(20), fixture.Token));
+        Assert.True(await fixture.Store.TryReserveSendAsync(id, 5, Cooldown, UserCooldown, Now.AddSeconds(31), fixture.Token));
+
+        var stored = await fixture.Store.FindByHandleHashAsync("h", fixture.Token);
+        Assert.Equal(2, stored.SendCount);
+        Assert.Equal(Now.AddSeconds(31), stored.LastSentAt);
+    }
+
+    [Fact]
+    public async Task ReserveSend_StopsAtTheMaximumNumberOfSends() {
+        await using var fixture = await Fixture.CreateAsync();
+        var id = await CreateAndGetIdAsync(fixture, 10, "h");
+
+        Assert.True(await fixture.Store.TryReserveSendAsync(id, 2, TimeSpan.Zero, TimeSpan.Zero, Now.AddSeconds(1), fixture.Token));
+        Assert.True(await fixture.Store.TryReserveSendAsync(id, 2, TimeSpan.Zero, TimeSpan.Zero, Now.AddSeconds(2), fixture.Token));
+        Assert.False(await fixture.Store.TryReserveSendAsync(id, 2, TimeSpan.Zero, TimeSpan.Zero, Now.AddSeconds(3), fixture.Token));
+
+        Assert.Equal(2, (await fixture.Store.FindByHandleHashAsync("h", fixture.Token)).SendCount);
+    }
+
+    [Fact]
+    public async Task ReserveSend_UserCooldownSpansChallenges_ButNotOtherUsers() {
+        await using var fixture = await Fixture.CreateAsync();
+        var first = await CreateAndGetIdAsync(fixture, 10, "a");
+        var second = await CreateAndGetIdAsync(fixture, 10, "b");
+        var otherUser = await CreateAndGetIdAsync(fixture, 20, "c");
+
+        Assert.True(await fixture.Store.TryReserveSendAsync(first, 5, Cooldown, UserCooldown, Now.AddSeconds(1), fixture.Token));
+        Assert.False(await fixture.Store.TryReserveSendAsync(second, 5, Cooldown, UserCooldown, Now.AddSeconds(5), fixture.Token));
+        Assert.True(await fixture.Store.TryReserveSendAsync(otherUser, 5, Cooldown, UserCooldown, Now.AddSeconds(5), fixture.Token));
+        Assert.True(await fixture.Store.TryReserveSendAsync(second, 5, Cooldown, UserCooldown, Now.AddSeconds(12), fixture.Token));
+        Assert.Equal(1, (await fixture.Store.FindByHandleHashAsync("b", fixture.Token)).SendCount);
+    }
+
+    [Fact]
+    public async Task ReserveSend_ZeroUserCooldown_DisablesTheCrossChallengeCheck() {
+        await using var fixture = await Fixture.CreateAsync();
+        var first = await CreateAndGetIdAsync(fixture, 10, "a");
+        var second = await CreateAndGetIdAsync(fixture, 10, "b");
+
+        Assert.True(await fixture.Store.TryReserveSendAsync(first, 5, Cooldown, TimeSpan.Zero, Now.AddSeconds(1), fixture.Token));
+        Assert.True(await fixture.Store.TryReserveSendAsync(second, 5, Cooldown, TimeSpan.Zero, Now.AddSeconds(2), fixture.Token));
+    }
+
+    [Fact]
+    public async Task ReserveSend_IsRefusedForExpiredConsumedAndSupersededChallenges() {
+        await using var fixture = await Fixture.CreateAsync();
+        var expired = await CreateAndGetIdAsync(fixture, 10, "e", Now, TimeSpan.FromMinutes(1));
+        var consumed = await CreateAndGetIdAsync(fixture, 11, "c");
+        Assert.True(await fixture.Store.TryConsumeAsync(consumed, Now.AddSeconds(1), fixture.Token));
+        var superseded = await CreateAndGetIdAsync(fixture, 12, "s", Now);
+        await fixture.Store.CreateAsync(NewChallenge(12, "s2", Now.AddSeconds(1)), 1, fixture.Token);
+
+        Assert.False(await fixture.Store.TryReserveSendAsync(expired, 5, Cooldown, UserCooldown, Now.AddMinutes(2), fixture.Token));
+        Assert.False(await fixture.Store.TryReserveSendAsync(consumed, 5, Cooldown, UserCooldown, Now.AddSeconds(2), fixture.Token));
+        Assert.False(await fixture.Store.TryReserveSendAsync(superseded, 5, Cooldown, UserCooldown, Now.AddSeconds(2), fixture.Token));
+    }
+
     [Fact]
     public async Task Consume_SucceedsOnceOnly_AndNotAfterExpiryOrSupersede() {
         await using var fixture = await Fixture.CreateAsync();

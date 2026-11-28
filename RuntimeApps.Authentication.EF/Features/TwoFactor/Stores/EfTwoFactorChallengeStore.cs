@@ -109,6 +109,37 @@ public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChal
         return affected == 1;
     }
 
+    public async Task<bool> TryReserveSendAsync(TKey challengeId, int maxSends, TimeSpan cooldown, TimeSpan userCooldown, DateTimeOffset now, CancellationToken cancellationToken = default) {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxSends, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(cooldown, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(userCooldown, TimeSpan.Zero);
+        EnsureRelational();
+        var challengeThreshold = now - cooldown;
+        var userThreshold = now - userCooldown;
+
+        // One conditional update inside a serializable transaction: the per-user check reads other rows, so it must
+        // not interleave with a parallel reservation for the same user.
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () => {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var affected = await Challenges.Where(item =>
+                    item.Id.Equals(challengeId) &&
+                    item.Status == TwoFactorChallengeStatus.Pending &&
+                    item.ExpiresAt > now &&
+                    item.SendCount < maxSends &&
+                    (item.LastSentAt == null || item.LastSentAt <= challengeThreshold) &&
+                    !Challenges.Any(other => object.Equals(other.UserId, item.UserId) &&
+                                             !other.Id.Equals(item.Id) &&
+                                             other.LastSentAt != null &&
+                                             other.LastSentAt > userThreshold))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.SendCount, item => item.SendCount + 1)
+                    .SetProperty(item => item.LastSentAt, (DateTimeOffset?)now), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return affected == 1;
+        });
+    }
+
     public async Task<bool> TryConsumeAsync(TKey challengeId, DateTimeOffset now, CancellationToken cancellationToken = default) {
         EnsureRelational();
         var affected = await Challenges.Where(item =>

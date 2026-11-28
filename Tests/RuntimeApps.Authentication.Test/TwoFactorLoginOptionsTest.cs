@@ -85,4 +85,32 @@ public class TwoFactorLoginOptionsTest {
 
         Assert.Equal(TwoFactorExternalLoginPolicy.TrustProvider, options.ExternalLoginPolicy);
     }
+
+    [Fact]
+    public void SendLimits_DefaultToThreeSendsWithCooldowns() {
+        var options = new TwoFactorOptions { Issuer = "Acme" };
+
+        options.Validate();
+
+        Assert.Equal(3, options.MaxSendsPerChallenge);
+        Assert.Equal(TimeSpan.FromSeconds(30), options.SendCooldown);
+        Assert.Equal(TimeSpan.FromSeconds(10), options.UserSendCooldown);
+    }
+
+    [Theory]
+    [InlineData(0, 30, 10)]
+    [InlineData(11, 30, 10)]
+    [InlineData(3, 4, 10)]
+    [InlineData(3, 601, 10)]
+    [InlineData(3, 30, -1)]
+    [InlineData(3, 30, 601)]
+    public void SendLimits_RejectOutOfRangeValues(int maxSends, int cooldownSeconds, int userCooldownSeconds) =>
+        Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
+            Issuer = "Acme", MaxSendsPerChallenge = maxSends,
+            SendCooldown = TimeSpan.FromSeconds(cooldownSeconds), UserSendCooldown = TimeSpan.FromSeconds(userCooldownSeconds)
+        }.Validate());
+
+    [Fact]
+    public void UserSendCooldown_CanBeTurnedOff() =>
+        new TwoFactorOptions { Issuer = "Acme", UserSendCooldown = TimeSpan.Zero }.Validate();
 }
