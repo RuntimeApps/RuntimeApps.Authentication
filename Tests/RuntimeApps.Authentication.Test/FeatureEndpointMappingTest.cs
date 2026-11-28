@@ -239,7 +239,9 @@ public sealed class FeatureEndpointMappingTest {
     }
 
     private static RouteEndpoint MapManagementEndpoint(TestHost host, string suffix, string httpMethod) {
-        host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>();
+        // Map once per host, so several lookups on the same host do not see duplicated endpoints.
+        if(Endpoints(host).Length == 0)
+            host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>();
         return Endpoints(host).OfType<RouteEndpoint>().Single(e =>
             e.RoutePattern.RawText != null && e.RoutePattern.RawText.EndsWith(suffix, StringComparison.Ordinal) &&
             e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods.Contains(httpMethod) == true);
@@ -260,7 +262,7 @@ public sealed class FeatureEndpointMappingTest {
 
     [Fact]
     public void TwoFactorManagement_IsNotMappedWithoutTheFeature() {
-        using var host = CreateHost(includeVerificationDependencies: false);
+        using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
         host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>();
 
         Assert.DoesNotContain(Endpoints(host).OfType<RouteEndpoint>(), e => e.RoutePattern.RawText?.Contains("two-factor", StringComparison.Ordinal) == true);
@@ -686,7 +688,7 @@ public sealed class FeatureEndpointMappingTest {
         return (context.Response.StatusCode, await new StreamReader(response).ReadToEndAsync());
     }
 
-    private static TestHost CreateHost(bool includeVerificationDependencies, bool includeExternalProvider = false, bool includeTwoFactor = false, bool includeTwoFactorManagement = false) {
+    private static TestHost CreateHost(bool includeVerificationDependencies, bool includeExternalProvider = false, bool includeTwoFactor = false, bool includeTwoFactorManagement = false, bool includeAccountManagement = false) {
         var services = new ServiceCollection();
         services.AddLogging().AddProblemDetails();
         services.AddSingleton(Mock.Of<IRegistrationService<IdentityUser<int>, int>>());
@@ -694,14 +696,15 @@ public sealed class FeatureEndpointMappingTest {
         services.AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, TestUserDto>>());
         if(includeExternalProvider)
             services.AddSingleton<IExternalLoginProvider<IdentityUser<int>>>(Mock.Of<IExternalLoginProvider<IdentityUser<int>>>());
-        if(includeTwoFactorManagement) {
+        if(includeAccountManagement || includeTwoFactorManagement) {
             var users = new Mock<IUserManager<IdentityUser<int>>>();
             users.Setup(m => m.GetUserAsync(It.IsAny<System.Security.Claims.ClaimsPrincipal>())).ReturnsAsync(new IdentityUser<int> { Id = 7, UserName = "alice" });
             services.AddSingleton(users);
             services.AddSingleton(users.Object);
             services.AddSingleton(Mock.Of<IUserPasswordManager<IdentityUser<int>>>());
-            services.AddSingleton(Mock.Of<ITwoFactorManagementService<IdentityUser<int>>>());
         }
+        if(includeTwoFactorManagement)
+            services.AddSingleton(Mock.Of<ITwoFactorManagementService<IdentityUser<int>>>());
         if(includeTwoFactor || includeTwoFactorManagement) {
             if(includeTwoFactor)
                 services.AddSingleton(Mock.Of<ITwoFactorLoginService<IdentityUser<int>>>());
