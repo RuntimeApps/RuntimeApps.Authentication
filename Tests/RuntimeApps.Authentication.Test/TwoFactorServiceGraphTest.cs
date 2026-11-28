@@ -68,6 +68,28 @@ public class TwoFactorServiceGraphTest {
     }
 
     [Fact]
+    public async Task AdminReset_EndToEnd_TurnsTwoFactorOffAndRotatesTheAuthenticatorKey() {
+        var (provider, connection) = await BuildAsync();
+        await using var _ = provider;
+        await using var __ = connection;
+        using var scope = provider.CreateScope();
+        var sp = scope.ServiceProvider;
+        await sp.GetRequiredService<GraphDbContext>().Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        var users = sp.GetRequiredService<UserManager<IdentityUser<int>>>();
+        var user = new IdentityUser<int> { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(user, "Passw0rd!x")).Succeeded);
+        Assert.True((await users.ResetAuthenticatorKeyAsync(user)).Succeeded);
+        Assert.True((await users.SetTwoFactorEnabledAsync(user, true)).Succeeded);
+        var keyBefore = await users.GetAuthenticatorKeyAsync(user);
+
+        var result = await sp.GetRequiredService<IUserTwoFactorAdminService<IdentityUser<int>>>().ResetAsync(user, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.False(await users.GetTwoFactorEnabledAsync(user));
+        Assert.NotEqual(keyBefore, await users.GetAuthenticatorKeyAsync(user));
+    }
+
+    [Fact]
     public async Task DeveloperSuppliedManagementService_IsKept() {
         var custom = Mock.Of<ITwoFactorManagementService<IdentityUser<int>>>();
         var (provider, connection) = await BuildAsync(services => services.AddScoped(_ => custom));
