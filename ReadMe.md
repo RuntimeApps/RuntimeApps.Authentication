@@ -644,6 +644,23 @@ Calling `AddTwoFactorChallengeEntity<TKey>()` adds two tables, so create a migra
 
 As elsewhere, dates are stored as `bigint` with `DateTimeOffsetToBinaryConverter`, and `UserId` has no foreign key to your users table. Authenticator keys and the email enrollment marker live in Identity's own user-token table, so they need no schema change.
 
+### Security notes
+
+- **Defaults are fail-closed.** A user with 2FA on and no enrolled method cannot sign in (`RequireTwoFactor`), and an external login still needs the local second step (`RequireWhenEnabled`). Both settings are a weakening if you change them.
+- **Sessions are not revoked by self-service changes.** Turning 2FA on or off does not revoke JWTs or refresh tokens, and the library does not add security-stamp validation to cookie or JWT sessions. Identity normally rotates the security stamp when 2FA is turned on or off or the authenticator key changes, so codes and tokens tied to the stamp (email codes, password-reset link tokens) stop working at that point. If you need existing sessions to end, validate the stamp in your cookie setup or revoke refresh tokens yourself. The administrator reset does revoke refresh tokens.
+- **Request limiting is per process.** The built-in limiter is a fixed window per client IP address, kept in memory and shared by the login-completion, send, setup, confirm and disable endpoints. With several instances each one counts separately, and clients behind one proxy address share a bucket, so configure forwarded headers correctly and add a shared limiter at your gateway. Per-challenge attempt limits, send limits and the user's lockout are stored and do apply across instances.
+- **Someone with the password can trigger sends.** The first step proves the password, so an attacker who knows it can make the server deliver codes to the user, limited by `MaxSendsPerChallenge`, `SendCooldown`, `UserSendCooldown` and the per-IP limiter.
+- **Adding a delivery method repeats no second step at confirm.** The extra check happens at setup (password plus a current code). Guessing the confirm code is limited by the limiter and the user's lockout.
+- **`TrustProvider` removes the local second factor for external logins.** Use it only when you trust the provider's own account security.
+- **Never log codes.** Delivery methods receive the plain code, so keep it out of logs and traces.
+- **Retention must cover the code lifetime.** `UsedCodeRetention` has to be at least the longest time a code is accepted (nine minutes for the stock email and phone providers). Startup fails when it is shorter than a registered delivery method's `CodeValidity`.
+
+### Upgrade notes
+
+- Without `AddTwoFactor` nothing changes: no new services, endpoints, tables or options are required.
+- `IdentityUserDto<TKey>.TwoFactorEnabled` is only informational. Turning 2FA on or off must go through the two-factor endpoints so the enrollment markers and the flag stay consistent.
+- If you enable it, add the challenge entity and a migration, register the store, and schedule cleanup. Applications that expose `MapAdminUserApi` get the reset endpoint automatically; pass `mapTwoFactorReset: false` if you do not want it.
+
 ## Optional forgot-password API
 
 Password recovery is an optional feature. It reuses the verification-request store, protected verifier, sender, expiration, send limits, and one-time request consumption. It is mapped independently with \`MapPasswordRecoveryApi<TUser, TKey>()\` when you want to expose it.

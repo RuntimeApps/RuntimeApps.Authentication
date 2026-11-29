@@ -150,8 +150,9 @@ Endpoint | Success | Failures
 ## Things to know
 
 - **Behavior without `AddTwoFactor`:** nothing changes. No two-factor endpoints are mapped and login behaves as before.
-- **Security stamp:** the stock email codes are tied to the user's security stamp, and cookie sessions check it. JWTs and
-  refresh tokens are not revoked when a user changes their own 2FA settings; the admin reset does revoke refresh tokens.
+- **Sessions:** turning 2FA on or off does not revoke JWTs or refresh tokens, and the library does not add security-stamp
+  validation to sessions. Identity normally rotates the stamp on those changes, which invalidates stamp-bound codes. The
+  admin reset does revoke refresh tokens.
 - **Rate limiting:** the per-client limiter is in memory and shared by the login, setup, confirm and disable endpoints.
   Behind several instances, add a shared limiter at your gateway.
 - **External logins:** by default a user with 2FA must also answer the local second step after an external login
