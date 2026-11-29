@@ -652,6 +652,7 @@ As elsewhere, dates are stored as `bigint` with `DateTimeOffsetToBinaryConverter
 - **Someone with the password can trigger sends.** The first step proves the password, so an attacker who knows it can make the server deliver codes to the user, limited by `MaxSendsPerChallenge`, `SendCooldown`, `UserSendCooldown` and the per-IP limiter.
 - **Adding a delivery method repeats no second step at confirm.** The extra check happens at setup (password plus a current code). Guessing the confirm code is limited by the limiter and the user's lockout.
 - **`TrustProvider` removes the local second factor for external logins.** Use it only when you trust the provider's own account security.
+- **The used-code ledger stores only a hash.** The default `ITwoFactorCodeHasher` is SHA-256 over the user, method and code. Register your own implementation before `AddTwoFactor` (for example a keyed hash); it must be deterministic and return at most 64 characters. Short-lived entries are removed by cleanup.
 - **Never log codes.** Delivery methods receive the plain code, so keep it out of logs and traces.
 - **Retention must cover the code lifetime.** `UsedCodeRetention` has to be at least the longest time a code is accepted (nine minutes for the stock email and phone providers). Startup fails when it is shorter than a registered delivery method's `CodeValidity`.
 

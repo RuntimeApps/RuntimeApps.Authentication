@@ -15,7 +15,8 @@ public class TwoFactorManagementService<TUser, TKey>(
     TwoFactorReauthenticator<TUser> reauthenticator,
     ITwoFactorChallengeStore<TKey> challengeStore,
     IOptions<TwoFactorOptions> options,
-    TimeProvider timeProvider) : ITwoFactorManagementService<TUser>
+    TimeProvider timeProvider,
+    ITwoFactorCodeHasher codeHasher) : ITwoFactorManagementService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     public virtual async Task<TwoFactorStatus> GetStatusAsync(TUser user, CancellationToken cancellationToken = default) {
@@ -171,7 +172,7 @@ public class TwoFactorManagementService<TUser, TKey>(
         // Nothing is recorded yet, so honoring cancellation here cannot burn a valid code.
         cancellationToken.ThrowIfCancellationRequested();
         var now = timeProvider.GetUtcNow();
-        var hash = TwoFactorCodeHash.Compute(Convert.ToString(user.Id, CultureInfo.InvariantCulture), selected.Name, normalized);
+        var hash = codeHasher.Compute(Convert.ToString(user.Id, CultureInfo.InvariantCulture), selected.Name, normalized);
         if(!await challengeStore.TryMarkCodeUsedAsync(user.Id, selected.Name, hash, now, now + options.Value.UsedCodeRetention, cancellationToken)) {
             // A correct code that was already accepted is a replay, so it counts like a wrong code.
             await lockoutManager.AccessFailedAsync(user);

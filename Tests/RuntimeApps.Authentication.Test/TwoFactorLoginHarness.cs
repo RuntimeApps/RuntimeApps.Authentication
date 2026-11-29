@@ -42,7 +42,7 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
             Users.Object, Lockout.Object,
             new TwoFactorAccountEligibility<IdentityUser<int>, int>(Lockout.Object, Logins.Object, SignIn.Object,
                 Microsoft.Extensions.Options.Options.Create(new VerificationOptions())),
-            Issuer.Object, TwoFactor.Object);
+            Issuer.Object, TwoFactor.Object, new TwoFactorCodeHasher());
     }
 
     public static readonly DateTimeOffset Start = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);

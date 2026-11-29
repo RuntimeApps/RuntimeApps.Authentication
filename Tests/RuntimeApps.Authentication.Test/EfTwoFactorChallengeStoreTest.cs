@@ -17,6 +17,8 @@ namespace RuntimeApps.Authentication.Test;
 
 /// <summary>Relational (SQLite) tests for the two-factor challenge store, replay ledger and cleanup.</summary>
 public class EfTwoFactorChallengeStoreTest {
+    private static readonly TwoFactorCodeHasher Hasher = new();
+
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     // ---- challenges ----
@@ -349,9 +351,9 @@ public class EfTwoFactorChallengeStoreTest {
 
     [Fact]
     public void CodeHash_IsStableHexAndDoesNotContainTheCode() {
-        var hash = TwoFactorCodeHash.Compute("42", "authenticator", "123456");
+        var hash = Hasher.Compute("42", "authenticator", "123456");
 
-        Assert.Equal(hash, TwoFactorCodeHash.Compute("42", "authenticator", "123456"));
+        Assert.Equal(hash, Hasher.Compute("42", "authenticator", "123456"));
         Assert.Equal(64, hash.Length);
         Assert.Matches("^[0-9A-F]{64}$", hash);
         Assert.DoesNotContain("123456", hash);
@@ -359,19 +361,19 @@ public class EfTwoFactorChallengeStoreTest {
 
     [Fact]
     public void CodeHash_DiffersByUserMethodAndCode_AndCannotBeConfusedByDelimiters() {
-        var baseline = TwoFactorCodeHash.Compute("42", "authenticator", "123456");
+        var baseline = Hasher.Compute("42", "authenticator", "123456");
 
-        Assert.NotEqual(baseline, TwoFactorCodeHash.Compute("43", "authenticator", "123456"));
-        Assert.NotEqual(baseline, TwoFactorCodeHash.Compute("42", "sms", "123456"));
-        Assert.NotEqual(baseline, TwoFactorCodeHash.Compute("42", "authenticator", "123457"));
-        Assert.NotEqual(TwoFactorCodeHash.Compute("a|b", "c", "123456"), TwoFactorCodeHash.Compute("a", "b|c", "123456"));
+        Assert.NotEqual(baseline, Hasher.Compute("43", "authenticator", "123456"));
+        Assert.NotEqual(baseline, Hasher.Compute("42", "sms", "123456"));
+        Assert.NotEqual(baseline, Hasher.Compute("42", "authenticator", "123457"));
+        Assert.NotEqual(Hasher.Compute("a|b", "c", "123456"), Hasher.Compute("a", "b|c", "123456"));
     }
 
     [Fact]
     public void CodeHash_RejectsEmptyInput() {
-        Assert.Throws<ArgumentException>(() => TwoFactorCodeHash.Compute("", "authenticator", "123456"));
-        Assert.Throws<ArgumentException>(() => TwoFactorCodeHash.Compute("42", "", "123456"));
-        Assert.Throws<ArgumentException>(() => TwoFactorCodeHash.Compute("42", "authenticator", ""));
+        Assert.Throws<ArgumentException>(() => Hasher.Compute("", "authenticator", "123456"));
+        Assert.Throws<ArgumentException>(() => Hasher.Compute("42", "", "123456"));
+        Assert.Throws<ArgumentException>(() => Hasher.Compute("42", "authenticator", ""));
     }
 
     [Fact]

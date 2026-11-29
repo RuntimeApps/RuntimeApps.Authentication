@@ -19,7 +19,8 @@ public class TwoFactorLoginService<TUser, TKey>(
     IUserLockoutManager<TUser> lockoutManager,
     TwoFactorAccountEligibility<TUser, TKey> eligibility,
     IAuthenticationSessionIssuer<TUser> sessionIssuer,
-    IUserTwoFactorManager<TUser> twoFactorManager) : ITwoFactorLoginService<TUser>
+    IUserTwoFactorManager<TUser> twoFactorManager,
+    ITwoFactorCodeHasher codeHasher) : ITwoFactorLoginService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaxChallengeLength = 256;
@@ -105,7 +106,7 @@ public class TwoFactorLoginService<TUser, TKey>(
 
         // Nothing is consumed yet, so honoring cancellation here cannot burn a valid code.
         cancellationToken.ThrowIfCancellationRequested();
-        var codeHash = TwoFactorCodeHash.Compute(Convert.ToString(user.Id, CultureInfo.InvariantCulture), selected.Name, normalized);
+        var codeHash = codeHasher.Compute(Convert.ToString(user.Id, CultureInfo.InvariantCulture), selected.Name, normalized);
         if(!await challengeStore.TryMarkCodeUsedAsync(user.Id, selected.Name, codeHash, now, now + _options.UsedCodeRetention, cancellationToken)) {
             // A correct code that was already accepted is a replay, so it counts like a wrong code.
             await lockoutManager.AccessFailedAsync(user);

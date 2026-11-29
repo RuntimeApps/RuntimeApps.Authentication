@@ -62,7 +62,7 @@ public class TwoFactorManagementDisableTest {
     public async Task Disable_ACodeAlreadyUsedForLogin_CannotBeReplayed() {
         await using var h = await EnabledAsync();
         Assert.True(await h.Store.TryMarkCodeUsedAsync(h.User.Id, "authenticator",
-            RuntimeApps.Authentication.Features.TwoFactor.Services.TwoFactorCodeHash.Compute("7", "authenticator", "123456"),
+            new RuntimeApps.Authentication.Features.TwoFactor.Services.TwoFactorCodeHasher().Compute("7", "authenticator", "123456"),
             h.Clock.Now, h.Clock.Now.AddMinutes(10), h.Token));
 
         var result = await h.Service.DisableAsync(h.User, Request(), h.Token);

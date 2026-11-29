@@ -161,6 +161,22 @@ public class TwoFactorServiceGraphTest {
         Assert.Same(custom, scope.ServiceProvider.GetRequiredService<ITwoFactorManagementService<IdentityUser<int>>>());
     }
 
+    [Fact]
+    public async Task CodeHasher_DefaultsToSha256_AndADeveloperSuppliedOneIsKept() {
+        var (provider, connection) = await BuildAsync();
+        await using(provider) await using(connection) {
+            using var scope = provider.CreateScope();
+            Assert.IsType<TwoFactorCodeHasher>(scope.ServiceProvider.GetRequiredService<ITwoFactorCodeHasher>());
+        }
+
+        var custom = Mock.Of<ITwoFactorCodeHasher>();
+        var (customProvider, customConnection) = await BuildAsync(services => services.AddSingleton(custom));
+        await using var _ = customProvider;
+        await using var __ = customConnection;
+        using var customScope = customProvider.CreateScope();
+        Assert.Same(custom, customScope.ServiceProvider.GetRequiredService<ITwoFactorCodeHasher>());
+    }
+
     private sealed class GraphDbContext(DbContextOptions<GraphDbContext> options)
         : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int>(options) {
         protected override void OnModelCreating(ModelBuilder builder) {
