@@ -540,7 +540,7 @@ builder.Services.AddTwoFactorChallengeStore<ApplicationDbContext, int>();
 // Cleanup is scheduled by your application, never by the library (see the sample's TwoFactorCleanupWorker).
 ```
 
-Add the tables to your `DbContext` with `modelBuilder.AddTwoFactorChallengeEntity<int>()`. No in-memory production store is provided.
+Add the tables to your `DbContext` with `modelBuilder.AddTwoFactorChallengeEntity<int>()`. The EF store needs a relational provider (the EF Core in-memory provider is not supported), because its operations are atomic conditional updates. No in-memory production store is provided.
 
 The endpoints appear inside the Map calls you already use; there is nothing extra to map:
 
@@ -603,26 +603,26 @@ public sealed class EmailTwoFactorMethod(IUserTwoFactorManager<IdentityUser<int>
 .AddTwoFactorMethod<EmailTwoFactorMethod>()
 ```
 
-Codes come from the Identity token provider and are not stored. The stock email and phone providers use three-minute steps with two steps of tolerance, so a code can be accepted for up to about nine minutes; sending again inside the same window produces the same code. `CodeValidity` (default 9 minutes) must not exceed `UsedCodeRetention`, and the provider must be registered; startup fails otherwise. Other kinds of methods can implement `ITwoFactorMethod<TUser>` directly.
+Codes come from the Identity token provider and are not stored. The stock email and phone providers use three-minute steps with two steps of tolerance, so a code can be accepted for up to about nine minutes; sending again inside the same window produces the same code. `CodeValidity` (default 9 minutes) must not exceed `UsedCodeRetention`, and the provider must be registered; startup fails otherwise. Method names must match `^[a-z][a-z0-9_-]{0,31}$` and be unique; startup fails otherwise. Other kinds of methods can implement `ITwoFactorMethod<TUser>` directly.
 
 ### Options
 
-Bound from `Authentication:TwoFactor`:
+Bound from `Authentication:TwoFactor`. Values outside the allowed range fail startup validation:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `Issuer` | required | Application name shown in authenticator apps; must not contain `:` |
-| `ChallengeLifetime` | 5 minutes | How long a login challenge stays valid after the password step |
-| `MaxAttemptsPerChallenge` | 5 | Wrong codes accepted per challenge before it is invalidated |
+| `ChallengeLifetime` | 5 minutes | How long a login challenge stays valid after the password step (30 seconds to 15 minutes) |
+| `MaxAttemptsPerChallenge` | 5 | Wrong codes accepted per challenge before it is invalidated (1 to 10) |
 | `MaxPendingChallengesPerUser` | 5 | Open challenges per user; the oldest is superseded |
-| `UsedCodeRetention` | 10 minutes | How long an accepted code is remembered to reject replay (minimum 3 minutes) |
+| `UsedCodeRetention` | 10 minutes | How long an accepted code is remembered to reject replay (3 minutes to 1 day) |
 | `CleanupRetention` | 1 hour | How long after expiry a challenge row is kept |
-| `CleanupBatchSize` | 1000 | Rows deleted per cleanup call |
+| `CleanupBatchSize` | 1000 | Rows deleted per cleanup call (1 to 10000) |
 | `NoEnrolledMethodBehavior` | `RequireTwoFactor` | See below |
 | `ExternalLoginPolicy` | `RequireWhenEnabled` | See below |
-| `CompleteRequestsPerMinute` | 10 | Requests per minute per client IP on the login, setup, confirm and disable endpoints |
-| `MaxSendsPerChallenge` | 3 | Code deliveries one challenge can trigger |
-| `SendCooldown` | 30 seconds | Minimum time between deliveries for one challenge |
+| `CompleteRequestsPerMinute` | 10 | Requests per minute per client IP on the login, send, setup, confirm and disable endpoints (1 to 1000) |
+| `MaxSendsPerChallenge` | 3 | Code deliveries one challenge can trigger (1 to 10) |
+| `SendCooldown` | 30 seconds | Minimum time between deliveries for one challenge (5 seconds to 10 minutes) |
 | `UserSendCooldown` | 10 seconds | Minimum time between deliveries for one user across challenges (0 turns it off) |
 
 **`NoEnrolledMethodBehavior`:** what login does when a user's 2FA flag is on but no method is enrolled. `RequireTwoFactor` (default) fails closed: login returns the second-step response with an empty method list and the user cannot sign in until an administrator resets 2FA. `AllowSignIn` signs the user in with the password alone, which weakens 2FA for every such account.

@@ -13,7 +13,7 @@ File | Usage
 
 ## Run it
 
-1. Set the JWT signing key (at least 32 characters) in user secrets or an environment variable:
+1. Set the JWT signing key (a long random value; 32 or more characters is recommended) in user secrets or an environment variable:
    `dotnet user-secrets set "Authentication:Jwt:SigningKey" "<a long random value>"`
 2. Start an SMTP server that accepts mail on `localhost:1025` (for example MailHog or smtp4dev). The sample sends
    registration codes and email second-factor codes through it. Change `Authentication:Verification:Smtp` to use another server.
@@ -153,7 +153,7 @@ Endpoint | Success | Failures
 - **Sessions:** turning 2FA on or off does not revoke JWTs or refresh tokens, and the library does not add security-stamp
   validation to sessions. Identity normally rotates the stamp on those changes, which invalidates stamp-bound codes. The
   admin reset does revoke refresh tokens.
-- **Rate limiting:** the per-client limiter is in memory and shared by the login, setup, confirm and disable endpoints.
+- **Rate limiting:** the per-client limiter is in memory and shared by the login, send, setup, confirm and disable endpoints.
   Behind several instances, add a shared limiter at your gateway.
 - **External logins:** by default a user with 2FA must also answer the local second step after an external login
   (`ExternalLoginPolicy.RequireWhenEnabled`). `TrustProvider` skips it, which is only appropriate when you trust the provider's own 2FA.
