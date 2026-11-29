@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
@@ -120,6 +122,8 @@ public class UserTwoFactorAdminTest {
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);
     }
 
+    public sealed class AdminDto { }
+
     private sealed class EndpointFixture {
         public Mock<IUserManager<IdentityUser<int>>> Users { get; } = new();
         public Mock<IUserTwoFactorAdminService<IdentityUser<int>>> Admin { get; } = new();
@@ -129,15 +133,20 @@ public class UserTwoFactorAdminTest {
             var services = new ServiceCollection();
             services.AddLogging().AddProblemDetails();
             services.AddSingleton(Users.Object);
+            services.AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, AdminDto>>());
             if(registerAdmin)
                 services.AddSingleton(Admin.Object);
             Provider = services.BuildServiceProvider();
         }
 
-        public RouteEndpoint Map() {
+        public static IReadOnlyList<RouteEndpoint> ResetEndpoints(Builder builder) =>
+            builder.DataSources.SelectMany(s => s.Endpoints).OfType<RouteEndpoint>()
+                .Where(e => e.RoutePattern.RawText != null && e.RoutePattern.RawText.EndsWith("{userId}/two-factor", StringComparison.Ordinal)).ToList();
+
+        public RouteEndpoint MapStandalone(string policy = null) {
             var builder = new Builder(Provider);
-            builder.MapUserTwoFactorAdminApi<IdentityUser<int>>();
-            return builder.DataSources.SelectMany(s => s.Endpoints).OfType<RouteEndpoint>().Single();
+            builder.MapAdminTwoFactorApi<IdentityUser<int>>(policy);
+            return Assert.Single(ResetEndpoints(builder));
         }
 
         public async Task<int> DeleteAsync(RouteEndpoint endpoint, string userId) {
@@ -157,7 +166,7 @@ public class UserTwoFactorAdminTest {
         f.Users.Setup(u => u.FindByIdAsync("7")).ReturnsAsync(user);
         f.Admin.Setup(a => a.ResetAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(new Result());
 
-        var status = await f.DeleteAsync(f.Map(), "7");
+        var status = await f.DeleteAsync(f.MapStandalone(), "7");
 
         Assert.Equal(StatusCodes.Status204NoContent, status);
         f.Admin.Verify(a => a.ResetAsync(user, It.IsAny<CancellationToken>()), Times.Once);
@@ -168,39 +177,84 @@ public class UserTwoFactorAdminTest {
         var f = new EndpointFixture();
         f.Users.Setup(u => u.FindByIdAsync("99")).ReturnsAsync((IdentityUser<int>)null);
 
-        var status = await f.DeleteAsync(f.Map(), "99");
+        var status = await f.DeleteAsync(f.MapStandalone(), "99");
 
         Assert.Equal(StatusCodes.Status404NotFound, status);
         f.Admin.Verify(a => a.ResetAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void Endpoint_RouteAndMethod_AreDeleteUserIdTwoFactor_AndCarryNoAuthorizationOfTheirOwn() {
-        var endpoint = new EndpointFixture().Map();
+    public void Endpoint_IsDeleteOnAdminUsers_AndRequiresTheAdministratorRoleByDefault() {
+        var endpoint = new EndpointFixture().MapStandalone();
 
-        Assert.Equal("{userId}/two-factor", endpoint.RoutePattern.RawText.TrimStart('/'));
+        Assert.Equal("/admin/users/{userId}/two-factor", "/" + endpoint.RoutePattern.RawText.TrimStart('/'));
         Assert.Contains("DELETE", endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
-        // Authorization is the caller's job (documented); an unprotected group would expose it.
-        Assert.Empty(endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>());
+        var authorize = Assert.Single(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
+        Assert.Equal("Administrator", authorize.Roles);
+        Assert.Null(authorize.Policy);
     }
 
     [Fact]
-    public void Endpoint_InheritsAuthorizationFromTheGroupItIsMappedOn() {
-        var f = new EndpointFixture();
-        var builder = new Builder(f.Provider);
-        builder.MapGroup("api/user").RequireAuthorization("AdminPolicy").MapUserTwoFactorAdminApi<IdentityUser<int>>();
+    public void Endpoint_WithANamedPolicy_RequiresThatPolicyInsteadOfTheRole() {
+        var endpoint = new EndpointFixture().MapStandalone("TwoFactorAdmin");
 
-        var endpoint = builder.DataSources.SelectMany(s => s.Endpoints).OfType<RouteEndpoint>().Single();
-
-        Assert.Contains(endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>(), a => a.Policy == "AdminPolicy");
+        var authorize = Assert.Single(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
+        Assert.Equal("TwoFactorAdmin", authorize.Policy);
+        Assert.Null(authorize.Roles);
     }
 
     [Fact]
     public void Endpoint_WithoutTheTwoFactorServices_FailsAtMapTime() {
         var f = new EndpointFixture(registerAdmin: false);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => new Builder(f.Provider).MapUserTwoFactorAdminApi<IdentityUser<int>>());
+        var ex = Assert.Throws<InvalidOperationException>(() => new Builder(f.Provider).MapAdminTwoFactorApi<IdentityUser<int>>());
 
         Assert.Contains("AddTwoFactor", ex.Message);
+    }
+
+    // ---- MapAdminUserApi integration ----
+
+    [Fact]
+    public void MapAdminUserApi_MapsTheResetInsideItsAuthorizedGroup_WhenTwoFactorIsRegistered() {
+        var f = new EndpointFixture();
+        var builder = new Builder(f.Provider);
+
+        builder.MapAdminUserApi<IdentityUser<int>, AdminDto, int>();
+
+        var reset = Assert.Single(EndpointFixture.ResetEndpoints(builder));
+        var authorize = Assert.Single(reset.Metadata.GetOrderedMetadata<IAuthorizeData>());
+        Assert.Equal("Administrator", authorize.Roles);
+    }
+
+    [Fact]
+    public void MapAdminUserApi_WithAPolicy_AppliesItToTheReset() {
+        var f = new EndpointFixture();
+        var builder = new Builder(f.Provider);
+
+        builder.MapAdminUserApi<IdentityUser<int>, AdminDto, int>("Admin");
+
+        var reset = Assert.Single(EndpointFixture.ResetEndpoints(builder));
+        Assert.Equal("Admin", Assert.Single(reset.Metadata.GetOrderedMetadata<IAuthorizeData>()).Policy);
+    }
+
+    [Fact]
+    public void MapAdminUserApi_CanOptOutOfTheReset() {
+        var f = new EndpointFixture();
+        var builder = new Builder(f.Provider);
+
+        builder.MapAdminUserApi<IdentityUser<int>, AdminDto, int>(mapTwoFactorReset: false);
+
+        Assert.Empty(EndpointFixture.ResetEndpoints(builder));
+    }
+
+    [Fact]
+    public void MapAdminUserApi_WithoutTwoFactor_MapsNoResetAndDoesNotFail() {
+        var f = new EndpointFixture(registerAdmin: false);
+        var builder = new Builder(f.Provider);
+
+        builder.MapAdminUserApi<IdentityUser<int>, AdminDto, int>();
+
+        Assert.Empty(EndpointFixture.ResetEndpoints(builder));
+        Assert.NotEmpty(builder.DataSources.SelectMany(s => s.Endpoints));
     }
 }

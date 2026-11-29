@@ -15,6 +15,7 @@ using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Models;
+using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
@@ -208,12 +209,19 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
         }
 
         /// <summary>
-        /// Maps an administrator-only endpoint for creating users that are already email-confirmed.
-        /// No authentication token is issued by this endpoint.
+        /// Maps administrator-only user endpoints: creating users that are already email-confirmed (no authentication
+        /// token is issued), and, when <c>AddTwoFactor</c> is registered, <c>DELETE admin/users/{userId}/two-factor</c>,
+        /// which removes the second factor from a user's account (see <c>MapAdminTwoFactorApi</c>). Everything in the
+        /// group requires the <c>Administrator</c> role, or the named <paramref name="authorizationPolicy"/>.
         /// </summary>
+        /// <param name="mapTwoFactorReset">
+        /// Set to false to leave the two-factor reset out, for example to expose it under a different route group with
+        /// <c>MapAdminTwoFactorApi</c>. It is not mapped when two-factor is not registered.
+        /// </param>
         public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(
             this IEndpointRouteBuilder endpoints,
-            string authorizationPolicy = null)
+            string authorizationPolicy = null,
+            bool mapTwoFactorReset = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {
@@ -252,6 +260,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden);
+
+            if(mapTwoFactorReset && serviceAvailability.IsService(typeof(IUserTwoFactorAdminService<TUser>)))
+                AdminTwoFactorApiEndpointRouteBuilderExtensions.MapTwoFactorReset<TUser>(routeGroup);
 
             return endpoints;
         }
