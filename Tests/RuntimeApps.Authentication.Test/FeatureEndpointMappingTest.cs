@@ -524,6 +524,102 @@ public sealed class FeatureEndpointMappingTest {
 
     private const string TwoFactorBody = "{\"Challenge\":\"handle\",\"Method\":\"authenticator\",\"Code\":\"123456\"}";
 
+    private static RouteEndpoint MapTwoFactorSend(TestHost host) {
+        host.Endpoints.MapAuthenticationApi<IdentityUser<int>, TestUserDto, int>();
+        return Endpoints(host).OfType<RouteEndpoint>().Single(e => e.RoutePattern.RawText != null && e.RoutePattern.RawText.EndsWith("login/two-factor/send", StringComparison.Ordinal));
+    }
+
+    private const string SendBody = "{\"Challenge\":\"handle\",\"Method\":\"email\"}";
+
+    [Fact]
+    public void TwoFactorSend_IsNotMappedWithoutTheFeature() {
+        using var host = CreateHost(includeVerificationDependencies: false);
+        host.Endpoints.MapAuthenticationApi<IdentityUser<int>, TestUserDto, int>();
+
+        Assert.DoesNotContain(Endpoints(host).OfType<RouteEndpoint>(), e => e.RoutePattern.RawText != null && e.RoutePattern.RawText.EndsWith("login/two-factor/send", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TwoFactorSend_IsMappedAnonymouslyAndDeclaresItsResponses() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+
+        var endpoint = MapTwoFactorSend(host);
+
+        Assert.NotNull(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+        var codes = endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>().Select(m => m.StatusCode).ToArray();
+        foreach(var expected in new[] { 204, 400, 401, 429 })
+            Assert.Contains(expected, codes);
+    }
+
+    [Fact]
+    public async Task TwoFactorSend_WhenSent_Returns204WithNoBody() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+        var endpoint = MapTwoFactorSend(host);
+        TwoFactorService(host).Setup(s => s.SendCodeAsync("handle", "email", It.IsAny<CancellationToken>())).ReturnsAsync(TwoFactorSendOutcome.Sent);
+
+        var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, SendBody);
+
+        Assert.Equal(StatusCodes.Status204NoContent, response.Status);
+        Assert.Empty(response.Body);
+    }
+
+    [Fact]
+    public async Task TwoFactorSend_WhenRejected_ReturnsTheSameSanitized401AsLogin() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+        var endpoint = MapTwoFactorSend(host);
+        TwoFactorService(host).Setup(s => s.SendCodeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(TwoFactorSendOutcome.Rejected);
+
+        var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, SendBody);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.Status);
+        using var json = System.Text.Json.JsonDocument.Parse(response.Body);
+        Assert.Equal("authentication_failed", json.RootElement.GetProperty("code").GetString());
+        Assert.DoesNotContain("handle", response.Body);
+    }
+
+    [Fact]
+    public async Task TwoFactorSend_WhenThrottled_Returns429WithRetryAfter() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+        var endpoint = MapTwoFactorSend(host);
+        TwoFactorService(host).Setup(s => s.SendCodeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(TwoFactorSendOutcome.Throttled);
+        HttpContext captured = null;
+
+        var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, SendBody, context => captured = context);
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, response.Status);
+        Assert.Equal("30", captured!.Response.Headers.RetryAfter.ToString());
+    }
+
+    [Theory]
+    [InlineData("{\"Challenge\":\"\",\"Method\":\"email\"}")]
+    [InlineData("{\"Challenge\":\"handle\",\"Method\":\" \"}")]
+    [InlineData("{\"Challenge\":\"handle\"}")]
+    public async Task TwoFactorSend_MissingField_Returns400WithoutCallingTheService(string body) {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+        var endpoint = MapTwoFactorSend(host);
+        var service = TwoFactorService(host);
+
+        var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, body);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, response.Status);
+        Assert.Contains("InvalidTwoFactorLogin", response.Body);
+        service.Verify(s => s.SendCodeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TwoFactorSend_WhenTheClientIsThrottled_Returns429BeforeAnyWork() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+        var endpoint = MapTwoFactorSend(host);
+        var service = TwoFactorService(host);
+        Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<ITwoFactorRequestLimiter>())
+            .Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+
+        var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, SendBody);
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, response.Status);
+        service.Verify(s => s.SendCodeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public void TwoFactorLogin_IsNotMappedWithoutTheFeature() {
         using var host = CreateHost(includeVerificationDependencies: false);

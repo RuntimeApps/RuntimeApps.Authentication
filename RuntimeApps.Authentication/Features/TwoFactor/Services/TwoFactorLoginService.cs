@@ -119,6 +119,38 @@ public class TwoFactorLoginService<TUser, TKey>(
         return new Result<TUser, Token>(user, token);
     }
 
+    /// <remarks>
+    /// Every rejection happens before the send is reserved, so only a deliverable request consumes the limits. The
+    /// code never appears in the result or in logs; it only travels through the method's delivery channel.
+    /// </remarks>
+    public virtual async Task<TwoFactorSendOutcome> SendCodeAsync(string challenge, string method, CancellationToken cancellationToken = default) {
+        cancellationToken.ThrowIfCancellationRequested();
+        if(string.IsNullOrWhiteSpace(challenge) || challenge.Length > MaxChallengeLength ||
+           string.IsNullOrWhiteSpace(method) || method.Length > MaxMethodLength)
+            return TwoFactorSendOutcome.Rejected;
+
+        var now = timeProvider.GetUtcNow();
+        var stored = await challengeStore.FindByHandleHashAsync(VerificationHandle.ComputeHash(challenge), cancellationToken);
+        if(stored == null || stored.Status != TwoFactorChallengeStatus.Pending || stored.ExpiresAt <= now)
+            return TwoFactorSendOutcome.Rejected;
+
+        var user = await userManager.FindByIdAsync(Convert.ToString(stored.UserId, CultureInfo.InvariantCulture));
+        if(!await eligibility.IsEligibleAsync(user, cancellationToken))
+            return TwoFactorSendOutcome.Rejected;
+
+        var selected = methods.FirstOrDefault(item => string.Equals(item.Name, method, StringComparison.OrdinalIgnoreCase));
+        if(selected == null || !selected.IsDeliveryBased || !await selected.IsEnrolledAsync(user, cancellationToken))
+            return TwoFactorSendOutcome.Rejected;
+
+        // Nothing is reserved yet, so honoring cancellation here cannot waste a send.
+        cancellationToken.ThrowIfCancellationRequested();
+        if(!await challengeStore.TryReserveSendAsync(stored.Id, _options.MaxSendsPerChallenge, _options.SendCooldown, _options.UserSendCooldown, now, cancellationToken))
+            return TwoFactorSendOutcome.Throttled;
+
+        await selected.SendChallengeAsync(user, cancellationToken);
+        return TwoFactorSendOutcome.Sent;
+    }
+
     protected static Result<TUser, Token> AuthenticationFailed() =>
         new(ResultCode.BadRequest, Result.CreateErrors("AuthenticationFailed", "The code is incorrect or the sign-in attempt has expired."));
 }

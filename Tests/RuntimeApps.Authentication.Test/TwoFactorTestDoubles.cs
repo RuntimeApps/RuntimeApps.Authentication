@@ -46,7 +46,14 @@ public sealed class FakeTwoFactorMethod(string name, bool deliveryBased = false)
         return Task.FromResult(code == ValidCode);
     }
 
-    public Task SendChallengeAsync(IdentityUser<int> user, CancellationToken cancellationToken) => Task.CompletedTask;
+    public int SendCalls { get; private set; }
+    public Exception SendException { get; set; }
+
+    public Task SendChallengeAsync(IdentityUser<int> user, CancellationToken cancellationToken) {
+        SendCalls++;
+        if(SendException != null) throw SendException;
+        return Task.CompletedTask;
+    }
 
     public Task<bool> VerifyAsync(IdentityUser<int> user, string code, CancellationToken cancellationToken) {
         VerifyCalls++;

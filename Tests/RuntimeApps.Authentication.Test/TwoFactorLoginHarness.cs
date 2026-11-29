@@ -38,7 +38,7 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
             .ReturnsAsync(new Token { AuthenticationToken = "access-token" });
 
         Service = new TwoFactorLoginService<IdentityUser<int>, int>(
-            Store, [Authenticator], Microsoft.Extensions.Options.Options.Create(Options), Clock,
+            Store, [Authenticator, Email], Microsoft.Extensions.Options.Options.Create(Options), Clock,
             Users.Object, Lockout.Object,
             new TwoFactorAccountEligibility<IdentityUser<int>, int>(Lockout.Object, Logins.Object, SignIn.Object,
                 Microsoft.Extensions.Options.Options.Create(new VerificationOptions())),
@@ -51,6 +51,8 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
     public bool UserExists { get; set; } = true;
     public bool LockedOut { get; set; }
     public FakeTwoFactorMethod Authenticator { get; } = new("authenticator") { ValidCode = "123456" };
+    /// <summary>A delivery-based method. Not enrolled by default, so tests that do not use it are unaffected.</summary>
+    public FakeTwoFactorMethod Email { get; } = new("email", deliveryBased: true) { Enrolled = false, ValidCode = "654321" };
     public TestClock Clock { get; } = new(Start);
     public TwoFactorOptions Options { get; }
     public Mock<IUserManager<IdentityUser<int>>> Users { get; } = new();
@@ -77,6 +79,9 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
 
     public Task<Result<IdentityUser<int>, Token>> CompleteAsync(string challenge, string code = "123456", string method = "authenticator") =>
         Service.CompleteAsync(challenge, method, code, Token);
+
+    public Task<TwoFactorSendOutcome> SendAsync(string challenge, string method = "email") =>
+        Service.SendCodeAsync(challenge, method, Token);
 
     public void VerifyNoSessionWasIssued() =>
         Issuer.Verify(i => i.IssueAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);

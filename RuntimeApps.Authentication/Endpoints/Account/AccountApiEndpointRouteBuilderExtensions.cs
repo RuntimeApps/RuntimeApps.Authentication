@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
@@ -86,6 +87,29 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return TypedResults.Ok(MapResult<TUser, TUserDto, TKey>(result, mapper));
                 }).WithName("Authentication_LoginTwoFactor").WithTags("Authentication").WithSummary("Complete a login with a second factor")
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status429TooManyRequests);
+
+                routeGroup.MapPost("login/two-factor/send", async Task<IResult> ([FromBody] TwoFactorSendModel request, ITwoFactorLoginService<TUser> twoFactorLogin, ITwoFactorRequestLimiter requestLimiter, IOptions<TwoFactorOptions> twoFactorOptions, HttpContext context) => {
+                    // Same per-client throttle as completing a login, applied before any work.
+                    if(!await requestLimiter.IsAllowedAsync(context, context.RequestAborted))
+                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    if(string.IsNullOrWhiteSpace(request?.Challenge) || string.IsNullOrWhiteSpace(request.Method))
+                        return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorLogin", "Challenge and method are required.");
+                    var outcome = await twoFactorLogin.SendCodeAsync(request.Challenge, request.Method, context.RequestAborted);
+                    switch(outcome) {
+                        case TwoFactorSendOutcome.Sent:
+                            return TypedResults.NoContent();
+                        case TwoFactorSendOutcome.Throttled:
+                            context.Response.Headers.RetryAfter = ((int)Math.Ceiling(twoFactorOptions.Value.SendCooldown.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                        default:
+                            // Unknown or used challenge, ineligible account, unknown or unenrolled method: all look the same.
+                            return PublicErrorFactory.CreateTwoFactorLoginFailure();
+                    }
+                }).WithName("Authentication_SendTwoFactorCode").WithTags("Authentication").WithSummary("Deliver a second-factor code (email, SMS) for a pending login")
+                  .Produces(StatusCodes.Status204NoContent)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .ProducesProblem(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status429TooManyRequests);
