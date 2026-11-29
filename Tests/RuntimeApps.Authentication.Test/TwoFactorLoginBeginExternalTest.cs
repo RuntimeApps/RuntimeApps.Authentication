@@ -30,7 +30,7 @@ public class TwoFactorLoginBeginExternalTest {
                 new TwoFactorAccountEligibility<IdentityUser<int>, int>(
                     Mock.Of<IUserLockoutManager<IdentityUser<int>>>(), Mock.Of<IUserLoginManager<IdentityUser<int>>>(),
                     Mock.Of<ISignInManager<IdentityUser<int>>>(), Microsoft.Extensions.Options.Options.Create(new VerificationOptions())),
-                Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>(), TwoFactor.Object);
+                Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>(), TwoFactor.Object, new TwoFactorCodeHasher());
 
         public void VerifyNoChallengeCreated() =>
             Store.Verify(s => s.CreateAsync(It.IsAny<TwoFactorChallenge<int>>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);

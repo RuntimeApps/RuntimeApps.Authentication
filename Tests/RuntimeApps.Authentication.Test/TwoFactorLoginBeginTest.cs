@@ -32,7 +32,7 @@ public class TwoFactorLoginBeginTest {
                     Mock.Of<ISignInManager<IdentityUser<int>>>(),
                     Microsoft.Extensions.Options.Options.Create(new RuntimeApps.Authentication.Features.Verification.Models.VerificationOptions())),
                 Mock.Of<RuntimeApps.Authentication.Features.Account.Contracts.IAuthenticationSessionIssuer<IdentityUser<int>>>(),
-                Mock.Of<IUserTwoFactorManager<IdentityUser<int>>>());
+                Mock.Of<IUserTwoFactorManager<IdentityUser<int>>>(), new TwoFactorCodeHasher());
     }
 
     [Fact]
