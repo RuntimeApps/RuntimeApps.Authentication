@@ -202,7 +202,7 @@ public class TwoFactorManagementDisableTest {
         await using var h = await TwoFactorManagementHarness.CreateAsync();
         h.LockedOut = true;
 
-        var result = await h.Service.BeginSetupAsync(h.User, "authenticator", new TwoFactorReauthenticationModel { CurrentPassword = "password" }, h.Token);
+        var result = await h.Service.BeginSetupAsync(h.User, "authenticator", new TwoFactorSetupModel { CurrentPassword = "password" }, h.Token);
 
         Assert.Equal(ResultCode.Locked, result.Code);
         Assert.Equal(0, h.Authenticator.BeginCalls);

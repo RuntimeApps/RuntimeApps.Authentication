@@ -303,7 +303,7 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorSetup_Success_Returns200WithNoStoreHeaders() {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactorManagement: true);
         var endpoint = MapManagementEndpoint(host, "two-factor/methods/{method}/setup", "POST");
-        ManagementService(host).Setup(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), "authenticator", It.IsAny<TwoFactorReauthenticationModel>(), It.IsAny<CancellationToken>()))
+        ManagementService(host).Setup(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), "authenticator", It.IsAny<TwoFactorSetupModel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Result<TwoFactorEnrollmentInfo>(new TwoFactorEnrollmentInfo("authenticator", new Dictionary<string, string> { ["sharedKey"] = "ABCD EFGH" })));
         HttpContext captured = null;
 
@@ -323,7 +323,7 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorSetup_Failures_MapToTheirStatusWithoutSecrets(ResultCode code, int status) {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactorManagement: true);
         var endpoint = MapManagementEndpoint(host, "two-factor/methods/{method}/setup", "POST");
-        ManagementService(host).Setup(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<TwoFactorReauthenticationModel>(), It.IsAny<CancellationToken>()))
+        ManagementService(host).Setup(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<TwoFactorSetupModel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Result<TwoFactorEnrollmentInfo>(code, Result.CreateErrors("SomeCode", "Some description.")));
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, ReauthBody, Route("authenticator"));
@@ -341,7 +341,7 @@ public sealed class FeatureEndpointMappingTest {
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, ReauthBody, Route("authenticator"));
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, response.Status);
-        ManagementService(host).Verify(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<TwoFactorReauthenticationModel>(), It.IsAny<CancellationToken>()), Times.Never);
+        ManagementService(host).Verify(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<TwoFactorSetupModel>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private const string ConfirmPath = "two-factor/methods/{method}/confirm";
@@ -511,7 +511,23 @@ public sealed class FeatureEndpointMappingTest {
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, ReauthBody, Route("authenticator"));
 
         Assert.Equal(StatusCodes.Status401Unauthorized, response.Status);
-        ManagementService(host).Verify(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<TwoFactorReauthenticationModel>(), It.IsAny<CancellationToken>()), Times.Never);
+        ManagementService(host).Verify(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<TwoFactorSetupModel>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TwoFactorSetup_ForwardsTheCurrentMethodAndCodeToTheService() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactorManagement: true);
+        var endpoint = MapManagementEndpoint(host, "two-factor/methods/{method}/setup", "POST");
+        ManagementService(host).Setup(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), "email", It.IsAny<TwoFactorSetupModel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Result<TwoFactorEnrollmentInfo>(new TwoFactorEnrollmentInfo("email", new Dictionary<string, string>())));
+
+        var response = await SendJson(endpoint, host.Endpoints.ServiceProvider,
+            "{\"CurrentPassword\":\"password\",\"CurrentMethod\":\"authenticator\",\"CurrentCode\":\"123456\"}", Route("email"));
+
+        Assert.Equal(StatusCodes.Status200OK, response.Status);
+        ManagementService(host).Verify(s => s.BeginSetupAsync(It.IsAny<IdentityUser<int>>(), "email",
+            It.Is<TwoFactorSetupModel>(m => m.CurrentMethod == "authenticator" && m.CurrentCode == "123456" && m.CurrentPassword == "password"),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static RouteEndpoint MapTwoFactor(TestHost host) {

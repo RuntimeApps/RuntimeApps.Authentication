@@ -9,6 +9,7 @@ public sealed class FakeTwoFactorMethod(string name, bool deliveryBased = false)
     public string Name => name;
     public bool IsDeliveryBased => deliveryBased;
     public bool Enrolled { get; set; } = true;
+    public bool CanEnroll { get; set; } = true;
     public string ValidCode { get; set; } = "111111";
     public int VerifyCalls { get; private set; }
     public Exception VerifyException { get; set; }
@@ -26,6 +27,8 @@ public sealed class FakeTwoFactorMethod(string name, bool deliveryBased = false)
     }
 
     public Task<bool> IsEnrolledAsync(IdentityUser<int> user, CancellationToken cancellationToken) => Task.FromResult(Enrolled);
+
+    public Task<bool> CanEnrollAsync(IdentityUser<int> user, CancellationToken cancellationToken) => Task.FromResult(CanEnroll);
 
     public Task<TwoFactorEnrollmentInfo> BeginEnrollmentAsync(IdentityUser<int> user, CancellationToken cancellationToken) {
         if(BeginException != null) throw BeginException;

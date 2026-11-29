@@ -391,7 +391,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden);
 
-                authorizedRouteGroup.MapPost("two-factor/methods/{method}/setup", async Task<IResult> (string method, [FromBody] TwoFactorReauthenticationModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
+                authorizedRouteGroup.MapPost("two-factor/methods/{method}/setup", async Task<IResult> (string method, [FromBody] TwoFactorSetupModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
                     if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
                         return Results.StatusCode(StatusCodes.Status429TooManyRequests);
                     cancellationToken.ThrowIfCancellationRequested();

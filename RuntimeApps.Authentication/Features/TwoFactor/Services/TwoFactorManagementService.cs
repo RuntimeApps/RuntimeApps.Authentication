@@ -30,7 +30,7 @@ public class TwoFactorManagementService<TUser, TKey>(
         return new TwoFactorStatus(enabled, statuses);
     }
 
-    public virtual async Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user, string method, TwoFactorReauthenticationModel request, CancellationToken cancellationToken = default) {
+    public virtual async Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user, string method, TwoFactorSetupModel request, CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(user);
         cancellationToken.ThrowIfCancellationRequested();
         var selected = FindMethod(method);
@@ -43,8 +43,24 @@ public class TwoFactorManagementService<TUser, TKey>(
             return Failure<TwoFactorEnrollmentInfo>(ResultCode.Forbidden, "ReauthenticationRequired", "Re-authentication is required to set up two-factor authentication.");
 
         // Once two-factor is on, a password alone must not be enough to add or replace a method.
-        if(await twoFactorManager.GetTwoFactorEnabledAsync(user))
-            return Failure<TwoFactorEnrollmentInfo>(ResultCode.Conflict, "TwoFactorAlreadyEnabled", "Two-factor authentication is already enabled. Disable it before setting it up again.");
+        var enabled = await twoFactorManager.GetTwoFactorEnabledAsync(user);
+        if(enabled) {
+            // Only a delivery method can be added. The authenticator counts as enrolled as soon as its key exists, so
+            // starting its setup on an enabled account would enroll it before the user proved the app works.
+            if(!selected.IsDeliveryBased)
+                return Failure<TwoFactorEnrollmentInfo>(ResultCode.Conflict, "TwoFactorAlreadyEnabled", "Two-factor authentication is already enabled. Disable it before setting up this method.");
+            if(await selected.IsEnrolledAsync(user, cancellationToken))
+                return Failure<TwoFactorEnrollmentInfo>(ResultCode.Conflict, "TwoFactorMethodAlreadyEnrolled", "This two-factor method is already set up.");
+        }
+        if(!await selected.CanEnrollAsync(user, cancellationToken))
+            return Failure<TwoFactorEnrollmentInfo>(ResultCode.BadRequest, "TwoFactorMethodUnavailable", "This two-factor method cannot be set up for the account.");
+
+        // Checked last, because it consumes a code. A rejected request must not burn the user's code.
+        if(enabled) {
+            var stepUp = await VerifyStepUpAsync<TwoFactorEnrollmentInfo>(user, request, cancellationToken);
+            if(stepUp != null)
+                return stepUp;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         return new Result<TwoFactorEnrollmentInfo>(await selected.BeginEnrollmentAsync(user, cancellationToken));
@@ -62,11 +78,21 @@ public class TwoFactorManagementService<TUser, TKey>(
             return Failure<TwoFactorStatus>(ResultCode.BadRequest, "InvalidTwoFactorMethod", "The two-factor method is not available.");
         if(await lockoutManager.IsLockedOutAsync(user))
             return Failure<TwoFactorStatus>(ResultCode.Locked, "AccountLocked", "The account is temporarily locked.");
-        if(await twoFactorManager.GetTwoFactorEnabledAsync(user))
-            return Failure<TwoFactorStatus>(ResultCode.Conflict, "TwoFactorAlreadyEnabled", "Two-factor authentication is already enabled.");
+        var enabled = await twoFactorManager.GetTwoFactorEnabledAsync(user);
+        if(enabled) {
+            // Adding a delivery method to an account that already has two-factor on; see BeginSetupAsync.
+            if(!selected.IsDeliveryBased)
+                return Failure<TwoFactorStatus>(ResultCode.Conflict, "TwoFactorAlreadyEnabled", "Two-factor authentication is already enabled.");
+            if(await selected.IsEnrolledAsync(user, cancellationToken))
+                return Failure<TwoFactorStatus>(ResultCode.Conflict, "TwoFactorMethodAlreadyEnrolled", "This two-factor method is already set up.");
+        }
 
         if(!await AcceptCodeAsync(user, selected, code, confirmEnrollment: true, cancellationToken))
             return Failure<TwoFactorStatus>(ResultCode.BadRequest, "InvalidCode", "The code is incorrect or has already been used.");
+
+        // The flag is already on and the other methods are in use, so only the new method's enrollment was recorded.
+        if(enabled)
+            return new Result<TwoFactorStatus>(await GetStatusAsync(user, cancellationToken));
 
         // Two-factor was off, so no other method is enrolled and anything they stored is an unconfirmed leftover.
         foreach(var other in methods.Where(item => !ReferenceEquals(item, selected)))
@@ -107,6 +133,22 @@ public class TwoFactorManagementService<TUser, TKey>(
         foreach(var method in methods)
             await method.ClearEnrollmentAsync(user, cancellationToken);
         return new Result<TwoFactorStatus>(await GetStatusAsync(user, cancellationToken));
+    }
+
+    /// <summary>
+    /// Requires a current code from a method the user is already enrolled in. The code is recorded as used and wrong or
+    /// replayed codes count toward lockout, exactly as when disabling. Returns null when the proof is accepted.
+    /// </summary>
+    private async Task<Result<T>> VerifyStepUpAsync<T>(TUser user, TwoFactorSetupModel request, CancellationToken cancellationToken) {
+        if(string.IsNullOrWhiteSpace(request?.CurrentMethod) || string.IsNullOrWhiteSpace(request.CurrentCode))
+            return Failure<T>(ResultCode.BadRequest, "InvalidTwoFactorRequest", "A current method and code are required to add a method.");
+        var current = FindMethod(request.CurrentMethod);
+        if(current == null)
+            return Failure<T>(ResultCode.BadRequest, "InvalidTwoFactorMethod", "The two-factor method is not available.");
+        if(!await current.IsEnrolledAsync(user, cancellationToken) ||
+           !await AcceptCodeAsync(user, current, request.CurrentCode, confirmEnrollment: false, cancellationToken))
+            return Failure<T>(ResultCode.Forbidden, "InvalidCode", "The code is incorrect or has already been used.");
+        return null;
     }
 
     /// <summary>

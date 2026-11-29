@@ -6,7 +6,7 @@ using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Test;
 
 public class TwoFactorManagementSetupTest {
-    private static readonly TwoFactorReauthenticationModel Proof = new() { CurrentPassword = "password" };
+    private static readonly TwoFactorSetupModel Proof = new() { CurrentPassword = "password" };
 
     [Fact]
     public async Task Setup_ReturnsEnrollmentData_WithoutEnablingTwoFactor() {

@@ -14,11 +14,15 @@ public interface ITwoFactorManagementService<TUser> where TUser : class {
 
     /// <summary>
     /// Starts enrollment of <paramref name="method"/> and returns the data the client needs (for the authenticator, the
-    /// shared key and otpauth URI). Requires re-authentication and is refused while two-factor is already enabled, so
-    /// only a first enrollment can happen without a current code. The result contains secrets and must not be cached.
-    /// Failures: BadRequest (unknown method), Forbidden (re-authentication failed), Conflict (already enabled).
+    /// shared key and otpauth URI; delivery methods send a code and return no secret). Requires re-authentication.
+    /// While two-factor is off, any method can be set up. While it is on, only a delivery method can be added, and
+    /// only with a current code from an already enrolled method (<see cref="TwoFactorSetupModel.CurrentMethod"/>);
+    /// that code is recorded as used. The result may contain secrets and must not be cached.
+    /// Failures: BadRequest (unknown method, method not available for the account, missing current code), Forbidden
+    /// (re-authentication or current code failed), Conflict (authenticator while enabled, or method already enrolled),
+    /// Locked (account locked out).
     /// </summary>
-    Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user, string method, TwoFactorReauthenticationModel request, CancellationToken cancellationToken = default);
+    Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user, string method, TwoFactorSetupModel request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Confirms a started setup with a code from the new method and turns two-factor on. The code is recorded in the

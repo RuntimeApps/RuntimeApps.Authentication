@@ -65,6 +65,9 @@ public class TwoFactorEnrollmentContractTest {
         foreach(var name in new[] { nameof(TwoFactorReauthenticationModel.CurrentPassword), nameof(TwoFactorReauthenticationModel.ReauthenticationProvider), nameof(TwoFactorReauthenticationModel.ReauthenticationToken) })
             Assert.Null(typeof(TwoFactorReauthenticationModel).GetProperty(name)!.GetCustomAttribute<RequiredAttribute>());
         Assert.True(typeof(TwoFactorReauthenticationModel).IsAssignableFrom(typeof(TwoFactorDisableModel)));
+        Assert.True(typeof(TwoFactorReauthenticationModel).IsAssignableFrom(typeof(TwoFactorSetupModel)));
+        foreach(var name in new[] { nameof(TwoFactorSetupModel.CurrentMethod), nameof(TwoFactorSetupModel.CurrentCode) })
+            Assert.Null(typeof(TwoFactorSetupModel).GetProperty(name)!.GetCustomAttribute<RequiredAttribute>());
     }
 
     [Fact]
