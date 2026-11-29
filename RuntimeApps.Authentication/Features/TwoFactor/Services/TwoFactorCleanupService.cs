@@ -9,11 +9,7 @@ public sealed class TwoFactorCleanupService<TKey>(
     IOptions<TwoFactorOptions> options,
     TimeProvider timeProvider) : ITwoFactorCleanupService<TKey> where TKey : IEquatable<TKey> {
     public async Task<int> CleanupAsync(CancellationToken cancellationToken = default) {
-        if(store is not ITwoFactorCleanupStore<TKey> cleanupStore)
-            throw new InvalidOperationException(
-                $"The registered two-factor store '{store.GetType().Name}' does not support cleanup. " +
-                $"Implement {nameof(ITwoFactorCleanupStore<TKey>)} on it or use the EF Core store.");
         var value = options.Value;
-        return await cleanupStore.DeleteExpiredAsync(timeProvider.GetUtcNow(), value.CleanupRetention, value.CleanupBatchSize, cancellationToken);
+        return await store.DeleteExpiredAsync(timeProvider.GetUtcNow(), value.CleanupRetention, value.CleanupBatchSize, cancellationToken);
     }
 }

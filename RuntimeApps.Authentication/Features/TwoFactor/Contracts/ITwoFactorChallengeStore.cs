@@ -39,4 +39,13 @@ public interface ITwoFactorChallengeStore<TKey> where TKey : IEquatable<TKey> {
     /// and not yet expired, which means the code is being replayed.
     /// </summary>
     Task<bool> TryMarkCodeUsedAsync(TKey userId, string method, string codeHash, DateTimeOffset usedAt, DateTimeOffset expiresAt, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Permanently removes challenges and ledger entries that can no longer matter. Deletes at most
+    /// <paramref name="batchSize"/> rows in total and returns how many were deleted. Ledger entries are deleted once
+    /// expired. Challenges are deleted once they expired more than <paramref name="retention"/> before
+    /// <paramref name="now"/>. Never deletes a row that is still usable, and must reject a negative
+    /// <paramref name="retention"/>.
+    /// </summary>
+    Task<int> DeleteExpiredAsync(DateTimeOffset now, TimeSpan retention, int batchSize, CancellationToken cancellationToken = default);
 }

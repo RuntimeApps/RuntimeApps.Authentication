@@ -10,7 +10,7 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores;
 /// protect attempt limits, single use of a challenge and replay of codes against parallel requests.
 /// Transactions run inside the DbContext execution strategy, so retry-on-failure providers are supported.
 /// </summary>
-public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChallengeStore<TKey>, ITwoFactorCleanupStore<TKey>
+public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChallengeStore<TKey>
     where TDbContext : DbContext
     where TKey : IEquatable<TKey> {
     private readonly TDbContext _dbContext;

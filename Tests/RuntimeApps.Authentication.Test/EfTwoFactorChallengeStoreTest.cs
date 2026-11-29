@@ -308,22 +308,12 @@ public class EfTwoFactorChallengeStoreTest {
     [Fact]
     public async Task CleanupService_PassesTimeRetentionAndBatchSizeFromOptions() {
         var store = new Mock<ITwoFactorChallengeStore<int>>();
-        var cleanup = store.As<ITwoFactorCleanupStore<int>>();
-        cleanup.Setup(c => c.DeleteExpiredAsync(Now, TimeSpan.FromMinutes(90), 250, It.IsAny<CancellationToken>())).ReturnsAsync(7);
+        store.Setup(c => c.DeleteExpiredAsync(Now, TimeSpan.FromMinutes(90), 250, It.IsAny<CancellationToken>())).ReturnsAsync(7);
         var service = new TwoFactorCleanupService<int>(store.Object,
             Options.Create(new TwoFactorOptions { Issuer = "Acme", CleanupRetention = TimeSpan.FromMinutes(90), CleanupBatchSize = 250 }),
             new FixedTimeProvider(Now));
 
         Assert.Equal(7, await service.CleanupAsync(TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task CleanupService_StoreWithoutCleanupSupport_ThrowsActionableException() {
-        var service = new TwoFactorCleanupService<int>(Mock.Of<ITwoFactorChallengeStore<int>>(),
-            Options.Create(new TwoFactorOptions { Issuer = "Acme" }), new FixedTimeProvider(Now));
-
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CleanupAsync(TestContext.Current.CancellationToken));
-        Assert.Contains("ITwoFactorCleanupStore", exception.Message);
     }
 
     // ---- model, registration, hashing, options ----
