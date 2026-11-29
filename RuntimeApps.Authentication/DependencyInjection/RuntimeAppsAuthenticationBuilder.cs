@@ -98,6 +98,16 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             TwoFactorBuilderExtensions.AddTwoFactorMethodCore<TUser, TMethod>(Services);
             return this;
         }
+        /// <summary>
+        /// Registers an Identity token provider under <paramref name="providerName"/> for delivery methods (email, SMS) that
+        /// generate their codes with it, for example
+        /// <c>AddTwoFactorTokenProvider&lt;EmailTokenProvider&lt;IdentityUser&lt;int&gt;&gt;&gt;(TokenOptions.DefaultEmailProvider)</c>.
+        /// Does nothing when a provider with that name is already registered, for example by <c>AddDefaultTokenProviders()</c>.
+        /// </summary>
+        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactorTokenProvider<TProvider>(string providerName) where TProvider : class, Microsoft.AspNetCore.Identity.IUserTwoFactorTokenProvider<TUser> {
+            TwoFactorBuilderExtensions.AddTwoFactorTokenProviderCore<TUser, TProvider>(Services, providerName);
+            return this;
+        }
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddUserMapper<TUserDto>(Func<TUser, TUserDto> toDto, Func<TUserDto, TUser> toUser) where TUserDto : class {
             ArgumentNullException.ThrowIfNull(toDto); ArgumentNullException.ThrowIfNull(toUser);
             Services.Replace(ServiceDescriptor.Singleton<IUserMapper<TUser, TUserDto>>(new DelegateUserMapper<TUser, TUserDto>(toDto, toUser)));

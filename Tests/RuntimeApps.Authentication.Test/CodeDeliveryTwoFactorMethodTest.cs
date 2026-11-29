@@ -15,7 +15,7 @@ public class CodeDeliveryTwoFactorMethodTest {
         public bool DestinationConfirmed { get; set; } = true;
         public List<string> Delivered { get; } = [];
         public override string Name => "email";
-        protected override string TokenProvider => Provider;
+        public override string TokenProvider => Provider;
         protected override Task<bool> IsDestinationConfirmedAsync(IdentityUser<int> user, CancellationToken cancellationToken) => Task.FromResult(DestinationConfirmed);
         protected override Task DeliverAsync(IdentityUser<int> user, string code, CancellationToken cancellationToken) {
             Delivered.Add(code);

@@ -33,8 +33,16 @@ public abstract class CodeDeliveryTwoFactorMethod<TUser>(
     /// <inheritdoc />
     public abstract string Name { get; }
 
-    /// <summary>The registered Identity token provider that generates and checks the codes, for example "Email" or "Phone".</summary>
-    protected abstract string TokenProvider { get; }
+    /// <summary>The registered Identity token provider that generates and checks the codes, for example "Email" or "Phone". Checked at startup.</summary>
+    public abstract string TokenProvider { get; }
+
+    /// <summary>
+    /// The longest time a delivered code can still be accepted. The used-code ledger must keep a used code at least this
+    /// long (<c>TwoFactorOptions.UsedCodeRetention</c>), or a code could be replayed; startup fails otherwise. The default
+    /// is nine minutes, which covers the stock Identity email and phone providers (three-minute steps, two steps of
+    /// tolerance). Override it when a custom token provider accepts codes for longer.
+    /// </summary>
+    public virtual TimeSpan CodeValidity => TimeSpan.FromMinutes(9);
 
     /// <summary>Number of digits in a code. The stock Identity providers use six.</summary>
     protected virtual int CodeLength => 6;
