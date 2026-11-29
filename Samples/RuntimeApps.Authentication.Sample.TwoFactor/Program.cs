@@ -44,13 +44,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     // Two-factor authentication. Options are bound from Authentication:TwoFactor; the Issuer is required and
     // is the name shown in authenticator apps. Without this call no two-factor behavior exists at all.
     // The authenticator-app method is built in. Without any other code, users who enable it sign in with a
-    // 6-digit app code.
+    // 6-digit app code. The email method below is added on top of it.
     .AddTwoFactor(builder.Configuration, options => {
         // For applications whose external providers are fully trusted, set
         // options.ExternalLoginPolicy = TwoFactorExternalLoginPolicy.TrustProvider to skip the local second
         // factor after an external login. The default (RequireWhenEnabled) keeps it required. This sample has
         // no external providers.
-    });
+    })
+    // Email second factor: Identity's stock Email token provider generates and checks the codes, and
+    // EmailTwoFactorMethod delivers them. Startup fails if the provider is missing.
+    .AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider)
+    .AddTwoFactorMethod<EmailTwoFactorMethod>();
 
 builder.Services.AddVerificationRequestStore<ApplicationDbContext, int>();
 // Persistent store for login challenges and the used-code ledger. It also needs
