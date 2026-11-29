@@ -66,32 +66,6 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                    (IExternalLoginService<TUser>)null) {
         }
 
-        // Preserve the previous public constructor signature. It has no optional parameters so that calls
-        // with fewer arguments bind to the constructor below, which is also the one dependency injection selects.
-        public UserAccountService(IUserManager<TUser> userManager,
-                                  ISignInManager<TUser> signInManager,
-                                  IEnumerable<IExternalLoginProvider<TUser>> externalLoginProviders,
-                                  IAuthenticationHandlerProvider authenticationHandlerProvider,
-                                  IHttpContextAccessor contextAccessor,
-                                  IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory,
-                                  IAuthenticationSchemeProvider authenticationSchemeProvider,
-                                  IJwtProvider<TUser> jwtUtils,
-                                  IRefreshTokenService<TKey> refreshTokenService,
-                                  IOptions<RefreshTokenOptions> refreshTokenOptions,
-                                  IExternalLoginEmailTrustPolicy<TUser> externalLoginEmailTrustPolicy,
-                                  IOptions<VerificationOptions> verificationOptions,
-                                  IVerificationWorkflowService<TUser, TKey> verificationWorkflow,
-                                  IUserLoginManager<TUser> loginManager,
-                                  IUserEmailManager<TUser> emailManager,
-                                  IAuthenticationSessionIssuer<TUser> sessionIssuer,
-                                  IExternalLoginService<TUser> externalLoginService)
-            : this(userManager, signInManager, externalLoginProviders, authenticationHandlerProvider,
-                   contextAccessor, userClaimsPrincipalFactory, authenticationSchemeProvider,
-                   jwtUtils, refreshTokenService, refreshTokenOptions, externalLoginEmailTrustPolicy,
-                   verificationOptions, verificationWorkflow, loginManager, emailManager, sessionIssuer,
-                   externalLoginService, (ITwoFactorLoginService<TUser>)null) {
-        }
-
         /// <param name="externalLoginService">
         /// Resolves accounts for external logins. When omitted, a default service is composed from the
         /// other dependencies, so existing constructors and registrations keep working.
