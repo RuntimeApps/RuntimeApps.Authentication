@@ -97,8 +97,8 @@ public class TwoFactorManagementService<TUser, TKey>(
         // Two-factor was off, so no other method is enrolled and anything they stored is an unconfirmed leftover.
         foreach(var other in methods.Where(item => !ReferenceEquals(item, selected)))
             await other.ClearEnrollmentAsync(user, cancellationToken);
-        var enabled = await twoFactorManager.SetTwoFactorEnabledAsync(user, true);
-        if(!enabled.Succeeded)
+        var turnedOn = await twoFactorManager.SetTwoFactorEnabledAsync(user, true);
+        if(!turnedOn.Succeeded)
             throw new InvalidOperationException("Two-factor authentication could not be enabled.");
         return new Result<TwoFactorStatus>(await GetStatusAsync(user, cancellationToken));
     }
