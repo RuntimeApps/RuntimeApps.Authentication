@@ -1,17 +1,20 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using RuntimeApps.Authentication.Features.TwoFactor.Services;
+using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 namespace RuntimeApps.Authentication.Identity {
     internal class RuntimeAppsSignInManager<TUser>: SignInManager<TUser>, ISignInManager<TUser>
         where TUser : class {
-        private readonly TwoFactorFeatureMarker _twoFactorFeature;
+        // True when AddTwoFactor registered API-based two-factor login. Checked by registration, not by resolving the
+        // service, because that service depends on the sign-in manager.
+        private readonly bool _twoFactorFeature;
 
-        public RuntimeAppsSignInManager(UserManager<TUser> userManager, IHttpContextAccessor contextAccessor, IUserClaimsPrincipalFactory<TUser> claimsFactory, IOptions<IdentityOptions> optionsAccessor, ILogger<SignInManager<TUser>> logger, IAuthenticationSchemeProvider schemes, IUserConfirmation<TUser> confirmation, TwoFactorFeatureMarker twoFactorFeature = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
-            _twoFactorFeature = twoFactorFeature;
+        public RuntimeAppsSignInManager(UserManager<TUser> userManager, IHttpContextAccessor contextAccessor, IUserClaimsPrincipalFactory<TUser> claimsFactory, IOptions<IdentityOptions> optionsAccessor, ILogger<SignInManager<TUser>> logger, IAuthenticationSchemeProvider schemes, IUserConfirmation<TUser> confirmation, IServiceProviderIsService serviceProviderIsService = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
+            _twoFactorFeature = serviceProviderIsService?.IsService(typeof(ITwoFactorLoginService<TUser>)) == true;
         }
 
         /// <remarks>
@@ -22,7 +25,7 @@ namespace RuntimeApps.Authentication.Identity {
         /// </remarks>
         public override async Task<SignInResult> CheckPasswordSignInAsync(TUser user, string password, bool lockoutOnFailure) {
             ArgumentNullException.ThrowIfNull(user);
-            if(_twoFactorFeature == null || !await IsTfaEnabled(user))
+            if(!_twoFactorFeature || !await IsTfaEnabled(user))
                 return await base.CheckPasswordSignInAsync(user, password, lockoutOnFailure);
 
             var error = await PreSignInCheck(user);
@@ -52,7 +55,7 @@ namespace RuntimeApps.Authentication.Identity {
                 return false;
             // With API two-factor login registered, the flag alone decides. Requiring a valid provider here
             // would let a flagged user sign in with the password alone, so the gate must fail closed.
-            if(_twoFactorFeature != null)
+            if(_twoFactorFeature)
                 return true;
             return (await UserManager.GetValidTwoFactorProvidersAsync(user)).Count > 0;
         }
