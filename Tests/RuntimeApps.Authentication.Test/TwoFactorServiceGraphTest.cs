@@ -113,8 +113,7 @@ public class TwoFactorServiceGraphTest {
         var mailbox = new GraphMailbox();
         var (provider, connection) = await BuildAsync(
             services => services.AddSingleton(mailbox),
-            builder => builder.AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider)
-                              .AddTwoFactorMethod<GraphEmailMethod>());
+            builder => builder.AddTwoFactorMethod<GraphEmailMethod, EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider));
         await using var _ = provider;
         await using var __ = connection;
         using var scope = provider.CreateScope();

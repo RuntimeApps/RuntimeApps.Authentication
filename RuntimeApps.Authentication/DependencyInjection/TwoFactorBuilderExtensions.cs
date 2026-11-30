@@ -30,7 +30,7 @@ public static class TwoFactorBuilderExtensions {
         return AddTwoFactorCore(builder, configuration, configure);
     }
 
-    /// <summary>Registers an Identity token provider by name. Used by <c>RuntimeAppsAuthenticationBuilder.AddTwoFactorTokenProvider</c>.</summary>
+    /// <summary>Registers an Identity token provider by name. Used by <c>RuntimeAppsAuthenticationBuilder.AddTwoFactorMethod&lt;TMethod, TProvider&gt;</c>.</summary>
     internal static void AddTwoFactorTokenProviderCore<TUser, TProvider>(IServiceCollection services, string providerName)
         where TUser : class where TProvider : class, IUserTwoFactorTokenProvider<TUser> {
         ArgumentException.ThrowIfNullOrWhiteSpace(providerName);

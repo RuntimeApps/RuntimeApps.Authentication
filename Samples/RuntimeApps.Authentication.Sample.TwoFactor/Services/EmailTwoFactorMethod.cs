@@ -21,7 +21,7 @@ public sealed class EmailTwoFactorMethod(
 
     public override string Name => "email";
 
-    // Must be registered with AddTwoFactorTokenProvider; the application fails at startup otherwise.
+    // Must match the provider name passed to AddTwoFactorMethod<TMethod, TProvider>; startup fails otherwise.
     public override string TokenProvider => TokenOptions.DefaultEmailProvider;
 
     // Only a verified address can receive codes. An unconfirmed email never enrolls a user.

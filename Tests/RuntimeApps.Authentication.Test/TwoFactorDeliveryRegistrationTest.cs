@@ -45,8 +45,7 @@ public class TwoFactorDeliveryRegistrationTest {
     public async Task Startup_WithTheTokenProviderRegistered_Passes() {
         var services = CreateServices();
         Builder(services).AddTwoFactor(o => o.Issuer = "Acme")
-            .AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider)
-            .AddTwoFactorMethod<EmailMethod>();
+            .AddTwoFactorMethod<EmailMethod, EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider);
         using var provider = Build(services);
 
         await RunValidatorAsync(provider);
@@ -61,15 +60,14 @@ public class TwoFactorDeliveryRegistrationTest {
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => RunValidatorAsync(provider));
 
         Assert.Contains("'Email'", exception.Message);
-        Assert.Contains("AddTwoFactorTokenProvider", exception.Message);
+        Assert.Contains("AddTwoFactorMethod<TMethod, TProvider>", exception.Message);
     }
 
     [Fact]
     public async Task Startup_WhenUsedCodeRetentionIsShorterThanTheCodeValidity_Fails() {
         var services = CreateServices();
         Builder(services).AddTwoFactor(o => { o.Issuer = "Acme"; o.UsedCodeRetention = TimeSpan.FromMinutes(5); })
-            .AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider)
-            .AddTwoFactorMethod<EmailMethod>();
+            .AddTwoFactorMethod<EmailMethod, EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider);
         using var provider = Build(services);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => RunValidatorAsync(provider));
@@ -85,19 +83,18 @@ public class TwoFactorDeliveryRegistrationTest {
     public async Task Startup_ACustomMethodWithALongerValidity_NeedsALongerRetention() {
         var services = CreateServices();
         Builder(services).AddTwoFactor(o => o.Issuer = "Acme")
-            .AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider)
-            .AddTwoFactorMethod<LongLivedEmailMethod>();
+            .AddTwoFactorMethod<LongLivedEmailMethod, EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider);
         using var provider = Build(services);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => RunValidatorAsync(provider));
     }
 
     [Fact]
-    public void TokenProviderRegistration_IsIdempotent_AndDoesNotOverrideAnExistingProvider() {
+    public void TokenProviderRegistration_DoesNotOverrideAProviderAlreadyRegisteredUnderTheSameName() {
         var services = CreateServices();
         Builder(services).AddTwoFactor(o => o.Issuer = "Acme")
-            .AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider)
-            .AddTwoFactorTokenProvider<PhoneNumberTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider);
+            .AddTwoFactorMethod<EmailMethod, EmailTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider)
+            .AddTwoFactorMethod<LongLivedEmailMethod, PhoneNumberTokenProvider<IdentityUser>>(TokenOptions.DefaultEmailProvider);
         using var provider = Build(services);
 
         var map = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>().Value.Tokens.ProviderMap;
@@ -110,6 +107,6 @@ public class TwoFactorDeliveryRegistrationTest {
         var services = CreateServices();
         var builder = Builder(services);
 
-        Assert.ThrowsAny<ArgumentException>(() => builder.AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser>>(" "));
+        Assert.ThrowsAny<ArgumentException>(() => builder.AddTwoFactorMethod<EmailMethod, EmailTokenProvider<IdentityUser>>(" "));
     }
 }

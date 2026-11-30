@@ -38,7 +38,7 @@ internal sealed class TwoFactorMethodsStartupValidator<TUser>(IServiceScopeFacto
         if(identity != null && !identity.Tokens.ProviderMap.ContainsKey(provider))
             throw new InvalidOperationException(
                 $"Two-factor method '{name}' needs the Identity token provider '{provider}', which is not registered. " +
-                $"Register it with AddTwoFactorTokenProvider<TProvider>(\"{provider}\") or AddDefaultTokenProviders().");
+                $"Register it with AddTwoFactorMethod<TMethod, TProvider>(\"{provider}\") or AddDefaultTokenProviders().");
         if(twoFactor != null && twoFactor.UsedCodeRetention < method.CodeValidity)
             throw new InvalidOperationException(
                 $"Two-factor method '{name}' accepts codes for up to {method.CodeValidity}, but UsedCodeRetention is {twoFactor.UsedCodeRetention}. " +

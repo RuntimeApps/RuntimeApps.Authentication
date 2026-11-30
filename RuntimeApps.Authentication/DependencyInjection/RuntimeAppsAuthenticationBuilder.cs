@@ -99,13 +99,18 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             return this;
         }
         /// <summary>
-        /// Registers an Identity token provider under <paramref name="providerName"/> for delivery methods (email, SMS) that
-        /// generate their codes with it, for example
-        /// <c>AddTwoFactorTokenProvider&lt;EmailTokenProvider&lt;IdentityUser&lt;int&gt;&gt;&gt;(TokenOptions.DefaultEmailProvider)</c>.
-        /// Does nothing when a provider with that name is already registered, for example by <c>AddDefaultTokenProviders()</c>.
+        /// Adds a custom delivery method (email, SMS) together with the Identity token provider that generates and
+        /// checks its codes, for example
+        /// <c>AddTwoFactorMethod&lt;MyEmailMethod, EmailTokenProvider&lt;IdentityUser&lt;int&gt;&gt;&gt;(TokenOptions.DefaultEmailProvider)</c>.
+        /// <paramref name="providerName"/> must equal the method's <c>TokenProvider</c>; startup fails when it does not
+        /// resolve to a registered provider. Does not replace a provider already registered under that name, for example
+        /// by <c>AddDefaultTokenProviders()</c> or by another method that shares it.
         /// </summary>
-        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactorTokenProvider<TProvider>(string providerName) where TProvider : class, Microsoft.AspNetCore.Identity.IUserTwoFactorTokenProvider<TUser> {
+        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactorMethod<TMethod, TProvider>(string providerName)
+            where TMethod : class, Features.TwoFactor.Contracts.ITwoFactorMethod<TUser>
+            where TProvider : class, Microsoft.AspNetCore.Identity.IUserTwoFactorTokenProvider<TUser> {
             TwoFactorBuilderExtensions.AddTwoFactorTokenProviderCore<TUser, TProvider>(Services, providerName);
+            TwoFactorBuilderExtensions.AddTwoFactorMethodCore<TUser, TMethod>(Services);
             return this;
         }
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddUserMapper<TUserDto>(Func<TUser, TUserDto> toDto, Func<TUserDto, TUser> toUser) where TUserDto : class {

@@ -599,11 +599,10 @@ public sealed class EmailTwoFactorMethod(IUserTwoFactorManager<IdentityUser<int>
 }
 
 // Registration
-.AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider)
-.AddTwoFactorMethod<EmailTwoFactorMethod>()
+.AddTwoFactorMethod<EmailTwoFactorMethod, EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider)
 ```
 
-Codes come from the Identity token provider and are not stored. The stock email and phone providers use three-minute steps with two steps of tolerance, so a code can be accepted for up to about nine minutes; sending again inside the same window produces the same code. `CodeValidity` (default 9 minutes) must not exceed `UsedCodeRetention`, and the provider must be registered; startup fails otherwise. Method names must match `^[a-z][a-z0-9_-]{0,31}$` and be unique; startup fails otherwise. Other kinds of methods can implement `ITwoFactorMethod<TUser>` directly.
+Codes come from the Identity token provider and are not stored. The stock email and phone providers use three-minute steps with two steps of tolerance, so a code can be accepted for up to about nine minutes; sending again inside the same window produces the same code. `AddTwoFactorMethod<TMethod, TProvider>(name)` registers the method and its provider together; the name must equal the method's `TokenProvider`, and it never replaces a provider already registered under that name (for example by `AddDefaultTokenProviders()`, after which plain `AddTwoFactorMethod<TMethod>()` is enough). `CodeValidity` (default 9 minutes) must not exceed `UsedCodeRetention`, and the provider must be registered; startup fails otherwise. Method names must match `^[a-z][a-z0-9_-]{0,31}$` and be unique; startup fails otherwise. Other kinds of methods can implement `ITwoFactorMethod<TUser>` directly.
 
 ### Options
 

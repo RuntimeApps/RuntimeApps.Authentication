@@ -53,8 +53,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     })
     // Email second factor: Identity's stock Email token provider generates and checks the codes, and
     // EmailTwoFactorMethod delivers them. Startup fails if the provider is missing.
-    .AddTwoFactorTokenProvider<EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider)
-    .AddTwoFactorMethod<EmailTwoFactorMethod>();
+    .AddTwoFactorMethod<EmailTwoFactorMethod, EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider);
 
 builder.Services.AddVerificationRequestStore<ApplicationDbContext, int>();
 // Persistent store for login challenges and the used-code ledger. It also needs
