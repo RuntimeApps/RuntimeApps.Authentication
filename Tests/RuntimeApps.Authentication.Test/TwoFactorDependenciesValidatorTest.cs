@@ -58,7 +58,7 @@ public class TwoFactorDependenciesValidatorTest {
     }
 
     private static bool IsValidator(IHostedService service) =>
-        service.GetType().Name.StartsWith("TwoFactorDependenciesStartupValidator", StringComparison.Ordinal);
+        service.GetType().Name.StartsWith("TwoFactorStartupValidator", StringComparison.Ordinal);
 
     private static Task RunAsync(IServiceProvider provider) =>
         provider.GetServices<IHostedService>().Single(IsValidator).StartAsync(CancellationToken.None);

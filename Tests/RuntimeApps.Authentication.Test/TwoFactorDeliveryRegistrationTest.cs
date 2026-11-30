@@ -28,6 +28,8 @@ public class TwoFactorDeliveryRegistrationTest {
         var services = new ServiceCollection();
         services.AddSingleton<IUserStore<IdentityUser>>(Mock.Of<IUserStore<IdentityUser>>());
         services.AddSingleton<IRoleStore<IdentityRole>>(Mock.Of<IRoleStore<IdentityRole>>());
+        services.AddScoped(_ => Mock.Of<RuntimeApps.Authentication.Features.TwoFactor.Contracts.ITwoFactorChallengeStore<string>>());
+        services.AddScoped(_ => Mock.Of<RuntimeApps.Authentication.Features.Account.Contracts.IAuthenticationSessionIssuer<IdentityUser>>());
         return services;
     }
 
@@ -35,7 +37,7 @@ public class TwoFactorDeliveryRegistrationTest {
         services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>();
 
     private static Task RunValidatorAsync(IServiceProvider provider) =>
-        provider.GetServices<IHostedService>().Single(s => s.GetType().Name.StartsWith("TwoFactorMethodsStartupValidator", StringComparison.Ordinal))
+        provider.GetServices<IHostedService>().Single(s => s.GetType().Name.StartsWith("TwoFactorStartupValidator", StringComparison.Ordinal))
             .StartAsync(CancellationToken.None);
 
     private static ServiceProvider Build(IServiceCollection services) =>

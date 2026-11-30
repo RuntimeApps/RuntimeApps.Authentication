@@ -314,6 +314,8 @@ public class TwoFactorFoundationsTest {
         var services = new ServiceCollection();
         services.AddSingleton<IUserStore<IdentityUser>>(Mock.Of<IUserStore<IdentityUser>>());
         services.AddSingleton<IRoleStore<IdentityRole>>(Mock.Of<IRoleStore<IdentityRole>>());
+        services.AddScoped(_ => Mock.Of<RuntimeApps.Authentication.Features.TwoFactor.Contracts.ITwoFactorChallengeStore<string>>());
+        services.AddScoped(_ => Mock.Of<RuntimeApps.Authentication.Features.Account.Contracts.IAuthenticationSessionIssuer<IdentityUser>>());
         return services;
     }
 
@@ -327,7 +329,7 @@ public class TwoFactorFoundationsTest {
         new(Mock.Of<IUserStore<IdentityUser>>(), null, null, null, null, null, null, null, null);
 
     private static bool IsMethodsValidator(IHostedService service) =>
-        service.GetType().Name.StartsWith("TwoFactorMethodsStartupValidator", StringComparison.Ordinal);
+        service.GetType().Name.StartsWith("TwoFactorStartupValidator", StringComparison.Ordinal);
 
     private static Task RunMethodsValidatorAsync(IServiceProvider provider) =>
         provider.GetServices<IHostedService>().Single(IsMethodsValidator).StartAsync(CancellationToken.None);

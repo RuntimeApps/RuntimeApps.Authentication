@@ -42,7 +42,6 @@ public static class TwoFactorBuilderExtensions {
     internal static void AddTwoFactorMethodCore<TUser, TMethod>(IServiceCollection services)
         where TUser : class where TMethod : class, ITwoFactorMethod<TUser> {
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ITwoFactorMethod<TUser>, TMethod>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TwoFactorMethodsStartupValidator<TUser>>());
     }
 
     private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactorCore<TUser, TRole, TKey>(
@@ -60,8 +59,7 @@ public static class TwoFactorBuilderExtensions {
         builder.Services.Configure<IdentityOptions>(o => o.Tokens.ProviderMap.TryAdd(
             TokenOptions.DefaultAuthenticatorProvider, new TokenProviderDescriptor(typeof(AuthenticatorTokenProvider<TUser>))));
         builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ITwoFactorMethod<TUser>, AuthenticatorTwoFactorMethod<TUser>>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TwoFactorMethodsStartupValidator<TUser>>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TwoFactorDependenciesStartupValidator<TUser, TKey>>());
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TwoFactorStartupValidator<TUser, TKey>>());
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.TryAddSingleton<ITwoFactorRequestLimiter, TwoFactorRequestLimiter>();
         builder.Services.TryAddSingleton<ITwoFactorCodeHasher, TwoFactorCodeHasher>();
