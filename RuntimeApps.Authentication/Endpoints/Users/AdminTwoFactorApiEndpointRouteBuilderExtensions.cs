@@ -40,8 +40,8 @@ public static class AdminTwoFactorApiEndpointRouteBuilderExtensions {
         var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
         if(availability == null ||
            !availability.IsService(typeof(IUserManager<TUser>)) ||
-           !availability.IsService(typeof(IUserTwoFactorAdminService<TUser>)))
-            throw new InvalidOperationException("Admin two-factor endpoints require these registered services: IUserManager, IUserTwoFactorAdminService. Call AddTwoFactor first.");
+           !availability.IsService(typeof(ITwoFactorManagementService<TUser>)))
+            throw new InvalidOperationException("Admin two-factor endpoints require these registered services: IUserManager, ITwoFactorManagementService. Call AddTwoFactor first.");
 
         var routeGroup = endpoints.MapGroup("admin/users");
         if(string.IsNullOrWhiteSpace(authorizationPolicy))
@@ -55,7 +55,7 @@ public static class AdminTwoFactorApiEndpointRouteBuilderExtensions {
 
     /// <summary>Maps the reset endpoint into a group the caller has already protected. Used by <c>MapAdminUserApi</c>.</summary>
     internal static void MapTwoFactorReset<TUser>(IEndpointRouteBuilder authorizedGroup) where TUser : class {
-        authorizedGroup.MapDelete("{userId}/two-factor", async Task<IResult> ([FromRoute] string userId, IUserManager<TUser> userManager, IUserTwoFactorAdminService<TUser> twoFactorAdmin, CancellationToken cancellationToken) => {
+        authorizedGroup.MapDelete("{userId}/two-factor", async Task<IResult> ([FromRoute] string userId, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactorAdmin, CancellationToken cancellationToken) => {
             cancellationToken.ThrowIfCancellationRequested();
             var user = await userManager.FindByIdAsync(userId);
             if(user == null)

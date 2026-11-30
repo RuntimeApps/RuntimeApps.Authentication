@@ -261,7 +261,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden);
 
-            if(mapTwoFactorReset && serviceAvailability.IsService(typeof(IUserTwoFactorAdminService<TUser>)))
+            if(mapTwoFactorReset && serviceAvailability.IsService(typeof(ITwoFactorManagementService<TUser>)))
                 AdminTwoFactorApiEndpointRouteBuilderExtensions.MapTwoFactorReset<TUser>(routeGroup);
 
             return endpoints;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -16,7 +17,8 @@ public class TwoFactorManagementService<TUser, TKey>(
     ITwoFactorChallengeStore<TKey> challengeStore,
     IOptions<TwoFactorOptions> options,
     TimeProvider timeProvider,
-    ITwoFactorCodeHasher codeHasher) : ITwoFactorManagementService<TUser>
+    ITwoFactorCodeHasher codeHasher,
+    IServiceProvider services) : ITwoFactorManagementService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     public virtual async Task<TwoFactorStatus> GetStatusAsync(TUser user, CancellationToken cancellationToken = default) {
@@ -186,4 +188,28 @@ public class TwoFactorManagementService<TUser, TKey>(
 
     protected static Result<T> Failure<T>(ResultCode code, string errorCode, string description) =>
         new(code, Result.CreateErrors(errorCode, description));
+
+    /// <remarks>
+    /// Order: the flag is turned off first, so there is never a moment with two-factor on and no secret, then every
+    /// method clears its enrollment, and only then are refresh tokens revoked. A failure part-way leaves two-factor
+    /// off, and the call can simply be repeated.
+    /// </remarks>
+    public virtual async Task<Result> ResetAsync(TUser user, CancellationToken cancellationToken = default) {
+        ArgumentNullException.ThrowIfNull(user);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var disabled = await twoFactorManager.SetTwoFactorEnabledAsync(user, false);
+        if(!disabled.Succeeded)
+            throw new InvalidOperationException("Two-factor authentication could not be disabled.");
+        foreach(var method in methods) {
+            cancellationToken.ThrowIfCancellationRequested();
+            await method.ClearEnrollmentAsync(user, cancellationToken);
+        }
+
+        // Optional feature: refresh tokens may not be registered in every application. The reset has already
+        // happened, so revocation must not be skipped because the request was aborted.
+        if(services.GetService(typeof(IRefreshTokenService<TKey>)) is IRefreshTokenService<TKey> refreshTokens)
+            await refreshTokens.RevokeAllAsync(user.Id, CancellationToken.None);
+        return new Result();
+    }
 }

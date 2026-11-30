@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.EF.Features.TwoFactor.Configurations;
@@ -39,7 +40,7 @@ public sealed class TwoFactorManagementHarness : IAsyncDisposable {
 
         Service = new TwoFactorManagementService<IdentityUser<int>, int>(
             [Authenticator, Other], TwoFactor.Object, Lockout.Object, Reauthenticator.Object, Store,
-            Microsoft.Extensions.Options.Options.Create(Options), Clock, new TwoFactorCodeHasher());
+            Microsoft.Extensions.Options.Options.Create(Options), Clock, new TwoFactorCodeHasher(), new ServiceCollection().BuildServiceProvider());
     }
 
     public IdentityUser<int> User { get; } = new() { Id = 7, UserName = "alice" };

@@ -83,7 +83,7 @@ public class TwoFactorServiceGraphTest {
         Assert.True((await users.SetTwoFactorEnabledAsync(user, true)).Succeeded);
         var keyBefore = await users.GetAuthenticatorKeyAsync(user);
 
-        var result = await sp.GetRequiredService<IUserTwoFactorAdminService<IdentityUser<int>>>().ResetAsync(user, TestContext.Current.CancellationToken);
+        var result = await sp.GetRequiredService<ITwoFactorManagementService<IdentityUser<int>>>().ResetAsync(user, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(await users.GetTwoFactorEnabledAsync(user));

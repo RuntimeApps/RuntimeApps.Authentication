@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Users;
+using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
@@ -34,11 +35,18 @@ public class UserTwoFactorAdminTest {
                 .Callback(() => Calls.Add("revoke")).ReturnsAsync(1);
         }
 
-        public UserTwoFactorAdminService<IdentityUser<int>, int> Create(bool withRefreshTokens = true) {
+        public TwoFactorManagementService<IdentityUser<int>, int> Create(bool withRefreshTokens = true) {
             var services = new ServiceCollection();
             if(withRefreshTokens)
                 services.AddSingleton(Tokens.Object);
-            return new UserTwoFactorAdminService<IdentityUser<int>, int>([Authenticator, Other], TwoFactor.Object, services.BuildServiceProvider());
+            var lockout = Mock.Of<IUserLockoutManager<IdentityUser<int>>>();
+            var reauthenticator = new Mock<TwoFactorReauthenticator<IdentityUser<int>>>(
+                lockout, Mock.Of<IUserPasswordManager<IdentityUser<int>>>(), Mock.Of<ISignInManager<IdentityUser<int>>>(),
+                Mock.Of<IUserLoginManager<IdentityUser<int>>>(), Array.Empty<IExternalLoginProvider<IdentityUser<int>>>());
+            return new TwoFactorManagementService<IdentityUser<int>, int>([Authenticator, Other], TwoFactor.Object, lockout,
+                reauthenticator.Object, Mock.Of<ITwoFactorChallengeStore<int>>(),
+                Microsoft.Extensions.Options.Options.Create(new RuntimeApps.Authentication.Features.TwoFactor.Models.TwoFactorOptions { Issuer = "Acme" }),
+                TimeProvider.System, new TwoFactorCodeHasher(), services.BuildServiceProvider());
         }
     }
 
@@ -126,7 +134,7 @@ public class UserTwoFactorAdminTest {
 
     private sealed class EndpointFixture {
         public Mock<IUserManager<IdentityUser<int>>> Users { get; } = new();
-        public Mock<IUserTwoFactorAdminService<IdentityUser<int>>> Admin { get; } = new();
+        public Mock<ITwoFactorManagementService<IdentityUser<int>>> Admin { get; } = new();
         public ServiceProvider Provider { get; }
 
         public EndpointFixture(bool registerAdmin = true) {
