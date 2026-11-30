@@ -23,7 +23,7 @@ Sample | Description
 [Cookie Authentication](./Samples/RuntimeApps.Authentication.Sample.CookieAuthentication/) | Sample of use cookie authentication for handling authentication and authorization.
 [Custom claim](./Samples/RuntimeApps.Authentication.Sample.CustomClaim/) | Sample of add custom claim to jwt token and describe default implementation of claim factory.
 Email Verification | Verify user email by sending an email to user for validation
-Two step authentication | Enable two step authentication for some users
+[Two-factor authentication](./Samples/RuntimeApps.Authentication.Sample.TwoFactor/) | Authenticator app and email codes as a second login step, with the administrator reset.
 Protect personal data | Protect personal user data in database by encrypt user data
 
 ## Getting Started
@@ -451,7 +451,7 @@ Confirmed accounts are never modified or registered again; the API returns the s
 
 ### Administrator provisioning
 
-Map `MapAdminUserApi<TUser, TUserDto, TKey>()` separately from public registration. By default, the endpoint requires the `Administrator` role. Alternatively, pass a named authorization policy. It creates an already-confirmed user, returns the user DTO, and does not issue an authentication token.
+Map `MapAdminUserApi<TUser, TUserDto, TKey>()` separately from public registration. By default, the endpoint requires the `Administrator` role. Alternatively, pass a named authorization policy. It creates an already-confirmed user, returns the user DTO, and does not issue an authentication token. When [two-factor authentication](#two-factor-authentication) is registered, it also maps the administrator two-factor reset.
 
 ### External login policy
 
@@ -521,6 +521,145 @@ ASP.NET Core Identity saves each manager call separately and this library adds n
 
 This is a breaking major-version change. Remove calls to the old immediate-token registration API and use the verification endpoints. Applications must add the verification entities to their relational DbContext and create a migration, configure a persistent request store and sender, and review administrator authorization policy. No production in-memory verification store is provided.
 
+
+## Two-factor authentication
+
+Two-factor authentication (2FA) is optional. Without `AddTwoFactor`, no two-factor services or endpoints exist and login behaves exactly as before. With it, a user who turns 2FA on must answer a second step after the password step. The first built-in method is an authenticator app (TOTP). Email and other code-delivery methods are added by your application. See the [two-factor sample](./Samples/RuntimeApps.Authentication.Sample.TwoFactor/) for a complete setup with curl examples.
+
+### Enable it
+
+```cs
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>()
+    // Binds Authentication:TwoFactor. Issuer is required: it is the name shown in authenticator apps.
+    .AddTwoFactor(builder.Configuration, options => options.Issuer = "My application");
+
+// Persistent store for login challenges and the used-code ledger.
+builder.Services.AddTwoFactorChallengeStore<ApplicationDbContext, int>();
+// Cleanup is scheduled by your application, never by the library (see the sample's TwoFactorCleanupWorker).
+```
+
+Add the tables to your `DbContext` with `modelBuilder.AddTwoFactorChallengeEntity<int>()`. The EF store needs a relational provider (the EF Core in-memory provider is not supported), because its operations are atomic conditional updates. No in-memory production store is provided.
+
+The endpoints appear inside the Map calls you already use; there is nothing extra to map:
+
+| Method | Endpoint | Mapped by | Purpose |
+| --- | --- | --- | --- |
+| POST | `login` | `MapAuthenticationApi` | Returns `202` with a `twoFactorChallenge` and the user's methods instead of a token when 2FA is on |
+| POST | `login/two-factor` | `MapAuthenticationApi` | Completes the login with `{ challenge, method, code }` |
+| POST | `login/two-factor/send` | `MapAuthenticationApi` | Delivers a code for a delivery method with `{ challenge, method }` |
+| GET | `two-factor` | `MapAccountManagementApi` | Status of the signed-in account (no secrets) |
+| POST | `two-factor/methods/{method}/setup` | `MapAccountManagementApi` | Starts enrolling a method |
+| POST | `two-factor/methods/{method}/confirm` | `MapAccountManagementApi` | Confirms with a code and turns 2FA on |
+| POST | `two-factor/disable` | `MapAccountManagementApi` | Turns 2FA off |
+| DELETE | `admin/users/{userId}/two-factor` | `MapAdminUserApi` | Administrator reset |
+
+The account endpoints require an authenticated user. `login/two-factor` and `login/two-factor/send` are anonymous: the challenge handle from the password step is the only capability.
+
+Status codes:
+
+| Endpoint | Success | Failures |
+| --- | --- | --- |
+| `login` | `200`, or `202` when a second step is needed | `400`, `401` |
+| `login/two-factor` | `200` | `400` missing fields, `401` for every other failure, `429` |
+| `login/two-factor/send` | `204` | `400`, `401`, `429` with `Retry-After` |
+| `two-factor` | `200` | `401` |
+| `setup`, `confirm`, `disable` | `200` | `400`, `401`, `403`, `409`, `423`, `429` |
+| `DELETE admin/users/{userId}/two-factor` | `204` | `401`, `403`, `404` |
+
+A wrong code, an expired or used challenge, an unknown method, an unenrolled method and an ineligible account are all the same `401` with code `authentication_failed`, so the endpoints do not reveal which part was wrong.
+
+### Setup rules
+
+- Setup always requires re-authentication: the current password, or a fresh token from an already linked external provider.
+- While 2FA is off, setup of the authenticator method returns the shared key and an `otpauth://` URI (responses are `no-store`). Confirming with a code from the app turns 2FA on.
+- While 2FA is on, only delivery methods (such as email) can be added, and only with a current code from a method the user already has (`currentMethod`, `currentCode`). The authenticator stays `409` while enabled.
+- Turning 2FA off needs re-authentication and a current code from an enrolled method.
+- A confirmed email address alone never enrolls a user in the email method: enrollment is a separate, confirmed step.
+
+### Administrator reset
+
+`MapAdminUserApi` also maps `DELETE admin/users/{userId}/two-factor` when `AddTwoFactor` is registered. It turns 2FA off, clears every method's enrollment and revokes the user's refresh tokens. It uses the same authorization as the rest of the admin group (the `Administrator` role, or the named policy you pass). To leave it out, pass `mapTwoFactorReset: false`. To protect it with a different policy, call `MapAdminTwoFactorApi<TUser>("YourPolicy")` on its own.
+
+### Delivery methods (email, SMS)
+
+Derive from `CodeDeliveryTwoFactorMethod<TUser>`. The base class owns enrollment, code checking, attempt counting, replay protection and send throttling. You supply four things: a `Name`, the Identity `TokenProvider` that generates the codes, whether the user's destination is confirmed, and the delivery itself.
+
+```cs
+public sealed class EmailTwoFactorMethod(IUserTwoFactorManager<IdentityUser<int>> twoFactor,
+    IUserTokenManager<IdentityUser<int>> tokens, IMyMailSender mail)
+    : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
+    public override string Name => "email";
+    public override string TokenProvider => TokenOptions.DefaultEmailProvider;
+    protected override Task<bool> IsDestinationConfirmedAsync(IdentityUser<int> user, CancellationToken ct) =>
+        Task.FromResult(user.EmailConfirmed && !string.IsNullOrWhiteSpace(user.Email));
+    protected override Task DeliverAsync(IdentityUser<int> user, string code, CancellationToken ct) =>
+        mail.SendAsync(user.Email, $"Your sign-in code is {code}", ct);   // never log the code
+}
+
+// Registration
+.AddTwoFactorMethod<EmailTwoFactorMethod, EmailTokenProvider<IdentityUser<int>>>(TokenOptions.DefaultEmailProvider)
+```
+
+Codes come from the Identity token provider and are not stored. The stock email and phone providers use three-minute steps with two steps of tolerance, so a code can be accepted for up to about nine minutes; sending again inside the same window produces the same code. `AddTwoFactorMethod<TMethod, TProvider>(name)` registers the method and its provider together; the name must equal the method's `TokenProvider`, and it never replaces a provider already registered under that name (for example by `AddDefaultTokenProviders()`, after which plain `AddTwoFactorMethod<TMethod>()` is enough). `CodeValidity` (default 9 minutes) must not exceed `UsedCodeRetention`, and the provider must be registered; startup fails otherwise. Method names must match `^[a-z][a-z0-9_-]{0,31}$` and be unique; startup fails otherwise. Other kinds of methods can implement `ITwoFactorMethod<TUser>` directly.
+
+### Options
+
+Bound from `Authentication:TwoFactor`. Values outside the allowed range fail startup validation:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `Issuer` | required | Application name shown in authenticator apps; must not contain `:` |
+| `ChallengeLifetime` | 5 minutes | How long a login challenge stays valid after the password step (30 seconds to 15 minutes) |
+| `MaxAttemptsPerChallenge` | 5 | Wrong codes accepted per challenge before it is invalidated (1 to 10) |
+| `MaxPendingChallengesPerUser` | 5 | Open challenges per user; the oldest is superseded |
+| `UsedCodeRetention` | 10 minutes | How long an accepted code is remembered to reject replay (3 minutes to 1 day) |
+| `CleanupRetention` | 1 hour | How long after expiry a challenge row is kept |
+| `CleanupBatchSize` | 1000 | Rows deleted per cleanup call (1 to 10000) |
+| `NoEnrolledMethodBehavior` | `RequireTwoFactor` | See below |
+| `ExternalLoginPolicy` | `RequireWhenEnabled` | See below |
+| `CompleteRequestsPerMinute` | 10 | Requests per minute per client IP on the login, send, setup, confirm and disable endpoints (1 to 1000) |
+| `MaxSendsPerChallenge` | 3 | Code deliveries one challenge can trigger (1 to 10) |
+| `SendCooldown` | 30 seconds | Minimum time between deliveries for one challenge (5 seconds to 10 minutes) |
+| `UserSendCooldown` | 10 seconds | Minimum time between deliveries for one user across challenges (0 turns it off) |
+
+**`NoEnrolledMethodBehavior`:** what login does when a user's 2FA flag is on but no method is enrolled. `RequireTwoFactor` (default) fails closed: login returns the second-step response with an empty method list and the user cannot sign in until an administrator resets 2FA. `AllowSignIn` signs the user in with the password alone, which weakens 2FA for every such account.
+
+**`ExternalLoginPolicy`:** `RequireWhenEnabled` (default) makes a user with 2FA also answer the local second step after an external login. `TrustProvider` skips it, so anyone who controls the provider account can sign in without the local second factor. The external-login email trust settings described above are separate.
+
+### Cleanup
+
+Cleanup removes expired challenges and used-code records past their retention. Run `ITwoFactorCleanupService<TKey>.CleanupAsync` on a schedule and repeat while a call deletes `CleanupBatchSize` rows. The [sample worker](./Samples/RuntimeApps.Authentication.Sample.TwoFactor/TwoFactorCleanupWorker.cs) shows the loop. Running it on several instances is safe.
+
+### Migration impact
+
+Calling `AddTwoFactorChallengeEntity<TKey>()` adds two tables, so create a migration (`dotnet ef migrations add <Name>`). Existing tables are not changed.
+
+| Table | Purpose |
+| --- | --- |
+| `AuthenticationTwoFactorChallenges` | One row per login challenge. Only a hash of the handle is stored. Unique index on `HandleHash`. |
+| `AuthenticationTwoFactorUsedCodes` | Used-code ledger for replay protection. Unique index on `UserId`, `Method`, `CodeHash`. |
+
+As elsewhere, dates are stored as `bigint` with `DateTimeOffsetToBinaryConverter`, and `UserId` has no foreign key to your users table. Authenticator keys and the email enrollment marker live in Identity's own user-token table, so they need no schema change.
+
+### Security notes
+
+- **Defaults are fail-closed.** A user with 2FA on and no enrolled method cannot sign in (`RequireTwoFactor`), and an external login still needs the local second step (`RequireWhenEnabled`). Both settings are a weakening if you change them.
+- **Sessions are not revoked by self-service changes.** Turning 2FA on or off does not revoke JWTs or refresh tokens, and the library does not add security-stamp validation to cookie or JWT sessions. Identity normally rotates the security stamp when 2FA is turned on or off or the authenticator key changes, so codes and tokens tied to the stamp (email codes, password-reset link tokens) stop working at that point. If you need existing sessions to end, validate the stamp in your cookie setup or revoke refresh tokens yourself. The administrator reset does revoke refresh tokens.
+- **Request limiting is per process.** The built-in limiter is a fixed window per client IP address, kept in memory and shared by the login-completion, send, setup, confirm and disable endpoints. With several instances each one counts separately, and clients behind one proxy address share a bucket, so configure forwarded headers correctly and add a shared limiter at your gateway. Per-challenge attempt limits, send limits and the user's lockout are stored and do apply across instances.
+- **Someone with the password can trigger sends.** The first step proves the password, so an attacker who knows it can make the server deliver codes to the user, limited by `MaxSendsPerChallenge`, `SendCooldown`, `UserSendCooldown` and the per-IP limiter.
+- **Adding a delivery method repeats no second step at confirm.** The extra check happens at setup (password plus a current code). Guessing the confirm code is limited by the limiter and the user's lockout.
+- **`TrustProvider` removes the local second factor for external logins.** Use it only when you trust the provider's own account security.
+- **The used-code ledger stores only a hash.** The default `ITwoFactorCodeHasher` is SHA-256 over the user, method and code. Register your own implementation before `AddTwoFactor` (for example a keyed hash); it must be deterministic and return at most 64 characters. Short-lived entries are removed by cleanup.
+- **Never log codes.** Delivery methods receive the plain code, so keep it out of logs and traces.
+- **Retention must cover the code lifetime.** `UsedCodeRetention` has to be at least the longest time a code is accepted (nine minutes for the stock email and phone providers). Startup fails when it is shorter than a registered delivery method's `CodeValidity`.
+
+### Upgrade notes
+
+- Without `AddTwoFactor` nothing changes: no new services, endpoints, tables or options are required.
+- `IdentityUserDto<TKey>.TwoFactorEnabled` is only informational. Turning 2FA on or off must go through the two-factor endpoints so the enrollment markers and the flag stay consistent.
+- If you enable it, add the challenge entity and a migration, register the store, and schedule cleanup. Applications that expose `MapAdminUserApi` get the reset endpoint automatically; pass `mapTwoFactorReset: false` if you do not want it.
 
 ## Optional forgot-password API
 

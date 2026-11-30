@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
@@ -14,6 +15,9 @@ using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Models;
+using RuntimeApps.Authentication.Endpoints.Users;
+using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Extensions;
@@ -35,7 +39,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded) {
                     // Keep the existing two-factor continuation response separate from credential failures.
                     if(result.Code == ResultCode.Accepted)
-                        return TypedResults.Accepted((string)null, new AuthenticationContinuationResponse());
+                        return TypedResults.Accepted((string)null, CreateContinuation(result.Meta));
                     // Keep unknown, unconfirmed, locked, and incorrect-password failures indistinguishable.
                     return TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized,
                         title: "Authentication failed", detail: "The username or password is incorrect.",
@@ -54,17 +58,76 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     if(string.IsNullOrWhiteSpace(request?.Provider) || string.IsNullOrWhiteSpace(request.Token))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidExternalLogin", "Provider and token are required.");
                     var result = await userAccountService.ExternalLoginAsync(request.Provider, request.Token, context.RequestAborted);
-                    if(!result.Succeeded)
+                    if(!result.Succeeded) {
+                        // The provider login passed but the user must still answer the local second factor.
+                        if(result.Code == ResultCode.Accepted)
+                            return TypedResults.Accepted((string)null, CreateContinuation(result.Meta));
                         return PublicErrorFactory.CreateExternalAuthenticationFailure();
+                    }
                     return TypedResults.Ok(MapResult<TUser, TUserDto, TKey>(result, mapper));
                 }).WithName("Authentication_ExternalLogin").WithTags("Authentication").WithSummary("Log in with an external provider")
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
+                  .Produces<AuthenticationContinuationResponse>(StatusCodes.Status202Accepted)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .ProducesProblem(StatusCodes.Status401Unauthorized);
             }
 
+            // Mapped only when API two-factor login is registered (AddTwoFactor), like external login above.
+            if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
+                ?.IsService(typeof(ITwoFactorLoginService<TUser>)) == true) {
+                routeGroup.MapPost("login/two-factor", async Task<IResult> ([FromBody] TwoFactorLoginModel request, ITwoFactorLoginService<TUser> twoFactorLogin, ITwoFactorRequestLimiter requestLimiter, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
+                    // Throttle before doing any work, so guessing is limited per client address.
+                    if(!await requestLimiter.IsAllowedAsync(context, context.RequestAborted))
+                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    if(string.IsNullOrWhiteSpace(request?.Challenge) || string.IsNullOrWhiteSpace(request.Method) || string.IsNullOrWhiteSpace(request.Code))
+                        return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorLogin", "Challenge, method and code are required.");
+                    var result = await twoFactorLogin.CompleteAsync(request.Challenge, request.Method, request.Code, context.RequestAborted);
+                    // Wrong code, expired or used challenge, unknown method and ineligible account all look the same.
+                    if(!result.Succeeded)
+                        return PublicErrorFactory.CreateTwoFactorLoginFailure();
+                    return TypedResults.Ok(MapResult<TUser, TUserDto, TKey>(result, mapper));
+                }).WithName("Authentication_LoginTwoFactor").WithTags("Authentication").WithSummary("Complete a login with a second factor")
+                  .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status429TooManyRequests);
+
+                routeGroup.MapPost("login/two-factor/send", async Task<IResult> ([FromBody] TwoFactorSendModel request, ITwoFactorLoginService<TUser> twoFactorLogin, ITwoFactorRequestLimiter requestLimiter, IOptions<TwoFactorOptions> twoFactorOptions, HttpContext context) => {
+                    // Same per-client throttle as completing a login, applied before any work.
+                    if(!await requestLimiter.IsAllowedAsync(context, context.RequestAborted))
+                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    if(string.IsNullOrWhiteSpace(request?.Challenge) || string.IsNullOrWhiteSpace(request.Method))
+                        return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorLogin", "Challenge and method are required.");
+                    var outcome = await twoFactorLogin.SendCodeAsync(request.Challenge, request.Method, context.RequestAborted);
+                    switch(outcome) {
+                        case TwoFactorSendOutcome.Sent:
+                            return TypedResults.NoContent();
+                        case TwoFactorSendOutcome.Throttled:
+                            context.Response.Headers.RetryAfter = ((int)Math.Ceiling(twoFactorOptions.Value.SendCooldown.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                        default:
+                            // Unknown or used challenge, ineligible account, unknown or unenrolled method: all look the same.
+                            return PublicErrorFactory.CreateTwoFactorLoginFailure();
+                    }
+                }).WithName("Authentication_SendTwoFactorCode").WithTags("Authentication").WithSummary("Deliver a second-factor code (email, SMS) for a pending login")
+                  .Produces(StatusCodes.Status204NoContent)
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status429TooManyRequests);
+            }
+
             return endpoints;
         }
+
+        /// <summary>Copies only the challenge fields. Tokens in <paramref name="meta"/> are never exposed here.</summary>
+        private static AuthenticationContinuationResponse CreateContinuation(Token meta) =>
+            string.IsNullOrEmpty(meta?.TwoFactorChallenge)
+                ? new AuthenticationContinuationResponse()
+                : new AuthenticationContinuationResponse {
+                    TwoFactorChallenge = meta.TwoFactorChallenge,
+                    ExpiresAt = meta.TwoFactorExpiresAt,
+                    Methods = meta.TwoFactorMethods ?? []
+                };
 
         /// <summary>Maps the user-registration endpoint.</summary>
         public static IEndpointRouteBuilder MapRegistrationApi<TUser, TUserDto, TKey>(this IEndpointRouteBuilder endpoints)
@@ -146,12 +209,19 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
         }
 
         /// <summary>
-        /// Maps an administrator-only endpoint for creating users that are already email-confirmed.
-        /// No authentication token is issued by this endpoint.
+        /// Maps administrator-only user endpoints: creating users that are already email-confirmed (no authentication
+        /// token is issued), and, when <c>AddTwoFactor</c> is registered, <c>DELETE admin/users/{userId}/two-factor</c>,
+        /// which removes the second factor from a user's account (see <c>MapAdminTwoFactorApi</c>). Everything in the
+        /// group requires the <c>Administrator</c> role, or the named <paramref name="authorizationPolicy"/>.
         /// </summary>
+        /// <param name="mapTwoFactorReset">
+        /// Set to false to leave the two-factor reset out, for example to expose it under a different route group with
+        /// <c>MapAdminTwoFactorApi</c>. It is not mapped when two-factor is not registered.
+        /// </param>
         public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(
             this IEndpointRouteBuilder endpoints,
-            string authorizationPolicy = null)
+            string authorizationPolicy = null,
+            bool mapTwoFactorReset = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {
@@ -190,6 +260,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden);
+
+            if(mapTwoFactorReset && serviceAvailability.IsService(typeof(ITwoFactorManagementService<TUser>)))
+                AdminTwoFactorApiEndpointRouteBuilderExtensions.MapTwoFactorReset<TUser>(routeGroup);
 
             return endpoints;
         }
@@ -311,6 +384,93 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden)
                   .Produces(StatusCodes.Status409Conflict);
+            }
+
+            // Two-factor management is offered only when AddTwoFactor is registered.
+            if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
+                ?.IsService(typeof(ITwoFactorManagementService<TUser>)) == true) {
+                authorizedRouteGroup.MapGet("two-factor", async Task<IResult> (IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var user = await userManager.GetUserAsync(httpContext.User);
+                    if(user == null)
+                        return TypedResults.Unauthorized();
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return TypedResults.Ok(await twoFactor.GetStatusAsync(user, cancellationToken));
+                }).WithName("AccountManagement_GetTwoFactor").WithTags("Account management").WithSummary("Get the two-factor status of the current account")
+                  .Produces<TwoFactorStatus>(StatusCodes.Status200OK)
+                  .Produces(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status403Forbidden);
+
+                authorizedRouteGroup.MapPost("two-factor/methods/{method}/setup", async Task<IResult> (string method, [FromBody] TwoFactorSetupModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
+                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var user = await userManager.GetUserAsync(httpContext.User);
+                    if(user == null)
+                        return TypedResults.Unauthorized();
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var result = await twoFactor.BeginSetupAsync(user, method, request, cancellationToken);
+                    if(!result.Succeeded)
+                        return result.CreatePublicError();
+                    // The response carries the shared secret, so it must never be stored by a cache or proxy.
+                    httpContext.Response.Headers.CacheControl = "no-store";
+                    httpContext.Response.Headers.Pragma = "no-cache";
+                    return TypedResults.Ok(result.Data);
+                }).WithName("AccountManagement_SetUpTwoFactor").WithTags("Account management").WithSummary("Start two-factor setup for a method after re-authentication")
+                  .Produces<TwoFactorEnrollmentInfo>(StatusCodes.Status200OK)
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .Produces(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status403Forbidden)
+                  .Produces(StatusCodes.Status409Conflict)
+                  .Produces(StatusCodes.Status423Locked)
+                  .Produces(StatusCodes.Status429TooManyRequests);
+
+                authorizedRouteGroup.MapPost("two-factor/methods/{method}/confirm", async Task<IResult> (string method, [FromBody] TwoFactorConfirmModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    // Guessing a code is the attack here, so throttle before any work.
+                    if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
+                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    if(string.IsNullOrWhiteSpace(request?.Code))
+                        return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorCode", "A code is required.");
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var user = await userManager.GetUserAsync(httpContext.User);
+                    if(user == null)
+                        return TypedResults.Unauthorized();
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var result = await twoFactor.ConfirmSetupAsync(user, method, request.Code, cancellationToken);
+                    return result.Succeeded ? TypedResults.Ok(result.Data) : result.CreatePublicError();
+                }).WithName("AccountManagement_ConfirmTwoFactor").WithTags("Account management").WithSummary("Confirm a started two-factor setup with a code and turn two-factor on")
+                  .Produces<TwoFactorStatus>(StatusCodes.Status200OK)
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .Produces(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status403Forbidden)
+                  .Produces(StatusCodes.Status409Conflict)
+                  .Produces(StatusCodes.Status423Locked)
+                  .Produces(StatusCodes.Status429TooManyRequests);
+
+                authorizedRouteGroup.MapPost("two-factor/disable", async Task<IResult> ([FromBody] TwoFactorDisableModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
+                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    if(string.IsNullOrWhiteSpace(request?.Method) || string.IsNullOrWhiteSpace(request.Code))
+                        return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorRequest", "A method and a code are required.");
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var user = await userManager.GetUserAsync(httpContext.User);
+                    if(user == null)
+                        return TypedResults.Unauthorized();
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var result = await twoFactor.DisableAsync(user, request, cancellationToken);
+                    return result.Succeeded ? TypedResults.Ok(result.Data) : result.CreatePublicError();
+                }).WithName("AccountManagement_DisableTwoFactor").WithTags("Account management").WithSummary("Turn two-factor off after re-authentication and a current code")
+                  .Produces<TwoFactorStatus>(StatusCodes.Status200OK)
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .Produces(StatusCodes.Status401Unauthorized)
+                  .Produces(StatusCodes.Status403Forbidden)
+                  .Produces(StatusCodes.Status409Conflict)
+                  .Produces(StatusCodes.Status423Locked)
+                  .Produces(StatusCodes.Status429TooManyRequests);
             }
 
             return endpoints;

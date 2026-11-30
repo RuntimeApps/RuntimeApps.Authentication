@@ -5,6 +5,8 @@ using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
+using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
@@ -22,6 +24,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly VerificationOptions _verificationOptions;
         private readonly IVerificationWorkflowService<TUser, TKey> _verificationWorkflow;
         private readonly IAuthenticationSessionIssuer<TUser> _sessionIssuer;
+        private readonly ITwoFactorLoginService<TUser> _twoFactorLogin;
 
         // Preserve the original public constructor for existing compiled consumers.
         public UserAccountService(IUserManager<TUser> userManager,
@@ -67,6 +70,10 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         /// Resolves accounts for external logins. When omitted, a default service is composed from the
         /// other dependencies, so existing constructors and registrations keep working.
         /// </param>
+        /// <param name="twoFactorLogin">
+        /// Starts the second login step. When omitted (two-factor authentication is not registered) the
+        /// behavior is unchanged: a sign-in that requires two factors is reported without a challenge.
+        /// </param>
         public UserAccountService(IUserManager<TUser> userManager,
                                   ISignInManager<TUser> signInManager,
                                   IEnumerable<IExternalLoginProvider<TUser>> externalLoginProviders,
@@ -83,7 +90,9 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                                   IUserLoginManager<TUser> loginManager = null,
                                   IUserEmailManager<TUser> emailManager = null,
                                   IAuthenticationSessionIssuer<TUser> sessionIssuer = null,
-                                  IExternalLoginService<TUser> externalLoginService = null) {
+                                  IExternalLoginService<TUser> externalLoginService = null,
+                                  ITwoFactorLoginService<TUser> twoFactorLogin = null) {
+            _twoFactorLogin = twoFactorLogin;
             _userManager = userManager;
             _signInManager = signInManager;
             _contextAccessor = contextAccessor;
@@ -129,6 +138,14 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 });
             }
 
+            // The provider (and the email-verification gate above) passed. Users with two-factor enabled still
+            // answer the local second step unless the application chose to trust the provider.
+            if(_twoFactorLogin != null) {
+                var start = await _twoFactorLogin.BeginExternalAsync(user, cancellationToken);
+                if(!start.SignInAllowed)
+                    return CreateTwoFactorRequired(start);
+            }
+
             return await GenerateTokenAsync(user, cancellationToken);
         }
 
@@ -146,11 +163,38 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
 
             var signInResult = await _signInManager.PasswordSignInAsync(userInfo, password, false, true);
             cancellationToken.ThrowIfCancellationRequested();
+            if(signInResult.RequiresTwoFactor && _twoFactorLogin != null)
+                return await BeginTwoFactorAsync(userInfo, cancellationToken);
             if(!signInResult.Succeeded)
                 return GetIdentityError(signInResult);
 
             return await GenerateTokenAsync(userInfo, cancellationToken);
         }
+
+        /// <summary>
+        /// The password was correct but a second step is required. No session is issued unless the application
+        /// explicitly allows users without an enrolled method to sign in.
+        /// </summary>
+        protected virtual async Task<Result<TUser, Token>> BeginTwoFactorAsync(TUser user, CancellationToken cancellationToken = default) {
+            var start = await _twoFactorLogin.BeginAsync(user, cancellationToken);
+            if(start.SignInAllowed) {
+                // Identity does not reset the failed-access count while a second step is pending.
+                if(_userManager is IUserLockoutManager<TUser> lockout)
+                    await lockout.ResetAccessFailedCountAsync(user);
+                return await GenerateTokenAsync(user, cancellationToken);
+            }
+
+            return CreateTwoFactorRequired(start);
+        }
+
+        private static Result<TUser, Token> CreateTwoFactorRequired(TwoFactorLoginStart start) =>
+            new(ResultCode.Accepted, Result.CreateErrors("TwoFactorRequired", "A second authentication step is required.")) {
+                Meta = new Token {
+                    TwoFactorChallenge = start.Challenge,
+                    TwoFactorExpiresAt = start.ExpiresAt,
+                    TwoFactorMethods = start.Methods
+                }
+            };
 
         public virtual Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
             if(user == null || !user.EmailConfirmed)
