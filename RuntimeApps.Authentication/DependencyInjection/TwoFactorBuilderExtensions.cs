@@ -66,7 +66,6 @@ public static class TwoFactorBuilderExtensions {
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.TryAddSingleton<ITwoFactorRequestLimiter, TwoFactorRequestLimiter>();
         builder.Services.TryAddSingleton<ITwoFactorCodeHasher, TwoFactorCodeHasher>();
-        builder.Services.TryAddScoped<TwoFactorAccountEligibility<TUser, TKey>>();
         builder.Services.TryAddScoped<ITwoFactorLoginService<TUser>, TwoFactorLoginService<TUser, TKey>>();
         builder.Services.TryAddScoped<TwoFactorReauthenticator<TUser>>();
         builder.Services.TryAddScoped<ITwoFactorManagementService<TUser>, TwoFactorManagementService<TUser, TKey>>();

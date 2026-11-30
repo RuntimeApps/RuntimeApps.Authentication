@@ -40,8 +40,7 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
         Service = new TwoFactorLoginService<IdentityUser<int>, int>(
             Store, [Authenticator, Email], Microsoft.Extensions.Options.Options.Create(Options), Clock,
             Users.Object, Lockout.Object,
-            new TwoFactorAccountEligibility<IdentityUser<int>, int>(Lockout.Object, Logins.Object, SignIn.Object,
-                Microsoft.Extensions.Options.Options.Create(new VerificationOptions())),
+            Logins.Object, SignIn.Object, Microsoft.Extensions.Options.Options.Create(new VerificationOptions()),
             Issuer.Object, TwoFactor.Object, new TwoFactorCodeHasher());
     }
 

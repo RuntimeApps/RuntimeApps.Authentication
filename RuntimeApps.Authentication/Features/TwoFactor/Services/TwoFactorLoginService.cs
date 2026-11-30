@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
+using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
@@ -17,7 +18,9 @@ public class TwoFactorLoginService<TUser, TKey>(
     TimeProvider timeProvider,
     IUserManager<TUser> userManager,
     IUserLockoutManager<TUser> lockoutManager,
-    TwoFactorAccountEligibility<TUser, TKey> eligibility,
+    IUserLoginManager<TUser> loginManager,
+    ISignInManager<TUser> signInManager,
+    IOptions<VerificationOptions> verificationOptions,
     IAuthenticationSessionIssuer<TUser> sessionIssuer,
     IUserTwoFactorManager<TUser> twoFactorManager,
     ITwoFactorCodeHasher codeHasher) : ITwoFactorLoginService<TUser>
@@ -89,7 +92,7 @@ public class TwoFactorLoginService<TUser, TKey>(
 
         // The attempt is now spent, so every failure below also counts against the challenge.
         var user = await userManager.FindByIdAsync(Convert.ToString(stored.UserId, CultureInfo.InvariantCulture));
-        if(!await eligibility.IsEligibleAsync(user, cancellationToken))
+        if(!await IsEligibleAsync(user, cancellationToken))
             return AuthenticationFailed();
 
         var selected = methods.FirstOrDefault(item => string.Equals(item.Name, method, StringComparison.OrdinalIgnoreCase));
@@ -136,7 +139,7 @@ public class TwoFactorLoginService<TUser, TKey>(
             return TwoFactorSendOutcome.Rejected;
 
         var user = await userManager.FindByIdAsync(Convert.ToString(stored.UserId, CultureInfo.InvariantCulture));
-        if(!await eligibility.IsEligibleAsync(user, cancellationToken))
+        if(!await IsEligibleAsync(user, cancellationToken))
             return TwoFactorSendOutcome.Rejected;
 
         var selected = methods.FirstOrDefault(item => string.Equals(item.Name, method, StringComparison.OrdinalIgnoreCase));
@@ -154,4 +157,23 @@ public class TwoFactorLoginService<TUser, TKey>(
 
     protected static Result<TUser, Token> AuthenticationFailed() =>
         new(ResultCode.BadRequest, Result.CreateErrors("AuthenticationFailed", "The code is incorrect or the sign-in attempt has expired."));
+
+    /// <summary>
+    /// Decides whether an account may still sign in when a second factor is completed or a code is sent. The password
+    /// or external step happened earlier, so the account is checked again with the same rules the refresh endpoint
+    /// applies: not locked out, email policy satisfied and, for confirmed accounts, allowed by the sign-in manager.
+    /// Override to add application rules.
+    /// </summary>
+    public virtual async Task<bool> IsEligibleAsync(TUser user, CancellationToken cancellationToken = default) {
+        if(user == null) return false;
+        cancellationToken.ThrowIfCancellationRequested();
+        if(await lockoutManager.IsLockedOutAsync(user)) return false;
+
+        var hasExternalLogin = (await loginManager.GetLoginsAsync(user)).Count > 0;
+        var emailPolicyAllowsSignIn = user.EmailConfirmed ||
+            (hasExternalLogin && !verificationOptions.Value.RequireEmailVerificationForExternalLogins);
+        if(!emailPolicyAllowsSignIn) return false;
+
+        return !user.EmailConfirmed || await signInManager.CanSignInAsync(user);
+    }
 }

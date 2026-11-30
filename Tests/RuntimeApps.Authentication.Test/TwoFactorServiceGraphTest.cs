@@ -45,7 +45,6 @@ public class TwoFactorServiceGraphTest {
         Assert.IsType<TwoFactorLoginService<IdentityUser<int>, int>>(sp.GetRequiredService<ITwoFactorLoginService<IdentityUser<int>>>());
         Assert.IsType<TwoFactorManagementService<IdentityUser<int>, int>>(sp.GetRequiredService<ITwoFactorManagementService<IdentityUser<int>>>());
         Assert.NotNull(sp.GetRequiredService<TwoFactorReauthenticator<IdentityUser<int>>>());
-        Assert.NotNull(sp.GetRequiredService<TwoFactorAccountEligibility<IdentityUser<int>, int>>());
         Assert.NotNull(sp.GetRequiredService<ITwoFactorCleanupService<int>>());
         Assert.NotNull(sp.GetRequiredService<ITwoFactorRequestLimiter>());
         Assert.Contains(sp.GetServices<ITwoFactorMethod<IdentityUser<int>>>(), m => m.Name == "authenticator");

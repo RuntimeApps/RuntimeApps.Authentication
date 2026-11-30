@@ -1,13 +1,16 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
+using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Test;
 
-public class TwoFactorAccountEligibilityTest {
+public class TwoFactorLoginEligibilityTest {
     private sealed class Context {
         public Mock<IUserLockoutManager<IdentityUser<int>>> Lockout { get; } = new();
         public Mock<IUserLoginManager<IdentityUser<int>>> Logins { get; } = new();
@@ -20,8 +23,11 @@ public class TwoFactorAccountEligibilityTest {
             SignIn.Setup(s => s.CanSignInAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(true);
         }
 
-        public TwoFactorAccountEligibility<IdentityUser<int>, int> Create() =>
-            new(Lockout.Object, Logins.Object, SignIn.Object, Options.Create(Verification));
+        public TwoFactorLoginService<IdentityUser<int>, int> Create() =>
+            new(Mock.Of<ITwoFactorChallengeStore<int>>(), [], Options.Create(new TwoFactorOptions { Issuer = "Acme" }), TimeProvider.System,
+                Mock.Of<IUserManager<IdentityUser<int>>>(), Lockout.Object, Logins.Object, SignIn.Object, Options.Create(Verification),
+                Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>(), Mock.Of<IUserTwoFactorManager<IdentityUser<int>>>(),
+                new TwoFactorCodeHasher());
 
         public void WithExternalLogin() => Logins.Setup(l => l.GetLoginsAsync(It.IsAny<IdentityUser<int>>()))
             .ReturnsAsync(new List<UserLoginInfo> { new("google", "key", "Google") });

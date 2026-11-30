@@ -27,9 +27,8 @@ public class TwoFactorLoginBeginExternalTest {
         public TwoFactorLoginService<IdentityUser<int>, int> Service(params FakeTwoFactorMethod[] methods) =>
             new(Store.Object, methods, Microsoft.Extensions.Options.Options.Create(Options), new TestClock(Now),
                 Mock.Of<IUserManager<IdentityUser<int>>>(), Mock.Of<IUserLockoutManager<IdentityUser<int>>>(),
-                new TwoFactorAccountEligibility<IdentityUser<int>, int>(
-                    Mock.Of<IUserLockoutManager<IdentityUser<int>>>(), Mock.Of<IUserLoginManager<IdentityUser<int>>>(),
-                    Mock.Of<ISignInManager<IdentityUser<int>>>(), Microsoft.Extensions.Options.Options.Create(new VerificationOptions())),
+                Mock.Of<IUserLoginManager<IdentityUser<int>>>(), Mock.Of<ISignInManager<IdentityUser<int>>>(),
+                Microsoft.Extensions.Options.Options.Create(new VerificationOptions()),
                 Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>(), TwoFactor.Object, new TwoFactorCodeHasher());
 
         public void VerifyNoChallengeCreated() =>
