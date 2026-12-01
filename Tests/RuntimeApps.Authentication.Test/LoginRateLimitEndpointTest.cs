@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -191,7 +192,23 @@ public sealed class LoginRateLimitEndpointTest {
         await host.Login.RequestDelegate!(context);
 
         response.Position = 0;
-        return (context.Response.StatusCode, await new StreamReader(response).ReadToEndAsync(), context.Response.Headers);
+        return (context.Response.StatusCode, WithoutTraceId(await new StreamReader(response).ReadToEndAsync()), context.Response.Headers);
+    }
+
+    /// <summary>
+    /// Problem details carry a per-request <c>traceId</c>. It is the only thing that may differ between two answers that
+    /// must look the same, so it is removed before bodies are compared.
+    /// </summary>
+    private static string WithoutTraceId(string body) {
+        try {
+            if(JsonNode.Parse(body) is JsonObject json) {
+                json.Remove("traceId");
+                return json.ToJsonString();
+            }
+        } catch(System.Text.Json.JsonException) {
+            // Not JSON: compare it as it is.
+        }
+        return body;
     }
 
     public sealed class TestUserDto { }
