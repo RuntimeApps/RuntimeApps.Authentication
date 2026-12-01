@@ -177,6 +177,48 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         [Fact]
+        public async Task Login_WrongPassword_CountsTowardLockoutAndNeverIssuesASession() {
+            var user = new IdentityUser { UserName = "alice", EmailConfirmed = true };
+            _userManagerMock.Setup(manager => manager.FindByNameAsync("alice")).ReturnsAsync(user);
+            _signInManagerMock.Setup(manager => manager.PasswordSignInAsync(user, "wrong", false, true))
+                .ReturnsAsync(SignInResult.Failed);
+
+            var result = await _userAccountService.LoginAsync("alice", "wrong");
+
+            Assert.False(result.Succeeded);
+            // The last argument is lockoutOnFailure: a failed password must reach Identity's lockout counter.
+            _signInManagerMock.Verify(manager => manager.PasswordSignInAsync(user, "wrong", false, true), Times.Once);
+            _signInManagerMock.Verify(manager => manager.PasswordSignInAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<bool>(), false), Times.Never);
+            _sessionIssuerMock.Verify(issuer => issuer.IssueAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Login_EveryCredentialFailure_ReturnsTheSameError() {
+            var known = new IdentityUser { UserName = "known", EmailConfirmed = true };
+            var pending = new IdentityUser { UserName = "pending", EmailConfirmed = false };
+            _userManagerMock.Setup(manager => manager.FindByNameAsync("known")).ReturnsAsync(known);
+            _userManagerMock.Setup(manager => manager.FindByNameAsync("pending")).ReturnsAsync(pending);
+            _userManagerMock.Setup(manager => manager.FindByNameAsync("ghost")).ReturnsAsync(nullUSer);
+
+            var results = new List<RuntimeApps.Authentication.Shared.Models.Result<IdentityUser, RuntimeApps.Authentication.Shared.Models.Token>>();
+            foreach(var signIn in new[] { SignInResult.Failed, SignInResult.LockedOut, SignInResult.NotAllowed }) {
+                _signInManagerMock.Setup(manager => manager.PasswordSignInAsync(known, "password", false, true)).ReturnsAsync(signIn);
+                results.Add(await _userAccountService.LoginAsync("known", "password"));
+            }
+            results.Add(await _userAccountService.LoginAsync("pending", "password"));
+            results.Add(await _userAccountService.LoginAsync("ghost", "password"));
+
+            Assert.Equal(5, results.Count);
+            var expected = results[0].Errors.Select(error => (error.Code, error.Description)).ToArray();
+            Assert.NotEmpty(expected);
+            foreach(var result in results) {
+                Assert.False(result.Succeeded);
+                Assert.Equal(results[0].Code, result.Code);
+                Assert.Equal(expected, result.Errors.Select(error => (error.Code, error.Description)).ToArray());
+            }
+        }
+
+        [Fact]
         public async Task CompleteRegistration_Success_ConfirmedUser() {
             var user = new IdentityUser { Email = "test@test.com", EmailConfirmed = true };
             var token = new RuntimeApps.Authentication.Shared.Models.Token {
