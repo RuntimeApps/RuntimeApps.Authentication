@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
@@ -33,6 +35,12 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
             var routeGroup = endpoints.MapGroup("").AllowAnonymous();
 
             routeGroup.MapPost("login", async Task<IResult> ([FromBody] UserLoginModel userLoginModel, IUserAccountService<TUser> userAccountService, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
+                // Count the attempt before any work. The account and the client address are both limited, so guessing one
+                // account from one address and spreading guesses over many addresses are each throttled. The answer for a
+                // throttled request does not depend on whether the account exists.
+                var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Login, userLoginModel?.UserName);
+                if(limited != null)
+                    return limited;
                 if(string.IsNullOrWhiteSpace(userLoginModel?.UserName) || string.IsNullOrEmpty(userLoginModel.Password))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidLogin", "User name and password are required.");
                 var result = await userAccountService.LoginAsync(userLoginModel.UserName, userLoginModel.Password, context.RequestAborted);
@@ -50,7 +58,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
               .Produces<AuthenticationContinuationResponse>(StatusCodes.Status202Accepted)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-              .ProducesProblem(StatusCodes.Status401Unauthorized);
+              .ProducesProblem(StatusCodes.Status401Unauthorized)
+              .ProducesProblem(StatusCodes.Status429TooManyRequests)
+              .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.Login);
 
             if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
                 ?.IsService(typeof(IExternalLoginProvider<TUser>)) == true) {
