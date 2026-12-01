@@ -17,6 +17,27 @@ namespace RuntimeApps.Authentication.Shared.Extensions {
                 title: "Authentication failed", detail: "The code is incorrect or the sign-in attempt has expired.",
                 extensions: new Dictionary<string, object> { ["code"] = "authentication_failed" });
 
+        /// <summary>
+        /// 429 Too Many Requests with a stable problem body (<c>code</c> is <c>too_many_requests</c>). When
+        /// <paramref name="retryAfter"/> is known it is sent as <c>Retry-After</c> in whole seconds, rounded up, at least 1.
+        /// The body never says which limit was hit or what the caller targeted.
+        /// </summary>
+        public static IResult CreateTooManyRequests(TimeSpan? retryAfter = null) => new TooManyRequestsResult(retryAfter);
+
+        private sealed class TooManyRequestsResult(TimeSpan? retryAfter) : IResult {
+            public Task ExecuteAsync(HttpContext httpContext) {
+                ArgumentNullException.ThrowIfNull(httpContext);
+                if(retryAfter is { } delay) {
+                    var seconds = Math.Max(1, (long)Math.Ceiling(delay.TotalSeconds));
+                    httpContext.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+                return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests,
+                    title: "Too many requests", detail: "Too many requests. Try again later.",
+                    extensions: new Dictionary<string, object> { ["code"] = "too_many_requests" })
+                    .ExecuteAsync(httpContext);
+            }
+        }
+
         public static IResult CreatePublicError(this IdentityResult result) =>
             new Result(ResultCode.BadRequest, result?.Errors ?? Enumerable.Empty<IdentityError>()).CreatePublicError();
 
