@@ -147,5 +147,7 @@ public class AuthenticationRateLimitResponseTest {
     }
 
     private static Endpoint Single(WebApplication app) =>
-        Assert.Single(app.Services.GetRequiredService<EndpointDataSource>().Endpoints);
+        // Read the route builder's own data sources: the app's composite EndpointDataSource is only filled in once the
+        // pipeline is built, which never happens here.
+        Assert.Single(((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints));
 }
