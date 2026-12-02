@@ -116,7 +116,7 @@ public sealed class RegistrationRateLimitEndpointTest {
     [Theory]
     [MemberData(nameof(Endpoints))]
     public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string body, string policy) {
-        using var optedIn = CreateHost(out _, services => services.AddSingleton<AspNetCoreRateLimitingMarker>());
+        using var optedIn = CreateHost(out _, services => EndpointTestHarness.UseAspNetCoreRateLimiting(services));
         using var optedOut = CreateHost(out _);
 
         Assert.Equal(policy, optedIn.Endpoint(route).Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);

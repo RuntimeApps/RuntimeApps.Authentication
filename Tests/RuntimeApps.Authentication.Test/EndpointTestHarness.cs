@@ -2,11 +2,14 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using RuntimeApps.Authentication.DependencyInjection;
 
 namespace RuntimeApps.Authentication.Test;
 
@@ -18,6 +21,10 @@ internal sealed class EndpointTestHarness : IDisposable {
         Services = services;
         _routes = new RouteBuilder(services);
     }
+
+    /// <summary>Opts the application into ASP.NET Core rate limiting through the public API, as a developer would.</summary>
+    public static void UseAspNetCoreRateLimiting(IServiceCollection services) =>
+        new RuntimeAppsAuthenticationBuilder<IdentityUser<int>, IdentityRole<int>, int>(new AuthenticationBuilder(services)).UseAspNetCoreRateLimiting();
 
     public IServiceProvider Services { get; }
 

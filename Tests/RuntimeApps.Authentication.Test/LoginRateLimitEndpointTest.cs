@@ -153,7 +153,7 @@ public sealed class LoginRateLimitEndpointTest {
 
     [Fact]
     public void Login_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn() {
-        using var optedIn = CreateHost(services => services.AddSingleton<AspNetCoreRateLimitingMarker>());
+        using var optedIn = CreateHost(services => EndpointTestHarness.UseAspNetCoreRateLimiting(services));
         using var optedOut = CreateHost();
 
         Assert.Equal(AuthenticationRateLimitPolicies.Login, optedIn.Login.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);

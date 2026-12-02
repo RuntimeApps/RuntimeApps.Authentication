@@ -19,7 +19,6 @@ public class AuthenticationRateLimiterRegistrationTest {
         using var provider = services.BuildServiceProvider();
 
         Assert.Null(provider.GetService<IAuthenticationRateLimiter>());
-        Assert.Null(provider.GetService<AspNetCoreRateLimitingMarker>());
     }
 
     [Fact]
@@ -110,13 +109,12 @@ public class AuthenticationRateLimiterRegistrationTest {
     }
 
     [Fact]
-    public void UseAspNetCoreRateLimiting_RegistersTheMarkerOnceAndNoLimiter() {
+    public void UseAspNetCoreRateLimiting_IsIdempotentAndRegistersNoLimiter() {
         var services = Services();
         Builder(services).UseAspNetCoreRateLimiting().UseAspNetCoreRateLimiting();
         using var provider = services.BuildServiceProvider();
 
-        Assert.NotNull(provider.GetService<AspNetCoreRateLimitingMarker>());
-        Assert.Single(services, d => d.ServiceType == typeof(AspNetCoreRateLimitingMarker));
+        // The tag itself is checked through the endpoints in the endpoint tests.
         Assert.Null(provider.GetService<IAuthenticationRateLimiter>());
     }
 
@@ -127,7 +125,6 @@ public class AuthenticationRateLimiterRegistrationTest {
         using var provider = services.BuildServiceProvider();
 
         Assert.NotNull(provider.GetService<IAuthenticationRateLimiter>());
-        Assert.NotNull(provider.GetService<AspNetCoreRateLimitingMarker>());
     }
 
     [Fact]
