@@ -159,6 +159,11 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 IRegistrationService<TUser, TKey> registrationService,
                 [FromServices] IUserMapper<TUser, TUserDto> mapper,
                 HttpContext httpContext) => {
+                    // Registration hashes a password, writes an account and sends an email, so count it per client address
+                    // before doing any of that.
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Register);
+                    if(limited != null)
+                        return limited;
                     if(user?.UserInfo == null)
                         return ValidationProblemFactory.CreateValidationProblem("InvalidRegistration", "User information is required.");
 
@@ -169,7 +174,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return TypedResults.Accepted((string)null, result);
                 }).WithName("Registration_Register").WithTags("Registration").WithSummary("Register a user")
                   .Produces<Result<RegistrationVerificationResponse>>(StatusCodes.Status202Accepted)
-                  .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.Register);
 
             return endpoints;
         }
@@ -186,6 +193,10 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 IRegistrationService<TUser, TKey> registrationService,
                 [FromServices] IUserMapper<TUser, TUserDto> mapper,
                 HttpContext httpContext) => {
+                    // The handle is the subject, so a developer can also limit guesses per verification request.
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.VerifyRegistration, request?.VerificationHandle);
+                    if(limited != null)
+                        return limited;
                     if(request == null)
                         return ValidationProblemFactory.CreateValidationProblem("InvalidVerification", "Verification handle and code are required.");
 
@@ -197,12 +208,17 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 }).WithName("Verification_VerifyRegistration").WithTags("Verification").WithSummary("Verify a registration")
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
                   .ProducesProblem(StatusCodes.Status403Forbidden)
-                  .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.VerifyRegistration);
 
             routeGroup.MapPost("register/resend", async Task<IResult> (
                 [FromBody] ResendRegistrationVerificationModel request,
                 IRegistrationService<TUser, TKey> registrationService,
                 HttpContext httpContext) => {
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ResendRegistration, request?.VerificationHandle);
+                    if(limited != null)
+                        return limited;
                     if(request == null)
                         return ValidationProblemFactory.CreateValidationProblem("InvalidVerification", "Verification handle is required.");
 
@@ -213,7 +229,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return TypedResults.Accepted((string)null, result);
                 }).WithName("Verification_ResendRegistration").WithTags("Verification").WithSummary("Resend registration verification")
                   .Produces<Result<RegistrationVerificationResponse>>(StatusCodes.Status202Accepted)
-                  .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ResendRegistration);
 
             return endpoints;
         }

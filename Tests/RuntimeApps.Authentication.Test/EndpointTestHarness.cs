@@ -1,0 +1,81 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuntimeApps.Authentication.Test;
+
+/// <summary>Maps endpoints on a route builder backed by a real service provider and runs requests through their delegates.</summary>
+internal sealed class EndpointTestHarness : IDisposable {
+    private readonly RouteBuilder _routes;
+
+    private EndpointTestHarness(IServiceProvider services) {
+        Services = services;
+        _routes = new RouteBuilder(services);
+    }
+
+    public IServiceProvider Services { get; }
+
+    public IEndpointRouteBuilder Routes => _routes;
+
+    public static EndpointTestHarness Create(Action<IServiceCollection> configure, Action<IEndpointRouteBuilder> map) {
+        var services = new ServiceCollection();
+        services.AddLogging().AddProblemDetails();
+        configure(services);
+        var harness = new EndpointTestHarness(services.BuildServiceProvider());
+        map(harness.Routes);
+        return harness;
+    }
+
+    /// <summary>The single endpoint mapped at <paramref name="route"/> (leading slash ignored).</summary>
+    public RouteEndpoint Endpoint(string route) => _routes.DataSources
+        .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+        .Single(endpoint => string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), route, StringComparison.Ordinal));
+
+    public async Task<(int Status, string Body, IHeaderDictionary Headers)> Send(string route, string json, string address = "10.0.0.1") {
+        var context = new DefaultHttpContext { RequestServices = Services };
+        context.Request.Method = "POST";
+        context.Request.ContentType = "application/json";
+        var bytes = Encoding.UTF8.GetBytes(json);
+        context.Request.Body = new MemoryStream(bytes);
+        context.Request.ContentLength = bytes.Length;
+        context.Features.Set<IHttpRequestBodyDetectionFeature>(new BodyDetectionFeature());
+        context.Connection.RemoteIpAddress = IPAddress.Parse(address);
+        await using var response = new MemoryStream();
+        context.Response.Body = response;
+
+        await Endpoint(route).RequestDelegate!(context);
+
+        response.Position = 0;
+        return (context.Response.StatusCode, WithoutTraceId(await new StreamReader(response).ReadToEndAsync()), context.Response.Headers);
+    }
+
+    public void Dispose() => (Services as IDisposable)?.Dispose();
+
+    /// <summary>Problem details carry a per-request <c>traceId</c>; remove it so identical answers compare equal.</summary>
+    private static string WithoutTraceId(string body) {
+        try {
+            if(JsonNode.Parse(body) is JsonObject json) {
+                json.Remove("traceId");
+                return json.ToJsonString();
+            }
+        } catch(System.Text.Json.JsonException) {
+            // Not JSON: compare it as it is.
+        }
+        return body;
+    }
+
+    private sealed class BodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+        public bool CanHaveBody => true;
+    }
+
+    private sealed class RouteBuilder(IServiceProvider services) : IEndpointRouteBuilder {
+        public IServiceProvider ServiceProvider { get; } = services;
+        public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
+        public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);
+    }
+}
