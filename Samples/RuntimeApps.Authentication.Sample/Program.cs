@@ -65,6 +65,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     })
     //Add basic validations which is implemeted by ASP.Net core identity
     .AddValidators()
+    // Optional: count attempts per client address and per account. Limits are configurable under
+    // Authentication:RateLimiting; see the "Rate limiting and brute-force protection" section of the ReadMe.
+    .AddAuthenticationRateLimiter(builder.Configuration)
     //Add validator services of google authentication
     .AddGoogleExternalLogin(builder.Configuration, option => {
         // Mapper of google model to user model

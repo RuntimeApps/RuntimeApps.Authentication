@@ -46,7 +46,8 @@ public class TwoFactorServiceGraphTest {
         Assert.IsType<TwoFactorManagementService<IdentityUser<int>, int>>(sp.GetRequiredService<ITwoFactorManagementService<IdentityUser<int>>>());
         Assert.NotNull(sp.GetRequiredService<TwoFactorReauthenticator<IdentityUser<int>>>());
         Assert.NotNull(sp.GetRequiredService<ITwoFactorCleanupService<int>>());
-        Assert.NotNull(sp.GetRequiredService<ITwoFactorRequestLimiter>());
+        // Throttling is opt-in: AddTwoFactor must not register a limiter on the developer's behalf.
+        Assert.Null(sp.GetService<RuntimeApps.Authentication.Features.RateLimiting.Contracts.IAuthenticationRateLimiter>());
         Assert.Contains(sp.GetServices<ITwoFactorMethod<IdentityUser<int>>>(), m => m.Name == "authenticator");
     }
 

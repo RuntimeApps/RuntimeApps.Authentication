@@ -12,6 +12,8 @@ using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
+using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
@@ -250,8 +252,11 @@ public sealed class FeatureEndpointMappingTest {
     private static Mock<ITwoFactorManagementService<IdentityUser<int>>> ManagementService(TestHost host) =>
         Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<ITwoFactorManagementService<IdentityUser<int>>>());
 
-    private static Mock<ITwoFactorRequestLimiter> Limiter(TestHost host) =>
-        Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<ITwoFactorRequestLimiter>());
+    /// <summary>Makes the shared authentication rate limiter reject every request.</summary>
+    private static void Reject(TestHost host) =>
+        Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<IAuthenticationRateLimiter>())
+            .Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(5))));
 
     private const string ReauthBody = "{\"CurrentPassword\":\"password\"}";
 
@@ -336,7 +341,7 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorSetup_WhenThrottled_Returns429BeforeAnyWork() {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactorManagement: true);
         var endpoint = MapManagementEndpoint(host, "two-factor/methods/{method}/setup", "POST");
-        Limiter(host).Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+        Reject(host);
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, ReauthBody, Route("authenticator"));
 
@@ -410,7 +415,7 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorConfirm_WhenThrottled_Returns429BeforeAnyWork() {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactorManagement: true);
         var endpoint = MapManagementEndpoint(host, ConfirmPath, "POST");
-        Limiter(host).Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+        Reject(host);
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, "{\"Code\":\"123456\"}", Route("authenticator"));
 
@@ -481,7 +486,7 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorDisable_WhenThrottled_Returns429BeforeAnyWork() {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactorManagement: true);
         var endpoint = MapManagementEndpoint(host, DisablePath, "POST");
-        Limiter(host).Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+        Reject(host);
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, DisableBody);
 
@@ -627,8 +632,7 @@ public sealed class FeatureEndpointMappingTest {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
         var endpoint = MapTwoFactorSend(host);
         var service = TwoFactorService(host);
-        Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<ITwoFactorRequestLimiter>())
-            .Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+        Reject(host);
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, SendBody);
 
@@ -716,8 +720,7 @@ public sealed class FeatureEndpointMappingTest {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
         var endpoint = MapTwoFactor(host);
         var service = TwoFactorService(host);
-        Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<ITwoFactorRequestLimiter>())
-            .Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+        Reject(host);
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, TwoFactorBody);
 
@@ -729,12 +732,27 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorLogin_ThrottleAppliesEvenToMalformedRequests() {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
         var endpoint = MapTwoFactor(host);
-        Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<ITwoFactorRequestLimiter>())
-            .Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(false));
+        Reject(host);
 
         var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, "{\"Challenge\":\"\"}");
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, response.Status);
+    }
+
+    [Fact]
+    public async Task TwoFactorEndpoints_CountTheirOwnPolicyWithTheChallengeOrAccountAsSubject() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
+        var limiter = Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<IAuthenticationRateLimiter>());
+
+        await SendJson(MapTwoFactor(host), host.Endpoints.ServiceProvider, TwoFactorBody);
+        await SendJson(MapTwoFactorSend(host), host.Endpoints.ServiceProvider, SendBody);
+
+        limiter.Verify(l => l.AcquireAsync(
+            It.Is<AuthenticationRateLimitRequest>(r => r.Policy == AuthenticationRateLimitPolicies.TwoFactorLogin && r.Subject == "handle"),
+            It.IsAny<CancellationToken>()), Times.Once);
+        limiter.Verify(l => l.AcquireAsync(
+            It.Is<AuthenticationRateLimitRequest>(r => r.Policy == AuthenticationRateLimitPolicies.TwoFactorSend && r.Subject == "handle"),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -820,8 +838,9 @@ public sealed class FeatureEndpointMappingTest {
         if(includeTwoFactor || includeTwoFactorManagement) {
             if(includeTwoFactor)
                 services.AddSingleton(Mock.Of<ITwoFactorLoginService<IdentityUser<int>>>());
-            var limiter = new Mock<ITwoFactorRequestLimiter>();
-            limiter.Setup(l => l.IsAllowedAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).Returns(new ValueTask<bool>(true));
+            var limiter = new Mock<IAuthenticationRateLimiter>();
+            limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
+                .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Allowed));
             services.AddSingleton(limiter);
             services.AddSingleton(limiter.Object);
         }
