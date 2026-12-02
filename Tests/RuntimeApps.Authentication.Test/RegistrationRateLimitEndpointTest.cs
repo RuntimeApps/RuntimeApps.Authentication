@@ -32,7 +32,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task WithoutALimiter_NothingIsThrottled(string route, string body, string _) {
+    public async Task WithoutALimiter_NothingIsThrottled(string route, string body, string unused1) {
         using var host = CreateHost(out var registration);
 
         for(var i = 0; i < 25; i++)
@@ -43,7 +43,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string _) {
+    public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string unused1) {
         var limiter = new Mock<IAuthenticationRateLimiter>();
         limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
             .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(12))));
@@ -105,7 +105,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public void EachEndpoint_DeclaresTooManyRequests(string route, string body, string _) {
+    public void EachEndpoint_DeclaresTooManyRequests(string route, string body, string unused1) {
         using var host = CreateHost(out _);
 
         var statuses = host.Endpoint(route).Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(m => m.StatusCode);

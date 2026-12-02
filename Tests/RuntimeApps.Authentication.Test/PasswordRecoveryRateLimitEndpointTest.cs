@@ -41,7 +41,7 @@ public sealed class PasswordRecoveryRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string _, string __) {
+    public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string unused1, string unused2) {
         var limiter = new Mock<IAuthenticationRateLimiter>();
         limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
             .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(7))));
@@ -106,7 +106,7 @@ public sealed class PasswordRecoveryRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public void EachEndpoint_DeclaresTooManyRequests(string route, string body, string _, string __) {
+    public void EachEndpoint_DeclaresTooManyRequests(string route, string body, string unused1, string unused2) {
         using var host = CreateHost(out _);
 
         var statuses = host.Endpoint(route).Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(m => m.StatusCode);
@@ -116,7 +116,7 @@ public sealed class PasswordRecoveryRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string body, string policy, string _) {
+    public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string body, string policy, string unused1) {
         using var optedIn = CreateHost(out _, services => services.AddSingleton<AspNetCoreRateLimitingMarker>());
         using var optedOut = CreateHost(out _);
 
