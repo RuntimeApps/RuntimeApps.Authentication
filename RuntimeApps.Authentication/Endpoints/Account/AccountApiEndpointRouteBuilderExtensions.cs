@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -65,6 +66,10 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
             if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
                 ?.IsService(typeof(IExternalLoginProvider<TUser>)) == true) {
                 routeGroup.MapPost("login/external", async Task<IResult> ([FromBody] ExternalAuthModel request, IUserAccountService<TUser> userAccountService, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
+                    // The provider token is validated remotely, so count it per client address before doing that.
+                    var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ExternalLogin);
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Provider) || string.IsNullOrWhiteSpace(request.Token))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidExternalLogin", "Provider and token are required.");
                     var result = await userAccountService.ExternalLoginAsync(request.Provider, request.Token, context.RequestAborted);
@@ -79,7 +84,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
                   .Produces<AuthenticationContinuationResponse>(StatusCodes.Status202Accepted)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-                  .ProducesProblem(StatusCodes.Status401Unauthorized);
+                  .ProducesProblem(StatusCodes.Status401Unauthorized)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ExternalLogin);
             }
 
             // Mapped only when API two-factor login is registered (AddTwoFactor), like external login above.
@@ -314,6 +321,11 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status403Forbidden);
 
             authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
+                // A wrong current password does not count toward Identity lockout, so a stolen session could guess it
+                // without limit. Count attempts per account (taken from the token, no lookup) and client address.
+                var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ChangePassword, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                if(limited != null)
+                    return limited;
                 if(string.IsNullOrEmpty(input?.CurrentPassword) || string.IsNullOrEmpty(input.NewPassword))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidPassword", "Current and new passwords are required.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -335,7 +347,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status200OK)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest)
               .Produces(StatusCodes.Status401Unauthorized)
-              .Produces(StatusCodes.Status403Forbidden);
+              .Produces(StatusCodes.Status403Forbidden)
+              .ProducesProblem(StatusCodes.Status429TooManyRequests)
+              .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ChangePassword);
 
             authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -378,6 +392,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status403Forbidden);
 
                 authorizedRouteGroup.MapPost("logins/link", async Task<IResult> ([FromBody] LinkExternalLoginModel request, IUserManager<TUser> userManager, IExternalLoginService<TUser> externalLoginService, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.LinkExternalLogin, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Provider) || string.IsNullOrWhiteSpace(request.Token))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidExternalLogin", "Provider and token are required.");
                     cancellationToken.ThrowIfCancellationRequested();
@@ -393,7 +410,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden)
-                  .Produces(StatusCodes.Status409Conflict);
+                  .Produces(StatusCodes.Status409Conflict)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.LinkExternalLogin);
 
                 authorizedRouteGroup.MapPost("logins/unlink", async Task<IResult> ([FromBody] UnlinkExternalLoginModel request, IUserManager<TUser> userManager, IExternalLoginService<TUser> externalLoginService, HttpContext httpContext, CancellationToken cancellationToken) => {
                     if(string.IsNullOrWhiteSpace(request?.Provider))

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
@@ -36,7 +37,7 @@ internal sealed class EndpointTestHarness : IDisposable {
         .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
         .Single(endpoint => string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), route, StringComparison.Ordinal));
 
-    public async Task<(int Status, string Body, IHeaderDictionary Headers)> Send(string route, string json, string address = "10.0.0.1") {
+    public async Task<(int Status, string Body, IHeaderDictionary Headers)> Send(string route, string json, string address = "10.0.0.1", string userId = null) {
         var context = new DefaultHttpContext { RequestServices = Services };
         context.Request.Method = "POST";
         context.Request.ContentType = "application/json";
@@ -45,6 +46,8 @@ internal sealed class EndpointTestHarness : IDisposable {
         context.Request.ContentLength = bytes.Length;
         context.Features.Set<IHttpRequestBodyDetectionFeature>(new BodyDetectionFeature());
         context.Connection.RemoteIpAddress = IPAddress.Parse(address);
+        if(userId != null)
+            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], "test"));
         await using var response = new MemoryStream();
         context.Response.Body = response;
 
