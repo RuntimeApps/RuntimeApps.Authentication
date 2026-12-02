@@ -743,6 +743,8 @@ public sealed class FeatureEndpointMappingTest {
     public async Task TwoFactorEndpoints_CountTheirOwnPolicyWithTheChallengeOrAccountAsSubject() {
         using var host = CreateHost(includeVerificationDependencies: false, includeTwoFactor: true);
         var limiter = Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<IAuthenticationRateLimiter>());
+        TwoFactorService(host).Setup(s => s.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Result<IdentityUser<int>, Token>(ResultCode.BadRequest, Result.CreateErrors("Rejected", "rejected")));
 
         await SendJson(MapTwoFactor(host), host.Endpoints.ServiceProvider, TwoFactorBody);
         await SendJson(MapTwoFactorSend(host), host.Endpoints.ServiceProvider, SendBody);
