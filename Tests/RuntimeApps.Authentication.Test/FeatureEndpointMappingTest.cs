@@ -746,8 +746,11 @@ public sealed class FeatureEndpointMappingTest {
         TwoFactorService(host).Setup(s => s.CompleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Result<IdentityUser<int>, Token>(ResultCode.BadRequest, Result.CreateErrors("Rejected", "rejected")));
 
-        await SendJson(MapTwoFactor(host), host.Endpoints.ServiceProvider, TwoFactorBody);
-        await SendJson(MapTwoFactorSend(host), host.Endpoints.ServiceProvider, SendBody);
+        // Each Map helper maps the whole API, so map once and look both endpoints up.
+        var login = MapTwoFactor(host);
+        var send = Endpoints(host).OfType<RouteEndpoint>().Single(e => e.RoutePattern.RawText != null && e.RoutePattern.RawText.EndsWith("login/two-factor/send", StringComparison.Ordinal));
+        await SendJson(login, host.Endpoints.ServiceProvider, TwoFactorBody);
+        await SendJson(send, host.Endpoints.ServiceProvider, SendBody);
 
         limiter.Verify(l => l.AcquireAsync(
             It.Is<AuthenticationRateLimitRequest>(r => r.Policy == AuthenticationRateLimitPolicies.TwoFactorLogin && r.Subject == "handle"),
