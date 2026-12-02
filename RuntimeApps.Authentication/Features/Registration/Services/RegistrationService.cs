@@ -16,6 +16,8 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
         private readonly IUserEmailManager<TUser> _emailManager;
         private readonly IVerificationWorkflowService<TUser, TKey> _verification;
         private readonly IUserAccountService<TUser> _accountService;
+        private readonly IEnumerable<IPasswordValidator<TUser>> _passwordValidators;
+        private readonly UserManager<TUser> _identityUserManager;
         private readonly VerificationOptions _options;
         private readonly TimeProvider _timeProvider;
 
@@ -24,12 +26,16 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             IUserEmailManager<TUser> emailManager,
             IVerificationWorkflowService<TUser, TKey> verification,
             IUserAccountService<TUser> accountService,
+            IEnumerable<IPasswordValidator<TUser>> passwordValidators,
+            UserManager<TUser> identityUserManager,
             IOptions<VerificationOptions> options,
             TimeProvider timeProvider = null) {
             _userManager = userManager;
             _emailManager = emailManager;
             _verification = verification;
             _accountService = accountService;
+            _passwordValidators = passwordValidators ?? throw new ArgumentNullException(nameof(passwordValidators));
+            _identityUserManager = identityUserManager ?? throw new ArgumentNullException(nameof(identityUserManager));
             _options = options.Value;
             _timeProvider = timeProvider ?? TimeProvider.System;
         }
@@ -43,6 +49,18 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
 
             if(string.IsNullOrWhiteSpace(user.UserName))
                 user.UserName = user.Email;
+
+            // Check the password policy before anything depends on whether the account exists. Otherwise a weak
+            // password is rejected for a new email address but accepted (202) for a registered one, which tells the
+            // caller which addresses have accounts.
+            if(_options.ValidatePasswordBeforeAccountLookup) {
+                foreach(var validator in _passwordValidators) {
+                    var passwordValidation = await validator.ValidateAsync(_identityUserManager, user, password);
+                    if(!passwordValidation.Succeeded)
+                        return new Result<RegistrationVerificationResponse>(ResultCode.BadRequest, passwordValidation.Errors);
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+            }
 
             var existingUser = await _emailManager.FindByEmailAsync(user.Email);
             cancellationToken.ThrowIfCancellationRequested();

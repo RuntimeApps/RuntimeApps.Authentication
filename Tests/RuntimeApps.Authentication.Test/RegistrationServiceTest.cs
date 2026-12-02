@@ -216,13 +216,120 @@ namespace RuntimeApps.Authentication.Test {
             account.Verify(manager => manager.CompleteRegistrationAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
+        [Fact]
+        public async Task Register_WeakPassword_IsAnsweredTheSameForConfirmedPendingAndUnknownEmails() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            emailManager.Setup(manager => manager.FindByEmailAsync("confirmed@example.com"))
+                .ReturnsAsync(new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true });
+            emailManager.Setup(manager => manager.FindByEmailAsync("pending@example.com"))
+                .ReturnsAsync(new IdentityUser { Email = "pending@example.com", EmailConfirmed = false });
+            emailManager.Setup(manager => manager.FindByEmailAsync("unknown@example.com")).ReturnsAsync((IdentityUser)null);
+            var service = CreateService(userManager, emailManager, workflow, account, RejectingValidator());
+
+            var results = new List<Shared.Models.Result<RegistrationVerificationResponse>>();
+            foreach(var email in new[] { "confirmed@example.com", "pending@example.com", "unknown@example.com" })
+                results.Add(await service.RegisterAsync(new IdentityUser { Email = email }, "a"));
+
+            foreach(var result in results) {
+                Assert.False(result.Succeeded);
+                Assert.Equal(Shared.Models.ResultCode.BadRequest, result.Code);
+                Assert.Equal("PasswordTooShort", Assert.Single(result.Errors).Code);
+            }
+            // The answer comes before any lookup, creation or email.
+            emailManager.Verify(manager => manager.FindByEmailAsync(It.IsAny<string>()), Times.Never);
+            userManager.Verify(manager => manager.CreateAsync(It.IsAny<IdentityUser>(), It.IsAny<string>()), Times.Never);
+            workflow.Verify(w => w.StartAsync(It.IsAny<IdentityUser>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(),
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Register_ValidPassword_IsCheckedOnceAgainstTheCandidateAccount() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var validator = new Mock<IPasswordValidator<IdentityUser>>();
+            validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
+                .ReturnsAsync(IdentityResult.Success);
+            emailManager.Setup(manager => manager.FindByEmailAsync("confirmed@example.com"))
+                .ReturnsAsync(new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true });
+            var candidate = new IdentityUser { Email = "confirmed@example.com" };
+
+            var result = await CreateService(userManager, emailManager, workflow, account, validator.Object)
+                .RegisterAsync(candidate, "StrongPassword!1");
+
+            Assert.True(result.Succeeded);
+            validator.Verify(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(),
+                It.Is<IdentityUser>(u => u == candidate && u.UserName == "confirmed@example.com"), "StrongPassword!1"), Times.Once);
+        }
+
+        [Fact]
+        public async Task Register_WithTheCheckTurnedOff_KeepsTheLegacyOrder() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var validator = RejectingValidator();
+            emailManager.Setup(manager => manager.FindByEmailAsync("confirmed@example.com"))
+                .ReturnsAsync(new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true });
+            var service = CreateService(userManager, emailManager, workflow, account, validator,
+                new VerificationOptions { ValidatePasswordBeforeAccountLookup = false });
+
+            var result = await service.RegisterAsync(new IdentityUser { Email = "confirmed@example.com" }, "a");
+
+            // A registered email is accepted without looking at the password: this is the difference an attacker can observe.
+            Assert.True(result.Succeeded);
+            Mock.Get(validator).Verify(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public void Options_CheckThePasswordBeforeTheLookupByDefault() {
+            Assert.True(new VerificationOptions().ValidatePasswordBeforeAccountLookup);
+        }
+
+        [Fact]
+        public void Constructor_RequiresPasswordValidatorsAndTheIdentityManager() {
+            var userManager = new Mock<IUserManager<IdentityUser>>().Object;
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>().Object;
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>().Object;
+            var account = new Mock<IUserAccountService<IdentityUser>>().Object;
+            var options = Options.Create(new VerificationOptions());
+
+            Assert.Throws<ArgumentNullException>(() => new RegistrationService<IdentityUser, string>(
+                userManager, emailManager, workflow, account, null, IdentityManager(), options));
+            Assert.Throws<ArgumentNullException>(() => new RegistrationService<IdentityUser, string>(
+                userManager, emailManager, workflow, account, [AcceptingValidator()], null, options));
+        }
+
         private static RegistrationService<IdentityUser, string> CreateService(
             Mock<IUserManager<IdentityUser>> userManager,
             Mock<IUserEmailManager<IdentityUser>> emailManager,
             Mock<IVerificationWorkflowService<IdentityUser, string>> workflow,
-            Mock<IUserAccountService<IdentityUser>> account) =>
+            Mock<IUserAccountService<IdentityUser>> account,
+            IPasswordValidator<IdentityUser> validator = null,
+            VerificationOptions options = null) =>
             new(userManager.Object, emailManager.Object, workflow.Object, account.Object,
-                Options.Create(new VerificationOptions()));
+                [validator ?? AcceptingValidator()], IdentityManager(), Options.Create(options ?? new VerificationOptions()));
+
+        private static UserManager<IdentityUser> IdentityManager() =>
+            new Mock<UserManager<IdentityUser>>(Mock.Of<IUserStore<IdentityUser>>(), null, null, null, null, null, null, null, null).Object;
+
+        private static IPasswordValidator<IdentityUser> AcceptingValidator() {
+            var validator = new Mock<IPasswordValidator<IdentityUser>>();
+            validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
+                .ReturnsAsync(IdentityResult.Success);
+            return validator.Object;
+        }
+
+        private static IPasswordValidator<IdentityUser> RejectingValidator() {
+            var validator = new Mock<IPasswordValidator<IdentityUser>>();
+            validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 6 characters." }));
+            return validator.Object;
+        }
 
         private const string GenericRegistrationMessage = "If this email address can be registered, check your inbox for a verification message.";
     }
