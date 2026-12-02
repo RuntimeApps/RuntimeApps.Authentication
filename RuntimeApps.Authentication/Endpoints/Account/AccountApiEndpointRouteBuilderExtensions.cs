@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -7,7 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
@@ -33,6 +36,12 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
             var routeGroup = endpoints.MapGroup("").AllowAnonymous();
 
             routeGroup.MapPost("login", async Task<IResult> ([FromBody] UserLoginModel userLoginModel, IUserAccountService<TUser> userAccountService, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
+                // Count the attempt before any work. The account and the client address are both limited, so guessing one
+                // account from one address and spreading guesses over many addresses are each throttled. The answer for a
+                // throttled request does not depend on whether the account exists.
+                var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Login, userLoginModel?.UserName);
+                if(limited != null)
+                    return limited;
                 if(string.IsNullOrWhiteSpace(userLoginModel?.UserName) || string.IsNullOrEmpty(userLoginModel.Password))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidLogin", "User name and password are required.");
                 var result = await userAccountService.LoginAsync(userLoginModel.UserName, userLoginModel.Password, context.RequestAborted);
@@ -50,11 +59,17 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
               .Produces<AuthenticationContinuationResponse>(StatusCodes.Status202Accepted)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-              .ProducesProblem(StatusCodes.Status401Unauthorized);
+              .ProducesProblem(StatusCodes.Status401Unauthorized)
+              .ProducesProblem(StatusCodes.Status429TooManyRequests)
+              .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.Login);
 
             if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
                 ?.IsService(typeof(IExternalLoginProvider<TUser>)) == true) {
                 routeGroup.MapPost("login/external", async Task<IResult> ([FromBody] ExternalAuthModel request, IUserAccountService<TUser> userAccountService, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
+                    // The provider token is validated remotely, so count it per client address before doing that.
+                    var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ExternalLogin);
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Provider) || string.IsNullOrWhiteSpace(request.Token))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidExternalLogin", "Provider and token are required.");
                     var result = await userAccountService.ExternalLoginAsync(request.Provider, request.Token, context.RequestAborted);
@@ -69,16 +84,19 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
                   .Produces<AuthenticationContinuationResponse>(StatusCodes.Status202Accepted)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
-                  .ProducesProblem(StatusCodes.Status401Unauthorized);
+                  .ProducesProblem(StatusCodes.Status401Unauthorized)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ExternalLogin);
             }
 
             // Mapped only when API two-factor login is registered (AddTwoFactor), like external login above.
             if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
                 ?.IsService(typeof(ITwoFactorLoginService<TUser>)) == true) {
-                routeGroup.MapPost("login/two-factor", async Task<IResult> ([FromBody] TwoFactorLoginModel request, ITwoFactorLoginService<TUser> twoFactorLogin, ITwoFactorRequestLimiter requestLimiter, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
-                    // Throttle before doing any work, so guessing is limited per client address.
-                    if(!await requestLimiter.IsAllowedAsync(context, context.RequestAborted))
-                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                routeGroup.MapPost("login/two-factor", async Task<IResult> ([FromBody] TwoFactorLoginModel request, ITwoFactorLoginService<TUser> twoFactorLogin, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
+                    // Throttle before doing any work, so guessing is limited per client address and per challenge.
+                    var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.TwoFactorLogin, request?.Challenge);
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Challenge) || string.IsNullOrWhiteSpace(request.Method) || string.IsNullOrWhiteSpace(request.Code))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorLogin", "Challenge, method and code are required.");
                     var result = await twoFactorLogin.CompleteAsync(request.Challenge, request.Method, request.Code, context.RequestAborted);
@@ -90,12 +108,14 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .ProducesProblem(StatusCodes.Status401Unauthorized)
-                  .Produces(StatusCodes.Status429TooManyRequests);
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.TwoFactorLogin);
 
-                routeGroup.MapPost("login/two-factor/send", async Task<IResult> ([FromBody] TwoFactorSendModel request, ITwoFactorLoginService<TUser> twoFactorLogin, ITwoFactorRequestLimiter requestLimiter, IOptions<TwoFactorOptions> twoFactorOptions, HttpContext context) => {
-                    // Same per-client throttle as completing a login, applied before any work.
-                    if(!await requestLimiter.IsAllowedAsync(context, context.RequestAborted))
-                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                routeGroup.MapPost("login/two-factor/send", async Task<IResult> ([FromBody] TwoFactorSendModel request, ITwoFactorLoginService<TUser> twoFactorLogin, IOptions<TwoFactorOptions> twoFactorOptions, HttpContext context) => {
+                    // Every send can deliver an email or SMS, so throttle before any work.
+                    var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.TwoFactorSend, request?.Challenge);
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Challenge) || string.IsNullOrWhiteSpace(request.Method))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorLogin", "Challenge and method are required.");
                     var outcome = await twoFactorLogin.SendCodeAsync(request.Challenge, request.Method, context.RequestAborted);
@@ -113,7 +133,8 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status204NoContent)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .ProducesProblem(StatusCodes.Status401Unauthorized)
-                  .Produces(StatusCodes.Status429TooManyRequests);
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.TwoFactorSend);
             }
 
             return endpoints;
@@ -149,6 +170,11 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 IRegistrationService<TUser, TKey> registrationService,
                 [FromServices] IUserMapper<TUser, TUserDto> mapper,
                 HttpContext httpContext) => {
+                    // Registration hashes a password, writes an account and sends an email, so count it per client address
+                    // before doing any of that.
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Register);
+                    if(limited != null)
+                        return limited;
                     if(user?.UserInfo == null)
                         return ValidationProblemFactory.CreateValidationProblem("InvalidRegistration", "User information is required.");
 
@@ -159,7 +185,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return TypedResults.Accepted((string)null, result);
                 }).WithName("Registration_Register").WithTags("Registration").WithSummary("Register a user")
                   .Produces<Result<RegistrationVerificationResponse>>(StatusCodes.Status202Accepted)
-                  .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.Register);
 
             return endpoints;
         }
@@ -176,6 +204,10 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 IRegistrationService<TUser, TKey> registrationService,
                 [FromServices] IUserMapper<TUser, TUserDto> mapper,
                 HttpContext httpContext) => {
+                    // The handle is the subject, so a developer can also limit guesses per verification request.
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.VerifyRegistration, request?.VerificationHandle);
+                    if(limited != null)
+                        return limited;
                     if(request == null)
                         return ValidationProblemFactory.CreateValidationProblem("InvalidVerification", "Verification handle and code are required.");
 
@@ -187,12 +219,17 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 }).WithName("Verification_VerifyRegistration").WithTags("Verification").WithSummary("Verify a registration")
                   .Produces<Result<TUserDto, Token>>(StatusCodes.Status200OK)
                   .ProducesProblem(StatusCodes.Status403Forbidden)
-                  .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.VerifyRegistration);
 
             routeGroup.MapPost("register/resend", async Task<IResult> (
                 [FromBody] ResendRegistrationVerificationModel request,
                 IRegistrationService<TUser, TKey> registrationService,
                 HttpContext httpContext) => {
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ResendRegistration, request?.VerificationHandle);
+                    if(limited != null)
+                        return limited;
                     if(request == null)
                         return ValidationProblemFactory.CreateValidationProblem("InvalidVerification", "Verification handle is required.");
 
@@ -203,7 +240,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return TypedResults.Accepted((string)null, result);
                 }).WithName("Verification_ResendRegistration").WithTags("Verification").WithSummary("Resend registration verification")
                   .Produces<Result<RegistrationVerificationResponse>>(StatusCodes.Status202Accepted)
-                  .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+                  .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ResendRegistration);
 
             return endpoints;
         }
@@ -286,6 +325,11 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status403Forbidden);
 
             authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
+                // A wrong current password does not count toward Identity lockout, so a stolen session could guess it
+                // without limit. Count attempts per account (taken from the token, no lookup) and client address.
+                var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ChangePassword, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                if(limited != null)
+                    return limited;
                 if(string.IsNullOrEmpty(input?.CurrentPassword) || string.IsNullOrEmpty(input.NewPassword))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidPassword", "Current and new passwords are required.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -307,7 +351,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status200OK)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest)
               .Produces(StatusCodes.Status401Unauthorized)
-              .Produces(StatusCodes.Status403Forbidden);
+              .Produces(StatusCodes.Status403Forbidden)
+              .ProducesProblem(StatusCodes.Status429TooManyRequests)
+              .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ChangePassword);
 
             authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -350,6 +396,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status403Forbidden);
 
                 authorizedRouteGroup.MapPost("logins/link", async Task<IResult> ([FromBody] LinkExternalLoginModel request, IUserManager<TUser> userManager, IExternalLoginService<TUser> externalLoginService, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.LinkExternalLogin, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Provider) || string.IsNullOrWhiteSpace(request.Token))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidExternalLogin", "Provider and token are required.");
                     cancellationToken.ThrowIfCancellationRequested();
@@ -365,7 +414,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden)
-                  .Produces(StatusCodes.Status409Conflict);
+                  .Produces(StatusCodes.Status409Conflict)
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.LinkExternalLogin);
 
                 authorizedRouteGroup.MapPost("logins/unlink", async Task<IResult> ([FromBody] UnlinkExternalLoginModel request, IUserManager<TUser> userManager, IExternalLoginService<TUser> externalLoginService, HttpContext httpContext, CancellationToken cancellationToken) => {
                     if(string.IsNullOrWhiteSpace(request?.Provider))
@@ -402,9 +453,10 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden);
 
-                authorizedRouteGroup.MapPost("two-factor/methods/{method}/setup", async Task<IResult> (string method, [FromBody] TwoFactorSetupModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
-                    if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
-                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                authorizedRouteGroup.MapPost("two-factor/methods/{method}/setup", async Task<IResult> (string method, [FromBody] TwoFactorSetupModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.TwoFactorManagement, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    if(limited != null)
+                        return limited;
                     cancellationToken.ThrowIfCancellationRequested();
                     var user = await userManager.GetUserAsync(httpContext.User);
                     if(user == null)
@@ -425,12 +477,14 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status403Forbidden)
                   .Produces(StatusCodes.Status409Conflict)
                   .Produces(StatusCodes.Status423Locked)
-                  .Produces(StatusCodes.Status429TooManyRequests);
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.TwoFactorManagement);
 
-                authorizedRouteGroup.MapPost("two-factor/methods/{method}/confirm", async Task<IResult> (string method, [FromBody] TwoFactorConfirmModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
+                authorizedRouteGroup.MapPost("two-factor/methods/{method}/confirm", async Task<IResult> (string method, [FromBody] TwoFactorConfirmModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, HttpContext httpContext, CancellationToken cancellationToken) => {
                     // Guessing a code is the attack here, so throttle before any work.
-                    if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
-                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.TwoFactorManagement, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Code))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorCode", "A code is required.");
                     cancellationToken.ThrowIfCancellationRequested();
@@ -448,11 +502,13 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status403Forbidden)
                   .Produces(StatusCodes.Status409Conflict)
                   .Produces(StatusCodes.Status423Locked)
-                  .Produces(StatusCodes.Status429TooManyRequests);
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.TwoFactorManagement);
 
-                authorizedRouteGroup.MapPost("two-factor/disable", async Task<IResult> ([FromBody] TwoFactorDisableModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, ITwoFactorRequestLimiter requestLimiter, HttpContext httpContext, CancellationToken cancellationToken) => {
-                    if(!await requestLimiter.IsAllowedAsync(httpContext, cancellationToken))
-                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                authorizedRouteGroup.MapPost("two-factor/disable", async Task<IResult> ([FromBody] TwoFactorDisableModel request, IUserManager<TUser> userManager, ITwoFactorManagementService<TUser> twoFactor, HttpContext httpContext, CancellationToken cancellationToken) => {
+                    var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.TwoFactorManagement, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+                    if(limited != null)
+                        return limited;
                     if(string.IsNullOrWhiteSpace(request?.Method) || string.IsNullOrWhiteSpace(request.Code))
                         return ValidationProblemFactory.CreateValidationProblem("InvalidTwoFactorRequest", "A method and a code are required.");
                     cancellationToken.ThrowIfCancellationRequested();
@@ -470,7 +526,8 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                   .Produces(StatusCodes.Status403Forbidden)
                   .Produces(StatusCodes.Status409Conflict)
                   .Produces(StatusCodes.Status423Locked)
-                  .Produces(StatusCodes.Status429TooManyRequests);
+                  .ProducesProblem(StatusCodes.Status429TooManyRequests)
+                  .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.TwoFactorManagement);
             }
 
             return endpoints;

@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Endpoints.RateLimiting;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Services;
@@ -38,14 +40,15 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                 ISignInManager<TUser> signInManager,
                 IUserClaimsPrincipalFactory<TUser> principalFactory,
                 IRefreshTokenService<TKey> refreshTokenService,
-                IRefreshTokenRequestLimiter requestLimiter,
                 IServiceProvider services,
                 IEnumerable<IAuthenticationSessionIssuer<TUser>> sessionIssuers,
                 IOptions<RefreshTokenOptions> options,
                 IOptions<CookieSessionOptions> cookieOptions,
                 IOptions<VerificationOptions> verificationOptions) => {
-                    if(!await requestLimiter.IsAllowedAsync(context, context.RequestAborted))
-                        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                    // Throttle per client address before any token or database work.
+                    var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Refresh);
+                    if(limited != null)
+                        return limited;
 
                     var mode = GetSessionMode(sessionIssuers);
                     var isCookie = mode == AuthenticationSessionMode.Cookie;

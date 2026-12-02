@@ -61,7 +61,6 @@ public static class TwoFactorBuilderExtensions {
         builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ITwoFactorMethod<TUser>, AuthenticatorTwoFactorMethod<TUser>>());
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TwoFactorStartupValidator<TUser, TKey>>());
         builder.Services.TryAddSingleton(TimeProvider.System);
-        builder.Services.TryAddSingleton<ITwoFactorRequestLimiter, TwoFactorRequestLimiter>();
         builder.Services.TryAddSingleton<ITwoFactorCodeHasher, TwoFactorCodeHasher>();
         builder.Services.TryAddScoped<ITwoFactorLoginService<TUser>, TwoFactorLoginService<TUser, TKey>>();
         builder.Services.TryAddScoped<TwoFactorReauthenticator<TUser>>();

@@ -11,7 +11,6 @@ public class TwoFactorLoginOptionsTest {
         options.Validate();
 
         Assert.Equal(TwoFactorNoMethodBehavior.RequireTwoFactor, options.NoEnrolledMethodBehavior);
-        Assert.Equal(10, options.CompleteRequestsPerMinute);
         Assert.Equal(5, options.MaxAttemptsPerChallenge);
     }
 
@@ -26,32 +25,16 @@ public class TwoFactorLoginOptionsTest {
         Assert.Throws<InvalidOperationException>(() =>
             new TwoFactorOptions { Issuer = "Acme", NoEnrolledMethodBehavior = (TwoFactorNoMethodBehavior)42 }.Validate());
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(1001)]
-    public void CompleteRequestsPerMinute_RejectsOutOfRange(int value) =>
-        Assert.Throws<InvalidOperationException>(() =>
-            new TwoFactorOptions { Issuer = "Acme", CompleteRequestsPerMinute = value }.Validate());
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(1000)]
-    public void CompleteRequestsPerMinute_AcceptsBounds(int value) =>
-        new TwoFactorOptions { Issuer = "Acme", CompleteRequestsPerMinute = value }.Validate();
-
     [Fact]
     public void NewOptions_BindFromConfiguration() {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
-            ["NoEnrolledMethodBehavior"] = "AllowSignIn",
-            ["CompleteRequestsPerMinute"] = "25"
+            ["NoEnrolledMethodBehavior"] = "AllowSignIn"
         }).Build();
         var options = new TwoFactorOptions { Issuer = "Acme" };
 
         configuration.Bind(options);
 
         Assert.Equal(TwoFactorNoMethodBehavior.AllowSignIn, options.NoEnrolledMethodBehavior);
-        Assert.Equal(25, options.CompleteRequestsPerMinute);
     }
 
     [Fact]

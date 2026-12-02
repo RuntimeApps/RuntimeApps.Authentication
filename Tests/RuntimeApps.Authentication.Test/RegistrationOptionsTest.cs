@@ -164,8 +164,7 @@ public class RegistrationOptionsTest {
     public void RefreshTokenConfiguration_CanBeOverriddenInCode() {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
             [$"{RefreshTokenOptions.SectionName}:TokenLifetime"] = "10.00:00:00",
-            [$"{RefreshTokenOptions.SectionName}:RevokeFamilyOnReuse"] = "false",
-            [$"{RefreshTokenOptions.SectionName}:RefreshRequestsPerMinute"] = "41"
+            [$"{RefreshTokenOptions.SectionName}:RevokeFamilyOnReuse"] = "false"
         }).Build();
         var services = new ServiceCollection();
         services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>()
@@ -174,7 +173,6 @@ public class RegistrationOptionsTest {
         var options = provider.GetRequiredService<IOptions<RefreshTokenOptions>>().Value;
         Assert.Equal(TimeSpan.FromDays(5), options.TokenLifetime);
         Assert.False(options.RevokeFamilyOnReuse);
-        Assert.Equal(41, options.RefreshRequestsPerMinute);
     }
 
     [Fact]

@@ -175,6 +175,69 @@ In the backend, we provide some external login validators. each validator has a 
 builder.Services.AddTransient<IExternalLoginProvider, CustomeExternalLoginProvider>();
 ```
 
+## Rate limiting and brute-force protection
+
+Throttling the public endpoints is **optional**. The library does not turn it on for you, and no feature registration (`AddRefreshToken`, `AddTwoFactor`, ...) adds a limiter. Pick one:
+
+```csharp
+// 1. The library's own limiter: counts per client address and per account, in process memory.
+builder.Services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddAuthenticationRateLimiter(builder.Configuration, options => {
+        options.Policies[AuthenticationRateLimitPolicies.Login].SubjectClientPermitLimit = 3;
+    });
+
+// 2. ASP.NET Core's rate limiter: the endpoints are tagged with the policy names below and you define the policies.
+//    Middleware runs before the body is read, so these policies cannot limit per user name or account.
+    .UseAspNetCoreRateLimiting();
+builder.Services.AddRateLimiter(options => options.AddFixedWindowLimiter(AuthenticationRateLimitPolicies.Login, ...));
+app.UseRateLimiter();
+```
+
+Both can be combined. With neither, the library does not throttle and your gateway has to. A rejected request gets **429 Too Many Requests** with a `Retry-After` header and a problem body with code `too_many_requests`; it never says whether the account exists. Rejected requests do no work: no password check, lookup, email or token operation.
+
+### How the built-in limiter counts
+
+Each policy has up to three fixed-window limits, checked in this order and stopping at the first rejection:
+
+| Limit | Counts | Why |
+| --- | --- | --- |
+| `ClientPermitLimit` | requests from one client address | slows one source, whatever it targets |
+| `SubjectClientPermitLimit` | one account (or handle) from one client address | stops guessing against one account from one source |
+| `SubjectPermitLimit` | one account (or handle) from all addresses | a ceiling for guessing spread across many addresses |
+
+A limit of `0` turns that dimension off. IPv6 clients are grouped by /64. The account or handle is trimmed, upper-cased, capped at 256 characters and stored only as a hash. Options bind from `Authentication:RateLimiting:Policies:<policy>` (`Window` defaults to one minute, limits go up to 100000) and are validated at startup.
+
+### Endpoints and policies
+
+| Endpoint | Policy | Defaults per minute (client / account+client / account) | Subject |
+| --- | --- | --- | --- |
+| `POST login` | `auth-login` | 30 / 5 / 20 | user name |
+| `POST login/external` | `auth-external-login` | 20 / - / - | none |
+| `POST register` | `auth-register` | 5 / - / - | none |
+| `POST register/verify` | `auth-register-verify` | 20 / - / - | verification handle |
+| `POST register/resend` | `auth-register-resend` | 5 / - / - | verification handle |
+| `POST forgot-password` | `auth-forgot-password` | 5 / - / - | email |
+| `POST reset-password` | `auth-reset-password` | 10 / - / - | verification handle |
+| `POST password/change` | `auth-password-change` | 10 / - / 10 | account id from the token |
+| `POST logins/link` | `auth-external-link` | 10 / - / 10 | account id from the token |
+| `POST refresh` | `auth-refresh` | 30 / - / - | none |
+| `POST login/two-factor` | `auth-two-factor-login` | 10 / - / - | challenge |
+| `POST login/two-factor/send` | `auth-two-factor-send` | 10 / - / - | challenge |
+| `POST two-factor/methods/{method}/setup`, `.../confirm`, `POST two-factor/disable` | `auth-two-factor-management` | 10 / - / 10 | account id from the token |
+
+The constants are in `AuthenticationRateLimitPolicies`. Endpoints that are not mapped have no policy. Subject limits other than the ones shown are off by default and can be set per policy.
+
+### Login, lockout and enumeration
+
+- Failed password logins count toward Identity lockout (`lockoutOnFailure: true`). Wrong password, unknown user, locked account and unconfirmed account all return the same 401. Identity's failed-attempt counter can lose increments under parallel requests, which is why the per-account ceiling exists.
+- `password/change` does not count toward lockout, so a stolen session could otherwise guess the current password; the per-account limit covers that.
+- **Registration:** by default the password policy is checked before the account lookup, so a weak password returns 400 for every email address. If you set `Authentication:Verification:ValidatePasswordBeforeAccountLookup` to `false`, a weak password gets 400 for an unused email and 202 for a registered one, and anyone can use that to find registered emails.
+- Response timing is not equalized, so an attacker who measures it may still tell accounts apart.
+
+### Replacing the limiter and running several instances
+
+The built-in limiter counts in memory, so with several instances each one counts separately, and a client can send up to the limit to each instance. Register your own `IAuthenticationRateLimiter` (for example backed by Redis) to share counters; it is a singleton, and an unknown policy name should be allowed. The library ships no distributed limiter. Clients behind one proxy share an address, so configure trusted forwarded headers.
+
 ## License
 
 Distributed under the MIT License. See [LICENSE](./LICENSE) for more information.
@@ -215,7 +278,7 @@ Create and apply an EF Core migration after adding the entity. The EF store requ
 
 ### Endpoints
 
-Map sessions explicitly with `MapSessionApi<TUser, TKey>()` after registering `AddRefreshToken()`. The refresh endpoint is automatically rate-limited to 30 requests per minute per remote IP; configure `RefreshRequestsPerMinute` to change the limit. The limiter is in-process; multi-instance deployments should also enforce a shared limit at the gateway or through a distributed rate-limiting layer. When running behind a reverse proxy, configure trusted forwarded headers so the partition key reflects the actual client address. No additional rate-limiting middleware setup is required.
+Map sessions explicitly with `MapSessionApi<TUser, TKey>()` after registering `AddRefreshToken()`. The refresh endpoint is counted under the `auth-refresh` policy when you enable [rate limiting](#rate-limiting-and-brute-force-protection); without it the endpoint is not throttled by the library. When running behind a reverse proxy, configure trusted forwarded headers so the limiter sees the actual client address.
 
 | Endpoint | Behavior |
 | --- | --- |
@@ -619,7 +682,6 @@ Bound from `Authentication:TwoFactor`. Values outside the allowed range fail sta
 | `CleanupBatchSize` | 1000 | Rows deleted per cleanup call (1 to 10000) |
 | `NoEnrolledMethodBehavior` | `RequireTwoFactor` | See below |
 | `ExternalLoginPolicy` | `RequireWhenEnabled` | See below |
-| `CompleteRequestsPerMinute` | 10 | Requests per minute per client IP on the login, send, setup, confirm and disable endpoints (1 to 1000) |
 | `MaxSendsPerChallenge` | 3 | Code deliveries one challenge can trigger (1 to 10) |
 | `SendCooldown` | 30 seconds | Minimum time between deliveries for one challenge (5 seconds to 10 minutes) |
 | `UserSendCooldown` | 10 seconds | Minimum time between deliveries for one user across challenges (0 turns it off) |
@@ -647,9 +709,9 @@ As elsewhere, dates are stored as `bigint` with `DateTimeOffsetToBinaryConverter
 
 - **Defaults are fail-closed.** A user with 2FA on and no enrolled method cannot sign in (`RequireTwoFactor`), and an external login still needs the local second step (`RequireWhenEnabled`). Both settings are a weakening if you change them.
 - **Sessions are not revoked by self-service changes.** Turning 2FA on or off does not revoke JWTs or refresh tokens, and the library does not add security-stamp validation to cookie or JWT sessions. Identity normally rotates the security stamp when 2FA is turned on or off or the authenticator key changes, so codes and tokens tied to the stamp (email codes, password-reset link tokens) stop working at that point. If you need existing sessions to end, validate the stamp in your cookie setup or revoke refresh tokens yourself. The administrator reset does revoke refresh tokens.
-- **Request limiting is per process.** The built-in limiter is a fixed window per client IP address, kept in memory and shared by the login-completion, send, setup, confirm and disable endpoints. With several instances each one counts separately, and clients behind one proxy address share a bucket, so configure forwarded headers correctly and add a shared limiter at your gateway. Per-challenge attempt limits, send limits and the user's lockout are stored and do apply across instances.
-- **Someone with the password can trigger sends.** The first step proves the password, so an attacker who knows it can make the server deliver codes to the user, limited by `MaxSendsPerChallenge`, `SendCooldown`, `UserSendCooldown` and the per-IP limiter.
-- **Adding a delivery method repeats no second step at confirm.** The extra check happens at setup (password plus a current code). Guessing the confirm code is limited by the limiter and the user's lockout.
+- **Request limiting is opt-in and per process.** The library throttles these endpoints only when you enable [rate limiting](#rate-limiting-and-brute-force-protection): `login/two-factor` and `login/two-factor/send` under `auth-two-factor-login` and `auth-two-factor-send` (per client address and per challenge), and the setup, confirm and disable endpoints under `auth-two-factor-management` (per client address and per account). Without it, only the per-challenge attempt limit, the send limits and the user's lockout apply, and they are stored, so they hold across instances. The built-in limiter counts in memory, so with several instances each one counts separately.
+- **Someone with the password can trigger sends.** The first step proves the password, so an attacker who knows it can make the server deliver codes to the user, limited by `MaxSendsPerChallenge`, `SendCooldown`, `UserSendCooldown` and, when enabled, the rate limiter.
+- **Adding a delivery method repeats no second step at confirm.** The extra check happens at setup (password plus a current code). Guessing the confirm code is limited by the rate limiter (when enabled) and the user's lockout.
 - **`TrustProvider` removes the local second factor for external logins.** Use it only when you trust the provider's own account security.
 - **The used-code ledger stores only a hash.** The default `ITwoFactorCodeHasher` is SHA-256 over the user, method and code. Register your own implementation before `AddTwoFactor` (for example a keyed hash); it must be deterministic and return at most 64 characters. Short-lived entries are removed by cleanup.
 - **Never log codes.** Delivery methods receive the plain code, so keep it out of logs and traces.
@@ -699,4 +761,4 @@ The configured sender controls the actual email template and delivery. The sampl
 
 Before consuming the recovery request, the service runs the configured Identity password validators. After successful credential verification, it uses Identity's password-reset token and \`ResetPasswordAsync\` to perform the update. If refresh-token support is registered, all refresh-token sessions for that user are revoked after a successful reset. Already-issued stateless access JWTs remain valid until expiry unless the application has a separate access-token revocation mechanism.
 
-Use an external rate limiter at the API gateway or application edge as well as the verification store's per-destination send and failed-attempt limits. Persist and share the ASP.NET Core Data Protection key ring across instances.
+Enable [rate limiting](#rate-limiting-and-brute-force-protection) (or limit at the API gateway) as well as the verification store's per-destination send and failed-attempt limits. Persist and share the ASP.NET Core Data Protection key ring across instances.

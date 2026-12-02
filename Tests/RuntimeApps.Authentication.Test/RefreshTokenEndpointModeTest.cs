@@ -15,6 +15,8 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
+using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -134,10 +136,39 @@ public sealed class RefreshTokenEndpointModeTest {
         refresh.Verify(service => service.RevokeAllAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task Refresh_WhenTheLimiterRejects_Answers429WithRetryAfter_AndDoesNotRotateTheToken() {
+        var refresh = NewRefreshService(NewUser());
+        var limiter = new Mock<IAuthenticationRateLimiter>();
+        limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(20))));
+        using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object, limiter: limiter.Object);
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: true);
+        context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.4.5.6");
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, context.Response.StatusCode);
+        Assert.Equal("20", context.Response.Headers.RetryAfter.ToString());
+        refresh.Verify(service => service.RotateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        limiter.Verify(l => l.AcquireAsync(
+            It.Is<AuthenticationRateLimitRequest>(r => r.Policy == AuthenticationRateLimitPolicies.Refresh && r.Subject == null &&
+                Equals(r.ClientAddress, System.Net.IPAddress.Parse("10.4.5.6"))),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void AddRefreshToken_DoesNotRegisterALimiter_SoThrottlingStaysOptIn() {
+        using var app = CreateApp(AuthenticationSessionMode.Jwt, NewRefreshService(NewUser()).Object);
+
+        Assert.Null(app.Services.GetService<IAuthenticationRateLimiter>());
+    }
+
     private static EndpointHost CreateApp(
         AuthenticationSessionMode mode,
         IRefreshTokenService<string> refreshService,
-        IJwtProvider<IdentityUser> jwtProvider = null) {
+        IJwtProvider<IdentityUser> jwtProvider = null,
+        IAuthenticationRateLimiter limiter = null) {
         var services = new ServiceCollection();
         var wrongDefault = mode == AuthenticationSessionMode.Jwt ? JwtDefaultScheme : CookieDefaultScheme;
         var authentication = services.AddAuthentication(options => {
@@ -180,6 +211,8 @@ public sealed class RefreshTokenEndpointModeTest {
         services.Replace(ServiceDescriptor.Singleton<IRefreshTokenService<string>>(refreshService));
         if(jwtProvider != null)
             services.Replace(ServiceDescriptor.Singleton<IJwtProvider<IdentityUser>>(jwtProvider));
+        if(limiter != null)
+            services.AddSingleton(limiter);
 
         var serviceProvider = services.BuildServiceProvider();
         var endpoints = new TestEndpointRouteBuilder(serviceProvider);
