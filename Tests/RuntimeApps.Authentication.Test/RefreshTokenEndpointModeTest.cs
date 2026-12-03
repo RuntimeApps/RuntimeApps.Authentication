@@ -185,7 +185,11 @@ public sealed class RefreshTokenEndpointModeTest {
         var runtime = authentication.AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>();
         runtime.AddRefreshToken();
         if(mode == AuthenticationSessionMode.Jwt)
-            runtime.UseJwt("jwt", _ => { });
+            runtime.UseJwt("jwt", options => {
+                // These tests only select JWT session mode, but UseJwt requires a complete and secure setup.
+                JwtTestHarness.ApplyBaseline(options);
+                options.TokenValidationParameters.IssuerSigningKey = JwtTestHarness.HmacKey("test");
+            });
         else
             runtime.AddCookieAuthenticationSessionIssuer(options => options.Scheme = CookieSessionScheme);
 

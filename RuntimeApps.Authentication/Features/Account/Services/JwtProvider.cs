@@ -1,35 +1,49 @@
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Account.Services {
+    /// <summary>
+    /// Issues access JWTs signed with <c>TokenValidationParameters.IssuerSigningKey</c>. The algorithm follows the key type
+    /// (or the first matching entry of <c>ValidAlgorithms</c>), the key's <c>KeyId</c> is written as the <c>kid</c> header,
+    /// and the token lives for <c>RefreshInterval</c>. The Identity security stamp is never copied into a token: it is key
+    /// material for Identity's email and phone codes, and a JWT payload can be read by whoever holds the token.
+    /// </summary>
     public class JwtProvider<TUser, TKey>: IJwtProvider<TUser>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
+        private const string DefaultSecurityStampClaimType = "AspNet.Identity.SecurityStamp";
+
         private readonly JwtBearerOptions _jwtOption;
         private readonly IUserClaimsPrincipalFactory<TUser> _userClaimsPrincipalFactory;
+        private readonly string _securityStampClaimType;
 
-        public JwtProvider(IOptions<JwtBearerOptions> options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory) {
-            _jwtOption = options.Value;
-            _userClaimsPrincipalFactory = userClaimsPrincipalFactory;
-        }
-        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory) {
+        /// <param name="options">The options of the JWT scheme, for example <c>IOptionsMonitor&lt;JwtBearerOptions&gt;.Get(scheme)</c>.</param>
+        /// <param name="userClaimsPrincipalFactory">Creates the claims that go into the token.</param>
+        /// <param name="identityOptions">Supplies the security stamp claim type to keep out of tokens; Identity's default is used when null.</param>
+        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory, IdentityOptions identityOptions = null) {
             _jwtOption = options ?? throw new ArgumentNullException(nameof(options));
             _userClaimsPrincipalFactory = userClaimsPrincipalFactory ?? throw new ArgumentNullException(nameof(userClaimsPrincipalFactory));
+            _securityStampClaimType = identityOptions?.ClaimsIdentity?.SecurityStampClaimType ?? DefaultSecurityStampClaimType;
         }
         public async Task<Token> GenerateTokenAsync(TUser user, CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
-            var credential = new SigningCredentials(_jwtOption.TokenValidationParameters.IssuerSigningKey, SecurityAlgorithms.HmacSha256);
+            var parameters = _jwtOption.TokenValidationParameters;
+            var key = parameters?.IssuerSigningKey
+                ?? throw new InvalidOperationException("JWT signing is not configured. Set TokenValidationParameters.IssuerSigningKey.");
+            var algorithm = JwtSigningAlgorithms.SelectSigningAlgorithm(parameters)
+                ?? throw new InvalidOperationException($"The signing key type {key.GetType().Name} is not supported. Use a symmetric, RSA or ECDSA key.");
+            var credential = new SigningCredentials(key, algorithm);
 
-            var claims = await _userClaimsPrincipalFactory.CreateAsync(user);
+            var principal = await _userClaimsPrincipalFactory.CreateAsync(user);
             cancellationToken.ThrowIfCancellationRequested();
+            var claims = principal.Claims.Where(claim => !string.Equals(claim.Type, _securityStampClaimType, StringComparison.Ordinal));
 
             DateTime expire = DateTime.UtcNow.Add(_jwtOption.RefreshInterval);
-            var token = new JwtSecurityToken(_jwtOption.TokenValidationParameters.ValidIssuer, _jwtOption.TokenValidationParameters.ValidAudience,
-                claims.Claims,
+            var token = new JwtSecurityToken(parameters.ValidIssuer, parameters.ValidAudience,
+                claims,
                 expires: expire,
                 signingCredentials: credential
                 );

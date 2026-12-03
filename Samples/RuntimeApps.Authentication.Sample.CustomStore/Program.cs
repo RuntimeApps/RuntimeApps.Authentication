@@ -29,7 +29,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddStores<CustomUserStore, CustomRoleStore>()
     .AddDefaultUserMapper<IdentityUserDto>()
     .UseJwt(JwtBearerDefaults.AuthenticationScheme, option => {
-        SymmetricSecurityKey signingKey = new(Encoding.ASCII.GetBytes(builder.Configuration["Jwt:Key"]));
+        var jwtSigningKey = builder.Configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Configure Jwt:Key through user secrets or an environment variable.");
+        SymmetricSecurityKey signingKey = new(Encoding.ASCII.GetBytes(jwtSigningKey));
         option.RequireHttpsMetadata = false;
         option.SaveToken = true;
         option.RefreshOnIssuerKeyNotFound = false;
@@ -37,7 +39,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         option.TokenValidationParameters = new TokenValidationParameters {
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = signingKey,
-            ValidateIssuer = false,
+            ValidateIssuer = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidateAudience = true,
             ValidAudience = builder.Configuration["Jwt:Audience"],

@@ -84,6 +84,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             ArgumentNullException.ThrowIfNull(builder); ArgumentNullException.ThrowIfNull(configure);
             builder.Services.AddOptions<JwtBearerOptions>(scheme).ValidateOnStart();
             builder.Authentication.AddJwtBearer(scheme, configure);
+            AddJwtOptionsHardening(builder.Services, scheme);
             AddJwtProvider<TUser, TRole, TKey>(builder, scheme);
             builder.AddJwtAuthenticationSessionIssuer();
             return builder;
@@ -97,6 +98,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             var schemeOptions = builder.Services.AddOptions<JwtBearerOptions>(scheme).Bind(configuration.GetSection(section));
             if (configure != null) schemeOptions.Configure(configure);
             schemeOptions.ValidateOnStart();
+            AddJwtOptionsHardening(builder.Services, scheme);
             AddJwtProvider<TUser, TRole, TKey>(builder, scheme);
             builder.AddJwtAuthenticationSessionIssuer();
             return builder;
@@ -127,11 +129,22 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             throw new InvalidOperationException("A conflicting authentication session issuer is already registered for this user type.");
         }
 
+        /// <summary>
+        /// Secure-by-default JWT settings for one scheme: the accepted algorithms follow the configured keys unless the
+        /// application lists them, and the startup validator rejects weak or missing configuration. Only this scheme is affected.
+        /// </summary>
+        private static void AddJwtOptionsHardening(IServiceCollection services, string scheme) {
+            services.AddOptions<JwtBearerOptions>(scheme).PostConfigure(JwtSigningAlgorithms.PopulateAllowedAlgorithms);
+            services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<JwtBearerOptions>>(provider =>
+                new JwtBearerOptionsValidator(scheme, provider.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+        }
+
         private static void AddJwtProvider<TUser, TRole, TKey>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, string scheme)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> =>
             builder.Services.TryAddScoped<IJwtProvider<TUser>>(services => new JwtProvider<TUser, TKey>(
                 services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<JwtBearerOptions>>().Get(scheme),
-                services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserClaimsPrincipalFactory<TUser>>()));
+                services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserClaimsPrincipalFactory<TUser>>(),
+                services.GetService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>()?.Value));
 
         private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddProvider<TUser, TRole, TKey, TOption, TProvider>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> b, IConfiguration c, Action<TOption> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey>

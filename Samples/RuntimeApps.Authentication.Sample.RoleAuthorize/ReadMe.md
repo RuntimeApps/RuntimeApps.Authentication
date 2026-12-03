@@ -31,3 +31,13 @@ app.MapGroup("api/user")
     .MapUserRoleManageApi<IdentityUser<int>>();
 
 ```
+
+## JWT signing key
+
+The sample does not contain a signing key. Before running it, set one (a long random value, 32 or more characters) in user secrets, from this sample's folder, or in an environment variable:
+
+```sh
+dotnet user-secrets set "Jwt:Key" "<a long random value>"
+```
+
+The environment variable form is `Jwt__Key`. User secrets are read when the environment is `Development`. The application stops at startup with a clear message if the key is missing or too short. Signature, issuer, audience and lifetime of every token are always validated.
