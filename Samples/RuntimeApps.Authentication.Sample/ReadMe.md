@@ -167,3 +167,13 @@ app.MapGroup("api")
 \`\`\`
 
 The frontend receives the reset handle and token in the URL fragment, removes them from the address bar immediately, and submits them with the new password to \`POST /api/reset-password\`. Loading the frontend link does not consume the credential. In code mode, the API response supplies the handle and the email supplies the code. In link mode, the sender uses `context.CreateVerificationUrl(token)` to create the frontend reset link; no handle is returned in the API response.
+
+## JWT signing key
+
+The sample does not contain a signing key. Before running it, set one (a long random value, 32 or more characters) in user secrets, from this sample's folder, or in an environment variable:
+
+```sh
+dotnet user-secrets set "Authentication:Jwt:SigningKey" "<a long random value>"
+```
+
+The environment variable form is `Authentication__Jwt__SigningKey`. User secrets are read when the environment is `Development`. The application stops at startup with a clear message if the key is missing or too short. Signature, issuer, audience and lifetime of every token are always validated.

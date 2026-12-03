@@ -14,3 +14,13 @@ IRoleValidator | Validate the role when the role is adding to system
 
 ## Asp.Net core Identity validator
 Asp.net core identity implements validator which is useable for must cases and it is configurable. You could find all options in [this link](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration). 
+
+## JWT signing key
+
+The sample does not contain a signing key. Before running it, set one (a long random value, 32 or more characters) in user secrets, from this sample's folder, or in an environment variable:
+
+```sh
+dotnet user-secrets set "Jwt:Key" "<a long random value>"
+```
+
+The environment variable form is `Jwt__Key`. User secrets are read when the environment is `Development`. The application stops at startup with a clear message if the key is missing or too short. Signature, issuer, audience and lifetime of every token are always validated.
