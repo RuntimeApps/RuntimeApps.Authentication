@@ -121,12 +121,24 @@ public class RegistrationOptionsTest {
             ["Authentication:Jwt:SaveToken"] = "true",
             ["Authentication:Jwt:RequireHttpsMetadata"] = "false",
             ["Authentication:Jwt:RefreshOnIssuerKeyNotFound"] = "true",
-            ["Authentication:Jwt:TokenValidationParameters:ValidAudience"] = "bound-audience"
+            ["Authentication:Jwt:TokenValidationParameters:ValidAudience"] = "bound-audience",
+            // The rest is what startup validation requires of any scheme registered with UseJwt; the key comes from code.
+            ["Authentication:Jwt:TokenValidationParameters:ValidIssuer"] = "bound-issuer",
+            ["Authentication:Jwt:TokenValidationParameters:ValidateIssuerSigningKey"] = "true"
         }).Build();
         var services = new ServiceCollection();
         var builder = services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>();
-        builder.UseJwt("configured", configuration, options => { options.SaveToken = false; options.RequireHttpsMetadata = true; });
-        builder.UseJwt("code", options => { options.RequireHttpsMetadata = false; options.RefreshOnIssuerKeyNotFound = false; });
+        builder.UseJwt("configured", configuration, options => {
+            options.SaveToken = false;
+            options.RequireHttpsMetadata = true;
+            options.TokenValidationParameters.IssuerSigningKey = JwtTestHarness.HmacKey("configured");
+        });
+        builder.UseJwt("code", options => {
+            JwtTestHarness.ApplyBaseline(options);
+            options.TokenValidationParameters.IssuerSigningKey = JwtTestHarness.HmacKey("code");
+            options.RequireHttpsMetadata = false;
+            options.RefreshOnIssuerKeyNotFound = false;
+        });
 
         using var provider = services.BuildServiceProvider();
         var optionsMonitor = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>();
