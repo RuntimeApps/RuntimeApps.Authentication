@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -158,6 +159,19 @@ public class JwtTokenValidationTest {
         using var services = Build(o => o.TokenValidationParameters.IssuerSigningKey = current);
 
         await AssertRejectedAsync(services, Mint(previous, SecurityAlgorithms.HmacSha256));
+    }
+
+    [Fact]
+    public async Task Rotation_TokenWithoutKeyId_IsStillCheckedAgainstTheListedKeys() {
+        // Tokens issued before key ids were introduced carry no kid header; the key that signed them is later given a KeyId.
+        var secret = RandomNumberGenerator.GetBytes(64);
+        var tokenWithoutKid = Mint(new SymmetricSecurityKey(secret), SecurityAlgorithms.HmacSha256);
+        using var services = Build(o => {
+            o.TokenValidationParameters.IssuerSigningKey = HmacKey("2026-12");
+            o.TokenValidationParameters.IssuerSigningKeys = new SecurityKey[] { new SymmetricSecurityKey(secret) { KeyId = "legacy" } };
+        });
+
+        Assert.True((await AuthenticateAsync(services, tokenWithoutKid)).Succeeded);
     }
 
     [Fact]

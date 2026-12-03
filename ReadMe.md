@@ -72,6 +72,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddValidators();
 ```
 
+The JWT settings are checked at startup; see [JWT signing keys and validation](#jwt-signing-keys-and-validation) for the required settings, key storage and key rotation.
+
 Configure AutoMapper:
 
 ```cs
@@ -97,6 +99,131 @@ app.MapGroup("api/account")
 ```
 
 You can add more services and customize services. Also, there are some [samples](./Samples/) in this repository.
+
+## JWT signing keys and validation
+
+`UseJwt` issues access tokens and validates them with ASP.NET Core's JwtBearer handler, both from the same `JwtBearerOptions` of the scheme. There is no separate options type: keys, algorithms and validation switches are `TokenValidationParameters`, and `RefreshInterval` is the lifetime of issued access tokens. The library checks these settings when the application starts and refuses weak or incomplete ones, in every environment. There is no switch to turn the checks off.
+
+### Minimal configuration
+
+Everything except the key can live in `appsettings.json`:
+
+```json
+{
+  "Authentication": {
+    "Jwt": {
+      "RefreshInterval": "00:15:00",
+      "TokenValidationParameters": {
+        "ValidIssuer": "https://api.example.com",
+        "ValidAudience": "https://api.example.com",
+        "ValidateIssuerSigningKey": true,
+        "ValidateIssuer": true,
+        "ValidateAudience": true,
+        "ValidateLifetime": true,
+        "ClockSkew": "00:00:30"
+      }
+    }
+  }
+}
+```
+
+The key cannot be bound from JSON. Set it in code from a secret store:
+
+```cs
+.UseJwt(JwtBearerDefaults.AuthenticationScheme, builder.Configuration, option => {
+    var signingKey = builder.Configuration["Authentication:Jwt:SigningKey"]
+        ?? throw new InvalidOperationException("Set Authentication:Jwt:SigningKey in user secrets or an environment variable.");
+    option.TokenValidationParameters.IssuerSigningKey =
+        new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)) { KeyId = "2026-12" };
+})
+```
+
+Microsoft's `TokenValidationParameters` leaves `ValidateIssuerSigningKey` off by default, so it must be set to `true` explicitly.
+
+### What is checked at startup
+
+| Setting | Rule |
+| --- | --- |
+| `IssuerSigningKey` | Must be set. It is the active key that signs new tokens. |
+| Key type and size | Symmetric keys need at least 256 bits (32 bytes), RSA keys at least 2048 bits, ECDSA keys must use P-256, P-384 or P-521. X509 and JSON web keys follow the same rules. |
+| `IssuerSigningKey` and `IssuerSigningKeys` | Symmetric and asymmetric keys must not be mixed. |
+| `ValidAlgorithms` | Left empty, it is filled with exactly the algorithms your keys imply. If you list algorithms, `none` is refused, every entry must be verifiable by at least one of your keys, and one entry must fit the active key. |
+| `ValidateIssuerSigningKey`, `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime`, `RequireSignedTokens`, `RequireExpirationTime` | Must all be `true`. |
+| `ValidIssuer`, `ValidAudience` | Must be set. They are written into issued tokens and checked on every request. |
+| `ClockSkew` | Between zero and 5 minutes. |
+| `RefreshInterval` | Must be greater than zero. Above 1 hour it only logs a warning (see [Access-token lifetime](#access-token-lifetime)). |
+| `KeyId` | When `IssuerSigningKeys` is used, every key needs a `KeyId` and the ids must be unique. |
+
+All problems are reported together in one `OptionsValidationException`. The checks apply only to the scheme you pass to `UseJwt`; other JwtBearer schemes in the same application are left alone.
+
+### Signing algorithm and key types
+
+The active key decides the signing algorithm:
+
+| Active key | Signs with |
+| --- | --- |
+| Symmetric | HS256 |
+| RSA | RS256 |
+| ECDSA P-256 / P-384 / P-521 | ES256 / ES384 / ES512 |
+
+To sign with another algorithm that your key supports, such as HS512 or PS256, list it first in `ValidAlgorithms` (`"ValidAlgorithms": ["HS512"]`). The first listed algorithm that fits the active key is used. A token signed with any algorithm that is not allowed is rejected, so an unsigned token (`alg: none`) or a token that tries to reuse an RSA public key as an HMAC secret never validates.
+
+When the key has a `KeyId`, issued tokens carry it as the `kid` header. Tokens never contain the Identity security stamp: it is key material for Identity's email and phone codes, and the payload of a JWT can be read by anyone who holds the token.
+
+Several services that validate the same tokens should use an asymmetric key, so they only need the public key. A service that only validates tokens issued elsewhere does not need `UseJwt`; register the public key with `AddJwtBearer`. The library does not publish a JWKS endpoint, so distribute public keys yourself.
+
+### Keeping keys out of source control
+
+Never commit a signing key or put one in `appsettings.json`. Read it through configuration from user secrets (Development), an environment variable such as `Authentication__Jwt__SigningKey`, or a secret store such as Azure Key Vault or AWS Secrets Manager. The samples read the key from user secrets for this reason and stop with a clear message when it is missing. A key that was ever committed stays in the repository history, so treat it as public and replace it.
+
+An RSA key from a PEM secret:
+
+```cs
+var rsa = RSA.Create();
+rsa.ImportFromPem(builder.Configuration["Authentication:Jwt:PrivateKeyPem"]);
+option.TokenValidationParameters.IssuerSigningKey = new RsaSecurityKey(rsa) { KeyId = "2026-12" };
+```
+
+### Rotating keys
+
+`IssuerSigningKey` signs new tokens. Keys in `IssuerSigningKeys` are only trusted for validation. Rotation moves a key from one role to the other, with an overlap so tokens that are still alive keep working. Every key needs a `KeyId`.
+
+```cs
+// Phase 1: both keys are trusted, the old key still signs.
+option.TokenValidationParameters.IssuerSigningKey = oldKey;
+option.TokenValidationParameters.IssuerSigningKeys = new SecurityKey[] { newKey };
+
+// Phase 2: the new key signs, the old key is still trusted.
+option.TokenValidationParameters.IssuerSigningKey = newKey;
+option.TokenValidationParameters.IssuerSigningKeys = new SecurityKey[] { oldKey };
+
+// Phase 3: the old key is retired.
+option.TokenValidationParameters.IssuerSigningKey = newKey;
+```
+
+1. **Phase 1** gives every instance, and every other service that validates the tokens, the new key before anything is signed with it. A token signed with a key that an instance does not know is rejected there. With a single instance you can skip this phase.
+2. **Phase 2** switches signing to the new key.
+3. **Phase 3** runs after the longest-lived token signed with the old key has expired: wait at least `RefreshInterval` plus `ClockSkew` after phase 2.
+
+Tokens issued before key ids existed have no `kid` header and are checked against every configured key, so adding a `KeyId` to your existing key does not invalidate them.
+
+Keys set in code are read when the application starts, so a rotation takes effect on restart. The library does not watch for key changes.
+
+If a key is compromised, remove it immediately instead of waiting. Every token signed with it stops working at once. Clients that hold a refresh token get a new access token from `/refresh`, signed with the current key; other clients must sign in again.
+
+### Access-token lifetime
+
+`UseJwt` uses `RefreshInterval` as the lifetime of issued access tokens. The library does not enforce a maximum, but a value above 1 hour logs a warning at startup, because a stateless access token cannot be revoked before it expires (see [Refresh Token Management](#refresh-token-management)). Prefer a short lifetime of a few minutes together with refresh tokens. A token is still accepted for `ClockSkew` after its expiry.
+
+### Upgrade notes
+
+- Applications that start with an incomplete or weak JWT configuration now fail at startup. The usual causes are `ValidateIssuerSigningKey` left at its default `false`, `ValidateIssuer = false`, a missing `ValidIssuer` or `ValidAudience`, and a signing key under 256 bits. The exception lists every problem.
+- Accepted algorithms are now limited to those your keys imply, unless you list them in `ValidAlgorithms`. Applications that already use an HMAC key keep signing with HS256 and see no difference.
+- Asymmetric keys (RSA and ECDSA) can now be used for signing. Earlier versions always signed with HMAC.
+- Tokens no longer contain the Identity security-stamp claim. Code that read it from the JWT must stop; it was never meant to be exposed.
+- Tokens carry a `kid` header when the signing key has a `KeyId`.
+- `JwtProvider<TUser, TKey>` has a new constructor that also takes `IdentityOptions`, to know which claim is the security stamp. The existing constructors still work and use Identity's default claim type.
+- Replace any signing key that earlier versions of the samples, or your own code, committed to source control.
 
 ## External Social Logins
 
