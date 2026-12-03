@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
@@ -21,14 +20,10 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly IUserClaimsPrincipalFactory<TUser> _userClaimsPrincipalFactory;
         private readonly string _securityStampClaimType;
 
-        public JwtProvider(IOptions<JwtBearerOptions> options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory)
-            : this(options?.Value, userClaimsPrincipalFactory, null) {
-        }
-        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory)
-            : this(options, userClaimsPrincipalFactory, null) {
-        }
+        /// <param name="options">The options of the JWT scheme, for example <c>IOptionsMonitor&lt;JwtBearerOptions&gt;.Get(scheme)</c>.</param>
+        /// <param name="userClaimsPrincipalFactory">Creates the claims that go into the token.</param>
         /// <param name="identityOptions">Supplies the security stamp claim type to keep out of tokens; Identity's default is used when null.</param>
-        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory, IdentityOptions identityOptions) {
+        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory, IdentityOptions identityOptions = null) {
             _jwtOption = options ?? throw new ArgumentNullException(nameof(options));
             _userClaimsPrincipalFactory = userClaimsPrincipalFactory ?? throw new ArgumentNullException(nameof(userClaimsPrincipalFactory));
             _securityStampClaimType = identityOptions?.ClaimsIdentity?.SecurityStampClaimType ?? DefaultSecurityStampClaimType;

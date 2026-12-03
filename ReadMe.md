@@ -222,7 +222,7 @@ If a key is compromised, remove it immediately instead of waiting. Every token s
 - Asymmetric keys (RSA and ECDSA) can now be used for signing. Earlier versions always signed with HMAC.
 - Tokens no longer contain the Identity security-stamp claim. Code that read it from the JWT must stop; it was never meant to be exposed.
 - Tokens carry a `kid` header when the signing key has a `KeyId`.
-- `JwtProvider<TUser, TKey>` has a new constructor that also takes `IdentityOptions`, to know which claim is the security stamp. The existing constructors still work and use Identity's default claim type.
+- `JwtProvider<TUser, TKey>` now has a single constructor, `(JwtBearerOptions, IUserClaimsPrincipalFactory<TUser>, IdentityOptions = null)`. The optional `IdentityOptions` tells it which claim is the security stamp; Identity's default claim type is used when it is omitted. The overload that took `IOptions<JwtBearerOptions>` is gone, so code that built the provider by hand must pass `options.Value`. Applications that register it through `UseJwt` are not affected.
 - Replace any signing key that earlier versions of the samples, or your own code, committed to source control.
 
 ## External Social Logins
