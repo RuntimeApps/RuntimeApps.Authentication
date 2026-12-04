@@ -54,15 +54,6 @@ namespace RuntimeApps.Authentication.DependencyInjection {
                     "Cleanup retention must be greater than or equal to the refresh-token lifetime.")
                 .Validate(options => options.CleanupBatchSize is >= 1 and <= 10000,
                     "Cleanup batch size must be between 1 and 10000.")
-                .Validate(options => !string.IsNullOrWhiteSpace(options.CookieName) &&
-                    !string.IsNullOrWhiteSpace(options.CookiePath),
-                    "Refresh-token cookie name and path are required.")
-                .Validate(options => !string.IsNullOrWhiteSpace(options.CookieName) &&
-                    (!options.CookieName.StartsWith("__Host-", StringComparison.Ordinal) ||
-                     (options.CookieSecure && options.CookiePath == "/")),
-                    "Cookies using the __Host- prefix require Secure and the root path.")
-                .Validate(options => options.CookieSameSite != Microsoft.AspNetCore.Http.SameSiteMode.None || options.CookieSecure,
-                    "SameSite=None cookies must also be Secure.")
                 .Validate(options => options.AllowedOrigins != null && options.AllowedOrigins.All(origin =>
                     Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
@@ -70,6 +61,10 @@ namespace RuntimeApps.Authentication.DependencyInjection {
                     string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)),
                     "Allowed origins must be absolute HTTP or HTTPS origins without a path, query, or fragment.")
                 .ValidateOnStart();
+
+            // Cookie attributes are validated by one validator that reports every problem at once.
+            builder.Services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IValidateOptions<RefreshTokenOptions>, RefreshTokenCookieOptionsValidator>());
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.TryAddScoped<IRefreshTokenService<TKey>, RefreshTokenService<TKey>>();

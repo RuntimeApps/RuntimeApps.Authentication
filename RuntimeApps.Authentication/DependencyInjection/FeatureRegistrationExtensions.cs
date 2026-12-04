@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -118,6 +119,9 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             if(!RegisterSessionIssuer<TUser, RuntimeApps.Authentication.Features.Account.Services.CookieAuthenticationSessionIssuer<TUser, TKey>>(builder.Services)) return builder;
             builder.Services.AddOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>();
             if(configure != null) builder.Services.Configure(configure);
+            // The application still configures the cookie through AddCookie; these only refuse an unsafe result at startup.
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<CookieAuthenticationOptions>, CookieSessionPolicyValidator>());
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CookieSessionStartupValidator>());
             builder.Services.AddScoped<RuntimeApps.Authentication.Features.Account.Contracts.IAuthenticationSessionIssuer<TUser>, RuntimeApps.Authentication.Features.Account.Services.CookieAuthenticationSessionIssuer<TUser, TKey>>();
             return builder;
         }
