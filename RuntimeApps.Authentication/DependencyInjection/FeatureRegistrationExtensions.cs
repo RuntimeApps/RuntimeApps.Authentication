@@ -118,14 +118,65 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             ArgumentNullException.ThrowIfNull(builder);
             if(!RegisterSessionIssuer<TUser, RuntimeApps.Authentication.Features.Account.Services.CookieAuthenticationSessionIssuer<TUser, TKey>>(builder.Services)) return builder;
             builder.Services.AddOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>().ValidateOnStart();
-            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>, CookieSessionOptionsValidator>());
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>, CookieSessionValidator>());
             // Endpoint mapping looks for this to know that sessions ride on cookies, so it can require a trusted Origin.
             builder.Services.TryAddSingleton<CookieSessionMarker>();
             if(configure != null) builder.Services.Configure(configure);
-            // The application still configures the cookie through AddCookie; these only refuse an unsafe result at startup.
-            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<CookieAuthenticationOptions>, CookieSessionPolicyValidator>());
+            // The application still configures the cookie through AddCookie; the validator only refuses an unsafe result at startup.
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<CookieAuthenticationOptions>, CookieSessionValidator>());
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CookieSessionStartupValidator>());
             builder.Services.AddScoped<RuntimeApps.Authentication.Features.Account.Contracts.IAuthenticationSessionIssuer<TUser>, RuntimeApps.Authentication.Features.Account.Services.CookieAuthenticationSessionIssuer<TUser, TKey>>();
+            return builder;
+        }
+
+        /// <summary>
+        /// Registers the session cookie scheme with hardened defaults together with the cookie session issuer, so one call
+        /// replaces <c>AddCookie</c> plus <see cref="AddCookieAuthenticationSessionIssuer{TUser, TRole, TKey}"/>. The cookie is
+        /// Secure, HttpOnly, <c>Path=/</c>, host-only and named with a <c>__Host-</c> prefix unless <paramref name="configure"/>
+        /// says otherwise. Unauthenticated and forbidden requests answer 401 and 403 instead of redirecting.
+        /// </summary>
+        /// <param name="configure">Common session settings, including <see cref="RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions.TrustedOrigins"/>.</param>
+        /// <param name="configureCookie">Reaches rarer cookie settings (events, ticket store). It runs after the library's
+        /// defaults, and the startup validator still judges the result.</param>
+        /// <exception cref="InvalidOperationException">Called twice, or the scheme is already registered by <c>AddCookie</c>.</exception>
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddCookieSession<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder,
+            Action<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions> configure = null, Action<CookieAuthenticationOptions> configureCookie = null)
+            where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
+            ArgumentNullException.ThrowIfNull(builder);
+            if(builder.Services.Any(d => d.ServiceType == typeof(CookieSessionSchemeMarker)))
+                throw new InvalidOperationException("AddCookieSession was already called. The session cookie scheme is registered once.");
+
+            // The scheme name is needed now, to register the scheme; the options themselves are configured through Options.
+            var probe = new RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions();
+            configure?.Invoke(probe);
+            if(string.IsNullOrWhiteSpace(probe.Scheme))
+                throw new InvalidOperationException("AddCookieSession requires CookieSessionOptions.Scheme to be set.");
+            var scheme = probe.Scheme;
+
+            builder.Services.AddSingleton<CookieSessionSchemeMarker>();
+            AddCookieAuthenticationSessionIssuer(builder, configure);
+            builder.Authentication.AddCookie(scheme);
+            builder.Services.AddOptions<CookieAuthenticationOptions>(scheme)
+                .Configure<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>>((cookie, session) => {
+                    var settings = session.Value;
+                    cookie.Cookie.Name = settings.CookieName;
+                    cookie.Cookie.Path = "/";
+                    cookie.Cookie.HttpOnly = true;
+                    cookie.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.Always;
+                    cookie.Cookie.SameSite = settings.SameSite;
+                    cookie.ExpireTimeSpan = settings.ExpireTimeSpan;
+                    cookie.SlidingExpiration = settings.SlidingExpiration;
+                    // An API answers with a status code; a redirect to a login page is for browsers navigating between pages.
+                    cookie.Events.OnRedirectToLogin = context => {
+                        context.Response.StatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status401Unauthorized;
+                        return Task.CompletedTask;
+                    };
+                    cookie.Events.OnRedirectToAccessDenied = context => {
+                        context.Response.StatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status403Forbidden;
+                        return Task.CompletedTask;
+                    };
+                    configureCookie?.Invoke(cookie);
+                });
             return builder;
         }
 

@@ -6,3 +6,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services;
 /// </summary>
 internal sealed class CookieSessionMarker {
 }
+
+/// <summary>Registered by <c>AddCookieSession</c>, so a second call fails with a clear message instead of a duplicate-scheme error.</summary>
+internal sealed class CookieSessionSchemeMarker {
+}

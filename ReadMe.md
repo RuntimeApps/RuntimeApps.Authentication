@@ -245,11 +245,11 @@ The JWT overload binds `Authentication:Jwt` to the selected scheme only. For exa
 
 Actions alone remain supported. Defaults are supplied by each options type; configuration binding runs before callbacks; standard Options post-configuration runs afterward; feature validation runs on application startup. External provider options bind JSON values while callbacks can set non-bindable mapper delegates. Keep credentials in user secrets, environment variables, or a secret manager.
 
-Session issuance is selected explicitly. `.UseJwt(...)` registers the JWT session issuer along with the JWT provider. For cookie applications, configure a cookie authentication scheme and add `.AddCookieAuthenticationSessionIssuer(options => options.IsPersistent = true)`; persistence defaults to `false`. Do not register both issuers for one user type. Refresh and logout endpoints use the mode reported by this same issuer registration, independent of the default sign-in scheme. Refresh tokens remain opt-in through `.AddRefreshToken(...)`: JWT clients receive refresh token data in the response, while cookie clients receive an HttpOnly refresh-token cookie.
+Session issuance is selected explicitly. `.UseJwt(...)` registers the JWT session issuer along with the JWT provider. For cookie applications, add `.AddCookieSession(options => options.IsPersistent = true)`, which registers a hardened cookie scheme and the issuer in one call (see [Cookie sessions, CSRF and CORS](#cookie-sessions-csrf-and-cors)); applications that configure the cookie scheme themselves add `.AddCookieAuthenticationSessionIssuer(...)` instead. Persistence defaults to `false`. Do not register both issuers for one user type. Refresh and logout endpoints use the mode reported by this same issuer registration, independent of the default sign-in scheme. Refresh tokens remain opt-in through `.AddRefreshToken(...)`: JWT clients receive refresh token data in the response, while cookie clients receive an HttpOnly refresh-token cookie.
 
 Account operations, JWT creation, refresh-token operations, and external HTTP validation accept cancellation tokens where their dependencies support them. ASP.NET Core Identity user-store and sign-in APIs used for account lookup and credential checks do not expose cancellation-token overloads, so cancellation cannot interrupt those calls once started.
 
-Applications upgrading from earlier releases should add exactly one issuer registration. JWT applications using `.UseJwt(...)` receive the JWT issuer automatically. Cookie applications should add `.AddCookieAuthenticationSessionIssuer(...)` and ensure its configured scheme matches the cookie scheme registered with ASP.NET Core.
+Applications upgrading from earlier releases should add exactly one issuer registration. JWT applications using `.UseJwt(...)` receive the JWT issuer automatically. Cookie applications should add `.AddCookieSession(...)`, or `.AddCookieAuthenticationSessionIssuer(...)` and ensure its configured scheme matches the cookie scheme registered with ASP.NET Core.
 
 Applications implementing `IUserAccountService<TUser>`, `IJwtProvider<TUser>`, or `IExternalLoginProvider<TUser>` directly should add the new optional cancellation-token parameter(s). Applications supplying a custom `IAuthenticationSessionIssuer<TUser>` must also set its `Mode` to `Jwt` or `Cookie` for refresh/logout endpoints. Existing call sites can omit cancellation tokens; ASP.NET Core Identity calls that do not accept tokens remain non-cancellable once started.
 
@@ -531,11 +531,42 @@ Custom stores must persist `RefreshToken.AbsoluteExpiresAt` and return it unchan
 
 ## Cookie sessions, CSRF and CORS
 
-This section applies to applications that use `.AddCookieAuthenticationSessionIssuer(...)` and to the refresh-token cookie. JWT applications that send the token in an `Authorization` header are not exposed to CSRF, and none of the checks below run for them.
+This section applies to applications that use `.AddCookieSession(...)` or `.AddCookieAuthenticationSessionIssuer(...)`, and to the refresh-token cookie. JWT applications that send the token in an `Authorization` header are not exposed to CSRF, and none of the checks below run for them.
 
 ### Cookie defaults and what is validated at startup
 
-The library does not create the session cookie; your application does, through `AddCookie(...)`. The library validates it on startup and refuses to start if it is weak. The checks apply only to the scheme named by `CookieSessionOptions.Scheme`, and the scheme must be a registered cookie scheme.
+`AddCookieSession` is the recommended registration. One call registers the session cookie scheme with hardened defaults and the cookie session issuer, and one options class, `CookieSessionOptions`, holds every common setting:
+
+```cs
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddCookieSession(options => {
+        options.TrustedOrigins.Add("https://app.example.com");
+        options.ExpireTimeSpan = TimeSpan.FromHours(4);
+    });
+```
+
+| `CookieSessionOptions` | Default | Meaning |
+| --- | --- | --- |
+| `Scheme` | `Cookies` | Name of the cookie authentication scheme. |
+| `CookieName` | `__Host-runtimeapps-session` | Cookie name. |
+| `SameSite` | `Lax` | `Strict`, `Lax` or `None`. |
+| `ExpireTimeSpan` | 8 hours | Lifetime of the ticket; must be greater than zero. |
+| `SlidingExpiration` | `true` | Renew the ticket on activity. |
+| `IsPersistent` | `false` | Whether the cookie outlives the browser session. |
+| `TrustedOrigins` | empty | Extra origins allowed to send state-changing requests (see below). |
+
+The library fixes `Secure` (always), `HttpOnly`, `Path=/` and a host-only cookie, and answers 401 or 403 instead of redirecting to a login page. For rarer settings (events, ticket store), the second parameter is a callback on the real `CookieAuthenticationOptions`. It runs after the library's defaults, and the validator below still judges the result:
+
+```cs
+.AddCookieSession(options => { /* ... */ }, cookie => cookie.Events.OnSignedIn = OnSignedIn)
+```
+
+Do not also call `AddCookie` for the same scheme; startup fails with a duplicate-scheme error. Calling `AddCookieSession` twice throws.
+
+If you need to own the `AddCookie` registration, call `AddCookie(...)` yourself and add `.AddCookieAuthenticationSessionIssuer(...)` instead. Then `CookieName`, `SameSite`, `ExpireTimeSpan` and `SlidingExpiration` on `CookieSessionOptions` are ignored, because your `AddCookie` settings apply.
+
+Either way, one validator checks the session cookie on startup and refuses to start if it is weak. Its checks apply only to the scheme named by `CookieSessionOptions.Scheme`, and that scheme must be a registered cookie scheme.
 
 | Setting | Rule |
 | --- | --- |
@@ -546,23 +577,10 @@ The library does not create the session cookie; your application does, through `
 | `Cookie.Name` | Required, and must be a valid cookie name. |
 | `__Host-` prefix | Requires Secure, `Path = "/"` and no Domain. |
 | `__Secure-` prefix | Requires Secure. |
+| `ExpireTimeSpan` | Greater than zero. |
+| `TrustedOrigins` | Each entry an absolute http or https origin without path, query, fragment or user info. |
 
-Prefixes are matched case-insensitively, as browsers do. Every problem is reported in one exception. Prefer a `__Host-` name:
-
-```cs
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options => {
-        options.Cookie.Name = "__Host-app-session";
-        options.Cookie.Path = "/";
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.Lax;
-    })
-    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
-    .AddCookieAuthenticationSessionIssuer(options => options.TrustedOrigins.Add("https://app.example.com"));
-```
-
-Session lifetime and persistence stay under your control (`ExpireTimeSpan`, `SlidingExpiration` and `CookieSessionOptions.IsPersistent`, which defaults to `false`).
+Prefixes are matched case-insensitively, as browsers do. Every problem is reported in one exception.
 
 The refresh-token cookie (`RefreshTokenOptions`) follows the same name, prefix and SameSite rules and must be HttpOnly with no Domain. Its path must start with `/`. It stays Secure by default, but `CookieSecure = false` is still allowed for local HTTP development unless a `__Host-` or `__Secure-` prefix or `SameSite=None` requires Secure. Do not turn Secure off in production.
 
@@ -648,12 +666,13 @@ app.UseCors("spa");
 
 **Same site, different origins.** The SPA is on `https://app.example.com` and the API on `https://api.example.com`. Keep the cookie host-only on the API, use `SameSite=Lax` (requests between these origins are same-site), add `https://app.example.com` to `TrustedOrigins`, and configure CORS with `AllowCredentials()` for that exact origin. Do not set `Cookie.Domain` to share the cookie across subdomains: the library rejects it, because every sibling subdomain would then receive it.
 
-**Cross site.** The SPA is on `https://app.example.com` and the API on `https://api.other.net`. The cookie must be `SameSite=None; Secure`, with a `__Secure-` prefix (a `__Host-` name also works). List the SPA origin in `TrustedOrigins` and configure credentialed CORS for it. Browsers are phasing out cookies sent in third-party contexts, so this setup may stop working without notice. Prefer one of the setups above, or use JWT with refresh tokens in the request body for cross-site clients.
+**Cross site.** The SPA is on `https://app.example.com` and the API on `https://api.other.net`. The cookie must be `SameSite=None; Secure`, so set `options.SameSite = SameSiteMode.None` in `AddCookieSession` (the default `__Host-` name stays valid). List the SPA origin in `TrustedOrigins` and configure credentialed CORS for it. Browsers are phasing out cookies sent in third-party contexts, so this setup may stop working without notice. Prefer one of the setups above, or use JWT with refresh tokens in the request body for cross-site clients.
 
 The [cookie sample](./Samples/RuntimeApps.Authentication.Sample.CookieAuthentication) reads `TrustedOrigins` from configuration.
 
 ### Upgrade notes
 
+- Applications can replace `AddCookie(...)` plus `AddCookieAuthenticationSessionIssuer(...)` with `AddCookieSession(...)`. `AddCookieSession` defaults to an 8-hour ticket (ASP.NET Core's own default is 14 days), a `__Host-runtimeapps-session` cookie and 401/403 answers instead of login redirects. Keep your own `AddCookie` and the issuer-only method if you rely on different defaults.
 - The session cookie scheme must satisfy the rules above. The most common failure is a bare `.AddCookie()`, which leaves `SecurePolicy` at `SameAsRequest`. The exception names every violated rule. A cookie issuer whose scheme is not a registered cookie scheme also fails startup.
 - `RefreshTokenOptions.AllowedOrigins` is removed. Use `CookieSessionOptions.TrustedOrigins`. It now covers every endpoint listed above, not only refresh and logout.
 - A rejected origin now returns a problem body with code `forbidden_origin` (it was an empty 403), and the check applies in cookie mode to login, account and admin endpoints too.

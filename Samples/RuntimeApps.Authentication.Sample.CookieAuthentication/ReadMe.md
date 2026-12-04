@@ -24,7 +24,7 @@ Applications that do not call `AddRefreshToken()` retain the existing cookie aut
 
 ## Cookie hardening and CSRF
 
-The session cookie is configured in `Program.cs` as `__Host-sample-session` (Secure, HttpOnly, `Path=/`, no Domain, `SameSite=Lax`). The library validates these settings on startup and refuses to start if a weaker cookie is configured.
+`AddCookieSession` in `Program.cs` registers the session cookie and the issuer in one call. The cookie is named `__Host-runtimeapps-session` and is Secure, HttpOnly, `Path=/`, host-only and `SameSite=Lax`. Name, SameSite, lifetime and sliding expiration can be changed in the same callback. The library validates the result on startup and refuses to start if the cookie is weaker than allowed.
 
 In cookie mode the library checks the `Origin` header of login, account, admin and session requests that change state. The sample's own origin is always trusted, so a front end served by the sample needs no configuration. A single-page application on another origin is added in `appsettings.json`:
 

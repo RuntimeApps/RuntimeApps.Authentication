@@ -8,7 +8,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services;
 
 /// <summary>
 /// Fails startup when the cookie session issuer points at a scheme that is not a registered cookie scheme, and makes the
-/// application's cookie settings for that scheme run through <see cref="CookieSessionPolicyValidator"/>.
+/// application's cookie settings for that scheme run through <see cref="CookieSessionValidator"/>.
 /// </summary>
 internal sealed class CookieSessionStartupValidator : IHostedService {
     private readonly IOptions<CookieSessionOptions> _session;
@@ -27,9 +27,9 @@ internal sealed class CookieSessionStartupValidator : IHostedService {
         var registered = await _schemes.GetSchemeAsync(scheme);
         if(registered == null || !typeof(CookieAuthenticationHandler).IsAssignableFrom(registered.HandlerType))
             throw new InvalidOperationException(
-                $"The cookie session issuer is configured for scheme '{scheme}', but no cookie authentication scheme with that name is registered. Register it with AddCookie and make CookieSessionOptions.Scheme match.");
+                $"The cookie session issuer is configured for scheme '{scheme}', but no cookie authentication scheme with that name is registered. Use AddCookieSession, or register it with AddCookie and make CookieSessionOptions.Scheme match.");
 
-        // Reading the options runs every registered validator, including CookieSessionPolicyValidator, and throws on failure.
+        // Reading the options runs every registered validator, including CookieSessionValidator, and throws on failure.
         _ = _cookies.Get(scheme);
     }
 
