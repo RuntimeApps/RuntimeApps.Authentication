@@ -45,7 +45,12 @@ builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.C
         options.CleanupRetention = TimeSpan.FromDays(30);
         options.RevokeFamilyOnReuse = true;
     })
-    .AddCookieAuthenticationSessionIssuer()
+    .AddCookieAuthenticationSessionIssuer(options => {
+        // Browser clients on another origin are listed in appsettings.json; CORS alone never admits them.
+        var origins = builder.Configuration.GetSection("Authentication:Cookie:TrustedOrigins").Get<string[]>();
+        foreach(var origin in origins ?? [])
+            options.TrustedOrigins.Add(origin);
+    })
     .AddDefaultUserMapper<IdentityUserDto<int>>()
     .AddValidators();
 

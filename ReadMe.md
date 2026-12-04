@@ -413,7 +413,7 @@ Map sessions explicitly with `MapSessionApi<TUser, TKey>()` after registering `A
 | `POST /logout` | Revokes the session associated with the supplied refresh token |
 | `POST /logout/all` | Revokes all sessions for the authenticated user |
 
-JWT clients send `{ "refreshToken": "..." }` in the request body to `/refresh` and `/logout`. Cookie authentication uses the configured HttpOnly refresh-token cookie. Cookie mode defaults to a Secure, HttpOnly, SameSite=Strict cookie named `__Host-runtimeapps-refresh`; applications may configure its name, path, SameSite mode, and exact cross-origin allowlist through `RefreshTokenOptions.AllowedOrigins`. If SameSite=None is selected, Secure is required. For a cross-origin browser client, configure the expected origin explicitly and review CORS credentials and CSRF requirements before changing cookie defaults.
+JWT clients send `{ "refreshToken": "..." }` in the request body to `/refresh` and `/logout`. Cookie authentication uses the configured HttpOnly refresh-token cookie. Cookie mode defaults to a Secure, HttpOnly, SameSite=Strict cookie named `__Host-runtimeapps-refresh`; applications may configure its name, path, and SameSite mode. If SameSite=None is selected, Secure is required. Cross-origin browser clients are admitted through `CookieSessionOptions.TrustedOrigins`, not through CORS; see [Cookie sessions, CSRF and CORS](#cookie-sessions-csrf-and-cors) before changing cookie defaults.
 
 ### Sessions and security behavior
 
@@ -441,7 +441,7 @@ A stolen refresh token that keeps rotating can no longer keep a session alive fo
 
 If you raise `TokenLifetime` above 30 days, raise `CleanupRetention` too; above 90 days, also raise `AbsoluteSessionLifetime`. Startup fails with a message naming the rule that was violated, even if you never call cleanup.
 
-`/refresh` answers 401 for every credential failure: unknown, expired, revoked, reused or past-the-absolute-limit tokens, and accounts that are no longer allowed to sign in. Clients cannot tell these cases apart, by design. Other statuses keep their meaning: 400 for a malformed body, 403 for a disallowed origin in cookie mode, and 429 when the rate limit is exceeded.
+`/refresh` answers 401 for every credential failure: unknown, expired, revoked, reused or past-the-absolute-limit tokens, and accounts that are no longer allowed to sign in. Clients cannot tell these cases apart, by design. Other statuses keep their meaning: 400 for a malformed body, 403 with code `forbidden_origin` when the `Origin` header is not trusted in cookie mode, and 429 when the rate limit is exceeded.
 
 ### Simultaneous refresh and single-flight clients
 
@@ -528,6 +528,140 @@ Applications that do not use the EF integration can implement `IRefreshTokenStor
 
 Custom stores must persist `RefreshToken.AbsoluteExpiresAt` and return it unchanged. A record that comes back without a value is treated as already expired, so a store that drops the field fails closed instead of allowing endless sessions. To support cleanup, also implement `IRefreshTokenCleanupStore<TKey>`: `DeleteInactiveAsync` deletes at most `batchSize` inactive records and must never delete a token that is still valid. Stores that do not implement it keep working; only `CleanupAsync` throws, with a message naming the missing interface.
 
+
+## Cookie sessions, CSRF and CORS
+
+This section applies to applications that use `.AddCookieAuthenticationSessionIssuer(...)` and to the refresh-token cookie. JWT applications that send the token in an `Authorization` header are not exposed to CSRF, and none of the checks below run for them.
+
+### Cookie defaults and what is validated at startup
+
+The library does not create the session cookie; your application does, through `AddCookie(...)`. The library validates it on startup and refuses to start if it is weak. The checks apply only to the scheme named by `CookieSessionOptions.Scheme`, and the scheme must be a registered cookie scheme.
+
+| Setting | Rule |
+| --- | --- |
+| `Cookie.SecurePolicy` | Must be `Always`. The ASP.NET Core default (`SameAsRequest`) is rejected. |
+| `Cookie.HttpOnly` | Must be `true`. |
+| `Cookie.Domain` | Must not be set. A host-only cookie is never sent to sibling subdomains. |
+| `Cookie.SameSite` | `Strict`, `Lax` or `None`. `Unspecified` is rejected; `None` requires Secure. |
+| `Cookie.Name` | Required, and must be a valid cookie name. |
+| `__Host-` prefix | Requires Secure, `Path = "/"` and no Domain. |
+| `__Secure-` prefix | Requires Secure. |
+
+Prefixes are matched case-insensitively, as browsers do. Every problem is reported in one exception. Prefer a `__Host-` name:
+
+```cs
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options => {
+        options.Cookie.Name = "__Host-app-session";
+        options.Cookie.Path = "/";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+    })
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddCookieAuthenticationSessionIssuer(options => options.TrustedOrigins.Add("https://app.example.com"));
+```
+
+Session lifetime and persistence stay under your control (`ExpireTimeSpan`, `SlidingExpiration` and `CookieSessionOptions.IsPersistent`, which defaults to `false`).
+
+The refresh-token cookie (`RefreshTokenOptions`) follows the same name, prefix and SameSite rules and must be HttpOnly with no Domain. Its path must start with `/`. It stays Secure by default, but `CookieSecure = false` is still allowed for local HTTP development unless a `__Host-` or `__Secure-` prefix or `SameSite=None` requires Secure. Do not turn Secure off in production.
+
+### CSRF protection
+
+A browser attaches cookies to a request no matter which site started it, so a cookie-authenticated endpoint that changes state needs its own defense. SameSite helps but is not the whole answer: it does not cover requests from sibling subdomains, and `SameSite=None` is needed for cross-site clients.
+
+The library uses a stateless check of the `Origin` header, which browsers set on cross-origin requests and scripts cannot forge. In cookie mode it applies to every non-safe request (anything except `GET`, `HEAD`, `OPTIONS` and `TRACE`) on these endpoints:
+
+- login, external login, and two-factor login and send;
+- account management;
+- admin user, admin two-factor, role, user-role, claim and role-claim management;
+- refresh, logout and logout-all.
+
+A request passes only when it has exactly one `Origin` header and that origin is either the application's own origin (the request's scheme and host) or an entry in `CookieSessionOptions.TrustedOrigins`. Otherwise the endpoint answers `403` with a problem body whose `code` is `forbidden_origin`, before any work is done. Origins are compared in canonical form, so `https://App.Example.com:443` matches `https://app.example.com`. A malformed entry fails startup.
+
+Registration, email verification, resend and the forgot and reset password endpoints are not covered, because they act on no session. They stay protected by their own capabilities and the rate limiter.
+
+Things to know:
+
+- **Non-browser clients that use cookies** must send an `Origin` header that matches. Bearer-token clients are unaffected.
+- **Behind a reverse proxy**, the application's own origin is computed from the request. Configure `UseForwardedHeaders` (and `KnownProxies` or `KnownNetworks`) so that scheme and host are the public ones, or list the public origin in `TrustedOrigins`.
+- **`Origin` is not consulted from CORS configuration.** `TrustedOrigins` is its own allowlist and is never derived from your CORS policy.
+- **Your own endpoints** can use the same check. Call `RequireTrustedOrigin()` on an endpoint or a route group:
+
+```cs
+app.MapGroup("api/orders").RequireAuthorization().RequireTrustedOrigin();
+```
+
+#### Optional: antiforgery tokens as a second layer
+
+Applications that want a token as well can use ASP.NET Core antiforgery next to `RequireTrustedOrigin()`. The library ships no code for this. Issue a token to the signed-in user and check it in a filter:
+
+```cs
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+
+app.MapGet("/csrf", (HttpContext context, IAntiforgery antiforgery) =>
+    Results.Ok(new { token = antiforgery.GetAndStoreTokens(context).RequestToken })).RequireAuthorization();
+
+public static TBuilder RequireAntiforgeryToken<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+    builder.AddEndpointFilter(async (context, next) => {
+        var http = context.HttpContext;
+        if(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method) ||
+            HttpMethods.IsOptions(http.Request.Method) || HttpMethods.IsTrace(http.Request.Method))
+            return await next(context);
+
+        var antiforgery = http.RequestServices.GetRequiredService<IAntiforgery>();
+        if(!await antiforgery.IsRequestValidAsync(http))
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Bad Request",
+                detail: "The antiforgery token is missing or invalid.");
+        return await next(context);
+    });
+
+app.MapPost("api/orders", handler).RequireAuthorization().RequireTrustedOrigin().RequireAntiforgeryToken();
+```
+
+The client calls `/csrf` after signing in and sends the token in the `X-CSRF-TOKEN` header. Tokens are bound to the signed-in user, so one issued to another user is rejected. Call `/csrf` again after login, because the user changes. The library's own endpoints are not wrapped by this filter; apply it to a group you control, or accept the Origin check alone, which already covers them.
+
+### CORS is not CSRF protection
+
+CORS decides which origins may *read* a response in the browser. It does not stop the server from receiving and acting on a request, and a "simple" cross-site request is sent with cookies without any CORS preflight. Do not rely on a CORS policy to protect a cookie session.
+
+If a browser client on another origin must call the API with credentials, the CORS policy needs all of the following:
+
+- exact origins in `WithOrigins(...)`. `*` cannot be combined with credentials, and `SetIsOriginAllowed(_ => true)` defeats the purpose by reflecting any origin;
+- `AllowCredentials()`;
+- the same origins listed in `CookieSessionOptions.TrustedOrigins`, because CORS alone will not admit them;
+- the client must send requests with `credentials: "include"`.
+
+```cs
+builder.Services.AddCors(cors => cors.AddPolicy("spa", policy => policy
+    .WithOrigins("https://app.example.com")
+    .AllowCredentials()
+    .WithHeaders("Content-Type")
+    .WithMethods("GET", "POST", "PUT", "DELETE")));
+
+app.UseCors("spa");
+```
+
+### Deployment examples
+
+**Same origin.** The SPA and the API are served from `https://app.example.com`. Use a `__Host-` cookie with `SameSite=Lax` (or `Strict`). No CORS and no `TrustedOrigins` are needed, because the browser's `Origin` equals the application's own origin. This is the simplest and strongest setup.
+
+**Same site, different origins.** The SPA is on `https://app.example.com` and the API on `https://api.example.com`. Keep the cookie host-only on the API, use `SameSite=Lax` (requests between these origins are same-site), add `https://app.example.com` to `TrustedOrigins`, and configure CORS with `AllowCredentials()` for that exact origin. Do not set `Cookie.Domain` to share the cookie across subdomains: the library rejects it, because every sibling subdomain would then receive it.
+
+**Cross site.** The SPA is on `https://app.example.com` and the API on `https://api.other.net`. The cookie must be `SameSite=None; Secure`, with a `__Secure-` prefix (a `__Host-` name also works). List the SPA origin in `TrustedOrigins` and configure credentialed CORS for it. Browsers are phasing out cookies sent in third-party contexts, so this setup may stop working without notice. Prefer one of the setups above, or use JWT with refresh tokens in the request body for cross-site clients.
+
+The [cookie sample](./Samples/RuntimeApps.Authentication.Sample.CookieAuthentication) reads `TrustedOrigins` from configuration.
+
+### Upgrade notes
+
+- The session cookie scheme must satisfy the rules above. The most common failure is a bare `.AddCookie()`, which leaves `SecurePolicy` at `SameAsRequest`. The exception names every violated rule. A cookie issuer whose scheme is not a registered cookie scheme also fails startup.
+- `RefreshTokenOptions.AllowedOrigins` is removed. Use `CookieSessionOptions.TrustedOrigins`. It now covers every endpoint listed above, not only refresh and logout.
+- A rejected origin now returns a problem body with code `forbidden_origin` (it was an empty 403), and the check applies in cookie mode to login, account and admin endpoints too.
+- `logout/all` called from an untrusted origin now returns 403 before the authentication check, where an unauthenticated call used to return 401.
+- A request with a malformed JSON body still gets 400 before the origin check, because the framework binds the body before endpoint filters run.
+- Single-page applications on a different origin must be added to `TrustedOrigins` (and to your CORS policy), or their state-changing requests receive 403.
+- Refresh-cookie validation is stricter: prefixes are matched case-insensitively and `SameSite.Unspecified` is rejected.
+- The JWT bearer flow is unchanged.
 
 ## EF Core integration
 
