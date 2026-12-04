@@ -58,7 +58,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
 
             // Cookie attributes are validated by one validator that reports every problem at once.
             builder.Services.TryAddEnumerable(
-                ServiceDescriptor.Singleton<IValidateOptions<RefreshTokenOptions>, RefreshTokenCookieOptionsValidator>());
+                ServiceDescriptor.Singleton<IValidateOptions<RefreshTokenOptions>, RefreshTokenOptionsValidator>());
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.TryAddScoped<IRefreshTokenService<TKey>, RefreshTokenService<TKey>>();

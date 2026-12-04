@@ -8,10 +8,13 @@ using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 namespace RuntimeApps.Authentication.Test;
 
 /// <summary>The refresh-token cookie is held to the same attribute rules as the session cookie, and reported all at once.</summary>
-public class RefreshTokenCookieOptionsValidationTest {
+public class RefreshTokenOptionsValidationTest {
     private static RefreshTokenOptions Resolve(Action<RefreshTokenOptions> configure) {
         var services = new ServiceCollection();
-        services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>().AddRefreshToken(configure);
+        services.AddAuthentication()
+            .AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>()
+            .AddRefreshToken(configure)
+            .AddCookieSession();
         using var provider = services.BuildServiceProvider();
         return provider.GetRequiredService<IOptions<RefreshTokenOptions>>().Value;
     }
