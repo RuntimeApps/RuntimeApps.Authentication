@@ -157,6 +157,166 @@ public sealed class RefreshTokenEndpointModeTest {
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    private const string EvilOrigin = "https://evil.example";
+    private const string TrustedOrigin = "https://app.example.test";
+
+    private static async Task<string> ProblemCodeOf(HttpContext context) {
+        context.Response.Body.Position = 0;
+        using var problem = await JsonDocument.ParseAsync(context.Response.Body);
+        return problem.RootElement.GetProperty("code").GetString();
+    }
+
+    [Fact]
+    public async Task CookieRefresh_FromAnUntrustedOrigin_Answers403Problem_AndDoesNotRotateTheToken() {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = EvilOrigin;
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
+        Assert.Equal("forbidden_origin", await ProblemCodeOf(context));
+        refresh.Verify(service => service.RotateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CookieRefresh_WithoutAnOriginHeader_Answers403_AndDoesNotRotateTheToken() {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Remove("Origin");
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        refresh.Verify(service => service.RotateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CookieRefresh_WithTwoOriginHeaders_Answers403() {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = new Microsoft.Extensions.Primitives.StringValues(new[] { "https://api.example.test", "https://api.example.test" });
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        refresh.Verify(service => service.RotateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(TrustedOrigin)]
+    [InlineData("https://APP.example.test")]
+    [InlineData("https://app.example.test:443")]
+    public async Task CookieRefresh_FromAConfiguredTrustedOrigin_IsAllowed(string origin) {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object,
+            configureCookie: options => options.TrustedOrigins.Add(TrustedOrigin));
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = origin;
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CookieRefresh_TrustedOriginWrittenWithItsDefaultPort_MatchesTheBrowsersOrigin() {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object,
+            configureCookie: options => options.TrustedOrigins.Add("https://app.example.test:443"));
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = TrustedOrigin;
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("http://app.example.test")]
+    [InlineData("https://app.example.test.evil.example")]
+    [InlineData("https://sub.app.example.test")]
+    [InlineData("https://app.example.test:8443")]
+    [InlineData("https://app.example.test/path")]
+    [InlineData("null")]
+    public async Task CookieRefresh_OnlyTheExactTrustedOriginIsAllowed(string origin) {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object,
+            configureCookie: options => options.TrustedOrigins.Add(TrustedOrigin));
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = origin;
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        refresh.Verify(service => service.RotateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CookieLogout_FromAnUntrustedOrigin_Answers403_AndRevokesNothing() {
+        var refresh = NewRefreshService(NewUser());
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var context = NewRequest(app, "logout", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = EvilOrigin;
+
+        await InvokeAsync(app, "logout", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
+        Assert.Equal("forbidden_origin", await ProblemCodeOf(context));
+        refresh.Verify(service => service.RevokeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CookieLogoutAll_FromAnUntrustedOrigin_Answers403_AndRevokesNothing() {
+        var user = NewUser();
+        var refresh = NewRefreshService(user);
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var context = NewRequest(app, "logout/all", null, asJson: false);
+        context.User = PrincipalFor(user);
+        context.Request.Headers.Origin = EvilOrigin;
+
+        await InvokeAsync(app, "logout/all", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
+        refresh.Verify(service => service.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CookieRefresh_FromAnUntrustedOrigin_IsRejectedBeforeTheLimiterCountsIt() {
+        var refresh = NewRefreshService(NewUser());
+        var limiter = new Mock<IAuthenticationRateLimiter>();
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object, limiter: limiter.Object);
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
+        context.Request.Headers.Origin = EvilOrigin;
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        limiter.Verify(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task JwtRefresh_IgnoresTheOriginHeader() {
+        var user = NewUser();
+        var refresh = NewRefreshService(user);
+        var jwt = new Mock<IJwtProvider<IdentityUser>>();
+        jwt.Setup(provider => provider.GenerateTokenAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Token { AuthenticationToken = "access-token" });
+        using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object, jwt.Object);
+        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: true);
+        context.Request.Headers.Origin = EvilOrigin;
+
+        await InvokeAsync(app, "refresh", context);
+
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
     [Fact]
     public void AddRefreshToken_DoesNotRegisterALimiter_SoThrottlingStaysOptIn() {
         using var app = CreateApp(AuthenticationSessionMode.Jwt, NewRefreshService(NewUser()).Object);
@@ -168,7 +328,8 @@ public sealed class RefreshTokenEndpointModeTest {
         AuthenticationSessionMode mode,
         IRefreshTokenService<string> refreshService,
         IJwtProvider<IdentityUser> jwtProvider = null,
-        IAuthenticationRateLimiter limiter = null) {
+        IAuthenticationRateLimiter limiter = null,
+        Action<CookieSessionOptions> configureCookie = null) {
         var services = new ServiceCollection();
         var wrongDefault = mode == AuthenticationSessionMode.Jwt ? JwtDefaultScheme : CookieDefaultScheme;
         var authentication = services.AddAuthentication(options => {
@@ -195,7 +356,10 @@ public sealed class RefreshTokenEndpointModeTest {
                 options.TokenValidationParameters.IssuerSigningKey = JwtTestHarness.HmacKey("test");
             });
         else
-            runtime.AddCookieAuthenticationSessionIssuer(options => options.Scheme = CookieSessionScheme);
+            runtime.AddCookieAuthenticationSessionIssuer(options => {
+                options.Scheme = CookieSessionScheme;
+                configureCookie?.Invoke(options);
+            });
 
         var user = NewUser();
         var principal = PrincipalFor(user);

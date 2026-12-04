@@ -117,7 +117,10 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             if(!RegisterSessionIssuer<TUser, RuntimeApps.Authentication.Features.Account.Services.CookieAuthenticationSessionIssuer<TUser, TKey>>(builder.Services)) return builder;
-            builder.Services.AddOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>();
+            builder.Services.AddOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>().ValidateOnStart();
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>, CookieSessionOptionsValidator>());
+            // Endpoint mapping looks for this to know that sessions ride on cookies, so it can require a trusted Origin.
+            builder.Services.TryAddSingleton<CookieSessionMarker>();
             if(configure != null) builder.Services.Configure(configure);
             // The application still configures the cookie through AddCookie; these only refuse an unsafe result at startup.
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<CookieAuthenticationOptions>, CookieSessionPolicyValidator>());

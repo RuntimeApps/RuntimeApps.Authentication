@@ -23,6 +23,7 @@ using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
+using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Endpoints.Account {
@@ -33,7 +34,8 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
             where TUserDto : class
             where TKey : IEquatable<TKey> {
             RequireServices(endpoints, "Authentication", typeof(IUserAccountService<TUser>), typeof(IUserMapper<TUser, TUserDto>));
-            var routeGroup = endpoints.MapGroup("").AllowAnonymous();
+            // Login can be forged too (it would sign the victim in to an account the attacker chose), so it is covered.
+            var routeGroup = endpoints.MapGroup("").AllowAnonymous().RequireTrustedOriginInCookieMode(endpoints);
 
             routeGroup.MapPost("login", async Task<IResult> ([FromBody] UserLoginModel userLoginModel, IUserAccountService<TUser> userAccountService, [FromServices] IUserMapper<TUser, TUserDto> mapper, HttpContext context) => {
                 // Count the attempt before any work. The account and the client address are both limited, so guessing one
@@ -269,7 +271,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>)))
                 throw new InvalidOperationException("Admin user endpoints require IUserManager and the configured user mapper.");
 
-            var routeGroup = endpoints.MapGroup("admin/users");
+            var routeGroup = endpoints.MapGroup("admin/users").RequireTrustedOriginInCookieMode(endpoints);
             if(string.IsNullOrWhiteSpace(authorizationPolicy))
                 routeGroup.RequireAuthorization(new AuthorizeAttribute { Roles = "Administrator" });
             else
@@ -312,7 +314,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
         where TUserDto : class
         where TKey : IEquatable<TKey> {
             RequireServices(endpoints, "Account management", typeof(IUserManager<TUser>), typeof(IUserMapper<TUser, TUserDto>), typeof(IUserPasswordManager<TUser>));
-            var authorizedRouteGroup = endpoints.MapGroup("").RequireAuthorization();
+            var authorizedRouteGroup = endpoints.MapGroup("").RequireAuthorization().RequireTrustedOriginInCookieMode(endpoints);
 
             authorizedRouteGroup.MapGet("/", async Task<IResult> (IUserManager<TUser> userManager, HttpContext httpContext, IUserMapper<TUser, TUserDto> mapper, CancellationToken cancellationToken) => {
                 cancellationToken.ThrowIfCancellationRequested();
