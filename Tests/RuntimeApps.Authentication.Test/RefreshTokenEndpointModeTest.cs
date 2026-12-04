@@ -178,7 +178,11 @@ public sealed class RefreshTokenEndpointModeTest {
         });
         authentication.AddCookie(JwtDefaultScheme, options => options.Cookie.Name = "default-cookie");
         authentication.AddJwtBearer(CookieDefaultScheme);
-        authentication.AddCookie(CookieSessionScheme, options => options.Cookie.Name = "app-cookie");
+        authentication.AddCookie(CookieSessionScheme, options => {
+            options.Cookie.Name = "app-cookie";
+            // The session issuer requires a Secure session cookie, so the fixture must configure one.
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        });
         services.AddLogging();
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
 
