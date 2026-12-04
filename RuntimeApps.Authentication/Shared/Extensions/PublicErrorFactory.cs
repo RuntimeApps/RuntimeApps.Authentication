@@ -24,6 +24,16 @@ namespace RuntimeApps.Authentication.Shared.Extensions {
         /// </summary>
         public static IResult CreateTooManyRequests(TimeSpan? retryAfter = null) => new TooManyRequestsResult(retryAfter);
 
+        /// <summary>
+        /// 403 Forbidden for a state-changing request that relies on a session cookie but whose <c>Origin</c> is missing,
+        /// malformed or not trusted (<c>code</c> is <c>forbidden_origin</c>). The body never lists the origins that would be
+        /// accepted.
+        /// </summary>
+        public static IResult CreateForbiddenOrigin() =>
+            TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden,
+                title: "Forbidden", detail: "The request origin is not allowed.",
+                extensions: new Dictionary<string, object> { ["code"] = "forbidden_origin" });
+
         private sealed class TooManyRequestsResult(TimeSpan? retryAfter) : IResult {
             public Task ExecuteAsync(HttpContext httpContext) {
                 ArgumentNullException.ThrowIfNull(httpContext);

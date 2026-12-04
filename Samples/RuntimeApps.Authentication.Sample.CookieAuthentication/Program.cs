@@ -28,7 +28,6 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 
 builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie()
     .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
     .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>()
     .AddEfRefreshTokenStore<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>()
@@ -38,7 +37,13 @@ builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.C
         options.CleanupRetention = TimeSpan.FromDays(30);
         options.RevokeFamilyOnReuse = true;
     })
-    .AddCookieAuthenticationSessionIssuer()
+    .AddCookieSession(options => {
+        // __Host-runtimeapps-session, Secure, HttpOnly, SameSite=Lax by default.
+        // Browser clients on another origin are listed in appsettings.json; CORS alone never admits them.
+        var origins = builder.Configuration.GetSection("Authentication:Cookie:TrustedOrigins").Get<string[]>();
+        foreach(var origin in origins ?? [])
+            options.TrustedOrigins.Add(origin);
+    })
     .AddDefaultUserMapper<IdentityUserDto<int>>()
     .AddValidators();
 

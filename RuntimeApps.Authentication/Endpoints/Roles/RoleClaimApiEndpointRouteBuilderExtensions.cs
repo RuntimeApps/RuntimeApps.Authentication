@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using RuntimeApps.Authentication.Identity.Contracts;
+using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Endpoints.Roles {
@@ -29,7 +30,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
 
         public static IEndpointRouteBuilder MapRoleClaimManageApi<TRole>(this IEndpointRouteBuilder endpoints)
             where TRole : class {
-            var routeGroup = endpoints.MapGroup("");
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
             routeGroup.MapPost("{roleId}/Claim", async Task<IResult> ([FromRoute] string roleId, [FromBody] ClaimDto claim, IRoleManager<TRole> roleManager, CancellationToken cancellationToken) => {
                 if(!IsValidClaim(claim))

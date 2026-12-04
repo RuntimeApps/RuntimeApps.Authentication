@@ -12,6 +12,7 @@
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="11.0.0" />
     <ProjectReference Include="..\..\RuntimeApps.Authentication\RuntimeApps.Authentication.csproj" />
     <ProjectReference Include="..\..\RuntimeApps.Authentication.EF\RuntimeApps.Authentication.EF.csproj" />
   </ItemGroup>

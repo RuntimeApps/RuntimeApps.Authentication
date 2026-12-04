@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
+using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
@@ -31,7 +32,8 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             if(availability.IsService(typeof(IAuthenticationSessionIssuer<TUser>)) != true)
                 throw new InvalidOperationException("Session endpoints require exactly one explicitly registered authentication session issuer.");
 
-            var routes = endpoints.MapGroup("");
+            // Cookie sessions: a state-changing request must come from this origin or a trusted one, before any other work.
+            var routes = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
             routes.MapPost("refresh", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
@@ -57,9 +59,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                         try { request = await context.Request.ReadFromJsonAsync<RefreshTokenRequest>(context.RequestAborted); }
                         catch(JsonException) { return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid request", detail: "The request body is invalid."); }
                     }
-                    if(isCookie && !IsAllowedOrigin(context, options.Value))
-                        return Results.StatusCode(StatusCodes.Status403Forbidden);
-
                     var suppliedToken = isCookie
                         ? context.Request.Cookies[options.Value.CookieName]
                         : request?.RefreshToken;
@@ -119,7 +118,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -134,9 +133,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                         try { request = await context.Request.ReadFromJsonAsync<RefreshTokenRequest>(context.RequestAborted); }
                         catch(JsonException) { return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid request", detail: "The request body is invalid."); }
                     }
-                    if(isCookie && !IsAllowedOrigin(context, options.Value))
-                        return Results.StatusCode(StatusCodes.Status403Forbidden);
-
                     var token = isCookie
                         ? context.Request.Cookies[options.Value.CookieName]
                         : request?.RefreshToken;
@@ -155,7 +151,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             .WithDescription("JWT clients send a RefreshTokenRequest JSON body. Cookie clients send the refresh-token cookie; the JSON body is optional for cookie authentication.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status403Forbidden);
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
             routes.MapPost("logout/all", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
@@ -168,9 +164,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                     if(user == null)
                         return Results.Unauthorized();
 
-                    if(isCookie && !IsAllowedOrigin(context, options.Value))
-                        return Results.StatusCode(StatusCodes.Status403Forbidden);
-
                     await refreshTokenService.RevokeAllAsync(user.Id, context.RequestAborted);
                     if(isCookie)
                         await context.SignOutAsync(cookieOptions.Value.Scheme);
@@ -180,7 +173,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                 }).RequireAuthorization().WithName("Session_LogoutAll").WithTags("Sessions").WithSummary("Log out all sessions")
                   .Produces(StatusCodes.Status204NoContent)
                   .Produces(StatusCodes.Status401Unauthorized)
-                  .Produces(StatusCodes.Status403Forbidden);
+                  .ProducesProblem(StatusCodes.Status403Forbidden);
 
             return endpoints;
         }
@@ -200,23 +193,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             HttpOnly = true,
             SameSite = options.CookieSameSite
         });
-
-        private static bool IsAllowedOrigin(HttpContext context, RefreshTokenOptions options) {
-            var origin = context.Request.Headers["Origin"].ToString();
-            if(!Uri.TryCreate(origin, UriKind.Absolute, out var originUri) ||
-               (originUri.Scheme != Uri.UriSchemeHttp && originUri.Scheme != Uri.UriSchemeHttps) ||
-               originUri.AbsolutePath != "/" || !string.IsNullOrEmpty(originUri.Query) ||
-               !string.IsNullOrEmpty(originUri.Fragment))
-                return false;
-
-            var normalizedOrigin = originUri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
-            var requestOrigin = $"{context.Request.Scheme}://{context.Request.Host}".TrimEnd('/');
-            if(string.Equals(normalizedOrigin, requestOrigin, StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            return options.AllowedOrigins?.Any(allowed =>
-                string.Equals(allowed?.TrimEnd('/'), normalizedOrigin, StringComparison.OrdinalIgnoreCase)) == true;
-        }
 
         private static void AppendRefreshCookie(
             HttpContext context,

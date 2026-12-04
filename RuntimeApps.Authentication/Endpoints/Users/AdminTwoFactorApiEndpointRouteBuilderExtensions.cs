@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Extensions;
@@ -43,7 +44,7 @@ public static class AdminTwoFactorApiEndpointRouteBuilderExtensions {
            !availability.IsService(typeof(ITwoFactorManagementService<TUser>)))
             throw new InvalidOperationException("Admin two-factor endpoints require these registered services: IUserManager, ITwoFactorManagementService. Call AddTwoFactor first.");
 
-        var routeGroup = endpoints.MapGroup("admin/users");
+        var routeGroup = endpoints.MapGroup("admin/users").RequireTrustedOriginInCookieMode(endpoints);
         if(string.IsNullOrWhiteSpace(authorizationPolicy))
             routeGroup.RequireAuthorization(new AuthorizeAttribute { Roles = "Administrator" });
         else

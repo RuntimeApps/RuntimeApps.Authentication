@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
+using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Shared.Extensions;
 namespace RuntimeApps.Authentication.Endpoints.Users {
     public static class UserRoleApiEndpointRouteBuilderExtensions {
@@ -30,7 +31,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
 
         public static IEndpointRouteBuilder MapUserRoleManageApi<TUser>(this IEndpointRouteBuilder endpoints)
             where TUser : class {
-            var routeGroup = endpoints.MapGroup("");
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
             routeGroup.MapPost("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken) => {
                 if(!HasValidRoles(request?.Roles))
