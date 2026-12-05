@@ -26,7 +26,6 @@ using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Identity;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
-using RuntimeApps.Authentication.Identity.Contracts;
 using Microsoft.AspNetCore.Identity;
 using Moq;
 namespace RuntimeApps.Authentication.Test {

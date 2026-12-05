@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
@@ -95,7 +96,8 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                                   IAuthenticationSessionIssuer<TUser> sessionIssuer = null,
                                   IExternalLoginService<TUser> externalLoginService = null,
                                   ITwoFactorLoginService<TUser> twoFactorLogin = null,
-                                  IAccountStatusPolicy<TUser> accountStatusPolicy = null) {
+                                  IAccountStatusPolicy<TUser> accountStatusPolicy = null,
+                                  ISessionRevocationService<TUser> sessionRevocation = null) {
             _twoFactorLogin = twoFactorLogin;
             _accountStatusPolicy = accountStatusPolicy;
             _userManager = userManager;
@@ -113,7 +115,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 signInManager,
                 externalLoginEmailTrustPolicy,
                 verificationOptions,
-                refreshTokenService);
+                sessionRevocation);
         }
 
         public virtual async Task<Result<TUser, Token>> ExternalLoginAsync(string providerName, string token, CancellationToken cancellationToken = default) {
