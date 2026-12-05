@@ -27,9 +27,9 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             UserManager<TUser> identityUserManager,
             IForgotPasswordVerificationWorkflow<TUser, TKey> verification,
             IEnumerable<IPasswordValidator<TUser>> passwordValidators,
-            IServiceProvider services,
             ILogger<ForgotPasswordService<TUser, TKey>> logger,
-            IOptions<ForgotPasswordOptions> options) {
+            IOptions<ForgotPasswordOptions> options,
+            ISessionRevocationService<TUser> sessionRevocation = null) {
             _emailManager = emailManager ?? throw new ArgumentNullException(nameof(emailManager));
             _passwordManager = passwordManager ?? throw new ArgumentNullException(nameof(passwordManager));
             _identityUserManager = identityUserManager ?? throw new ArgumentNullException(nameof(identityUserManager));
@@ -38,7 +38,7 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
             _options.Validate();
-            _sessionRevocation = services?.GetService(typeof(ISessionRevocationService<TUser>)) as ISessionRevocationService<TUser>;
+            _sessionRevocation = sessionRevocation;
         }
 
         public async Task<ForgotPasswordResponse> RequestAsync(string email, CancellationToken cancellationToken = default) {

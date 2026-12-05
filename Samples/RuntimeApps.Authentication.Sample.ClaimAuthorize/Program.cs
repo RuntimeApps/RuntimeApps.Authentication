@@ -121,9 +121,9 @@ app.MapGroup("api/user")
     .WithTags("User Manage")
     .RequireAuthorization(PolicyConsts.ManageUserRolePolicy)
     .MapUserClaimGetApi<IdentityUser<int>>()
-    .MapUserClaimManageApi<IdentityUser<int>>(invalidateAccessTokens: true)
+    .MapUserClaimManageApi<IdentityUser<int>>()
     .MapUserRoleGetApi<IdentityUser<int>>()
-    .MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+    .MapUserRoleManageApi<IdentityUser<int>>();
 
 app.MapGroup("api/role")
     .WithTags("Role Claim")

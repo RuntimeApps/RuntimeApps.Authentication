@@ -46,7 +46,7 @@ public class UserTwoFactorAdminTest {
             return new TwoFactorManagementService<IdentityUser<int>, int>([Authenticator, Other], TwoFactor.Object, lockout,
                 reauthenticator.Object, Mock.Of<ITwoFactorChallengeStore<int>>(),
                 Microsoft.Extensions.Options.Options.Create(new RuntimeApps.Authentication.Features.TwoFactor.Models.TwoFactorOptions { Issuer = "Acme" }),
-                TimeProvider.System, new TwoFactorCodeHasher(), services.BuildServiceProvider());
+                TimeProvider.System, new TwoFactorCodeHasher(), services.BuildServiceProvider().GetService<ISessionRevocationService<IdentityUser<int>>>());
         }
     }
 

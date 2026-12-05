@@ -120,7 +120,7 @@ app.MapGroup("api/user")
     .WithTags("User Manage")
     .RequireAuthorization(config => config.RequireRole(RoleConsts.UserManagerRole))
     .MapUserRoleGetApi<IdentityUser<int>>()
-    .MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+    .MapUserRoleManageApi<IdentityUser<int>>();
 
 app.MapControllerRoute(
     name: "default",

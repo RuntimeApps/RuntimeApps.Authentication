@@ -175,23 +175,12 @@ public sealed class SessionInvalidationEndpointTest {
 
     // ---- role and claim changes ----
 
-    [Fact]
-    public async Task RoleChange_ByDefault_DoesNotInvalidateAccessTokens() {
-        var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
-
-        var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
-
-        Assert.Equal(StatusCodes.Status200OK, status);
-        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
     [Theory]
     [InlineData("POST")]
     [InlineData("DELETE")]
     public async Task RoleChange_WhenOptedIn_InvalidatesTheUsersAccessTokens(string method) {
         var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
 
         var status = await f.InvokeAsync(f.Find(method, "{userId}/Role/{roleName}"), method, "7", "Editor", cancellationToken: Token);
 
@@ -205,7 +194,7 @@ public sealed class SessionInvalidationEndpointTest {
     public async Task RoleChange_ThatFails_DoesNotInvalidateAnything() {
         var f = new Fixture();
         f.Roles.Setup(r => r.AddToRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "Nope" }));
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
 
         var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
 
@@ -216,20 +205,12 @@ public sealed class SessionInvalidationEndpointTest {
     [Fact]
     public async Task RoleChange_ForAnUnknownUser_Answers404_AndInvalidatesNothing() {
         var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
 
         var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "999", "Editor", cancellationToken: Token);
 
         Assert.Equal(StatusCodes.Status404NotFound, status);
         f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public void OptingIn_WithoutTheRevocationService_FailsAtStartup() {
-        var f = new Fixture(registerRevocation: false);
-
-        Assert.Throws<InvalidOperationException>(() => f.Routes.MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true));
-        Assert.Throws<InvalidOperationException>(() => f.Routes.MapUserClaimManageApi<IdentityUser<int>>(invalidateAccessTokens: true));
     }
 
     [Fact]
@@ -240,18 +221,5 @@ public sealed class SessionInvalidationEndpointTest {
         f.Routes.MapUserClaimManageApi<IdentityUser<int>>();
 
         Assert.True(f.Has("POST", "{userId}/Role/{roleName}"));
-    }
-
-    [Theory]
-    [InlineData(false, 0)]
-    [InlineData(true, 1)]
-    public async Task ClaimChange_InvalidatesAccessTokens_OnlyWhenOptedIn(bool optIn, int expectedCalls) {
-        var f = new Fixture();
-        f.Routes.MapUserClaimManageApi<IdentityUser<int>>(optIn);
-
-        var status = await f.InvokeAsync(f.Find("POST", "{userId}/claim"), "POST", "7", json: "{\"type\":\"permission\",\"value\":\"read\"}", cancellationToken: Token);
-
-        Assert.Equal(StatusCodes.Status200OK, status);
-        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(User, It.IsAny<CancellationToken>()), Times.Exactly(expectedCalls));
     }
 }

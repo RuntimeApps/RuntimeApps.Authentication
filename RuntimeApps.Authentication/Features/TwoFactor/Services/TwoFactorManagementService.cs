@@ -18,7 +18,7 @@ public class TwoFactorManagementService<TUser, TKey>(
     IOptions<TwoFactorOptions> options,
     TimeProvider timeProvider,
     ITwoFactorCodeHasher codeHasher,
-    IServiceProvider services) : ITwoFactorManagementService<TUser>
+    ISessionRevocationService<TUser> sessionRevocation = null) : ITwoFactorManagementService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     public virtual async Task<TwoFactorStatus> GetStatusAsync(TUser user, CancellationToken cancellationToken = default) {
@@ -207,7 +207,7 @@ public class TwoFactorManagementService<TUser, TKey>(
         }
 
         // The reset has already happened, so revocation must not be skipped because the request was aborted.
-        if(services.GetService(typeof(ISessionRevocationService<TUser>)) is ISessionRevocationService<TUser> sessionRevocation)
+        if(sessionRevocation != null)
             await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
         return new Result();
     }

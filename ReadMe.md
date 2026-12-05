@@ -643,8 +643,8 @@ Roles and claims are copied into a JWT when it is issued. To make a role or clai
 ```cs
 app.MapGroup("api/user")
     .RequireAuthorization("ManageUserRole")
-    .MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true)
-    .MapUserClaimManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+    .MapUserRoleManageApi<IdentityUser<int>>()
+    .MapUserClaimManageApi<IdentityUser<int>>();
 ```
 
 After a successful change the user's stamp is rotated. Their next request fails with 401, and a refresh returns a token with the new roles. It is off by default because the rotation also invalidates the user's pending reset and confirmation tokens. Mapping fails at startup if the option is on and `ISessionRevocationService` is not registered. Role-level claim changes affect many users and are not covered.

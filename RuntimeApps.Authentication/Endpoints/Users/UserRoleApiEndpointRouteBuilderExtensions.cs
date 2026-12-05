@@ -32,19 +32,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
         }
 
         public static IEndpointRouteBuilder MapUserRoleManageApi<TUser>(this IEndpointRouteBuilder endpoints)
-            where TUser : class => MapUserRoleManageApi<TUser>(endpoints, invalidateAccessTokens: false);
-
-        /// <summary>
-        /// Same as <see cref="MapUserRoleManageApi{TUser}(IEndpointRouteBuilder)"/>, and when <paramref name="invalidateAccessTokens"/>
-        /// is true a successful change also rotates the user's security stamp. Access tokens and cookie sessions issued before the
-        /// change then stop working, so a client has to refresh to receive claims that reflect the new roles; refresh sessions are
-        /// kept. Defaults to false, because a rotation also invalidates the user's pending password-reset and email-confirmation tokens.
-        /// Without it, roles in an already issued JWT stay in effect until the token expires.
-        /// </summary>
-        public static IEndpointRouteBuilder MapUserRoleManageApi<TUser>(this IEndpointRouteBuilder endpoints, bool invalidateAccessTokens)
             where TUser : class {
-            if(invalidateAccessTokens && endpoints.ServiceProvider.GetService<IServiceProviderIsService>()?.IsService(typeof(ISessionRevocationService<TUser>)) != true)
-                throw new InvalidOperationException("Invalidating access tokens requires ISessionRevocationService, which AddRuntimeAppsAuthentication registers.");
             var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
             routeGroup.MapPost("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, IServiceProvider services, CancellationToken cancellationToken) => {
@@ -59,8 +47,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await roleManager.AddToRolesAsync(user, request.Roles);
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
@@ -79,8 +69,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await roleManager.RemoveFromRolesAsync(user, request.Roles);
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
@@ -97,8 +89,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await roleManager.AddToRoleAsync(user, roleName);
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
@@ -115,8 +109,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await roleManager.RemoveFromRoleAsync(user, roleName);
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)

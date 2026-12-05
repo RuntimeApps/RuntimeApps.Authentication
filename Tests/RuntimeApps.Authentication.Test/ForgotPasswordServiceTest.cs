@@ -4,28 +4,29 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.Account.Contracts;
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.Registration.Contracts;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
 using RuntimeApps.Authentication.Features.Account.Services;
+using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
+using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
+using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
+using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Services;
+using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Services;
+using RuntimeApps.Authentication.Features.Registration.Contracts;
+using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Features.Registration.Services;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
+using RuntimeApps.Authentication.Features.Verification.Contracts;
+using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Identity;
+using RuntimeApps.Authentication.Identity.Contracts;
+using RuntimeApps.Authentication.Identity.Models;
+using RuntimeApps.Authentication.Shared.Models;
 using Xunit;
 
 namespace RuntimeApps.Authentication.Test {
@@ -134,14 +135,14 @@ namespace RuntimeApps.Authentication.Test {
                 identityManager,
                 workflow.Object,
                 Array.Empty<IPasswordValidator<IdentityUser>>(),
-                new ServiceCollection().BuildServiceProvider(),
                 NullLogger<ForgotPasswordService<IdentityUser, string>>.Instance,
                 Options.Create(new ForgotPasswordOptions {
                     Method = method,
                     FrontendResetUrl = method == ForgotPasswordMethod.Link
                         ? "https://frontend.example.com/reset-password"
                         : null
-                }));
+                }),
+                new ServiceCollection().BuildServiceProvider().GetService<ISessionRevocationService<IdentityUser>>());
         }
     }
 }

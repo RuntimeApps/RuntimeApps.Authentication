@@ -31,20 +31,9 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
 
             return endpoints;
         }
+        
         public static IEndpointRouteBuilder MapUserClaimManageApi<TUser>(this IEndpointRouteBuilder endpoints)
-            where TUser : class => MapUserClaimManageApi<TUser>(endpoints, invalidateAccessTokens: false);
-
-        /// <summary>
-        /// Same as <see cref="MapUserClaimManageApi{TUser}(IEndpointRouteBuilder)"/>, and when <paramref name="invalidateAccessTokens"/>
-        /// is true a successful change also rotates the user's security stamp. Access tokens and cookie sessions issued before the
-        /// change then stop working, so a client has to refresh to receive claims that reflect the new claims; refresh sessions are
-        /// kept. Defaults to false, because a rotation also invalidates the user's pending password-reset and email-confirmation tokens.
-        /// Without it, claims in an already issued JWT stay in effect until the token expires.
-        /// </summary>
-        public static IEndpointRouteBuilder MapUserClaimManageApi<TUser>(this IEndpointRouteBuilder endpoints, bool invalidateAccessTokens)
             where TUser : class {
-            if(invalidateAccessTokens && endpoints.ServiceProvider.GetService<IServiceProviderIsService>()?.IsService(typeof(ISessionRevocationService<TUser>)) != true)
-                throw new InvalidOperationException("Invalidating access tokens requires ISessionRevocationService, which AddRuntimeAppsAuthentication registers.");
             var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
             routeGroup.MapPost("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, IServiceProvider services, CancellationToken cancellationToken) => {
@@ -59,8 +48,11 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await claimManager.AddClaimAsync(user, claim.ToClaim());
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+                
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
@@ -78,8 +70,11 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await claimManager.RemoveClaimAsync(user, claim.ToClaim());
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
@@ -97,8 +92,11 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await claimManager.AddClaimsAsync(user, request.Claims.Select(c => c.ToClaim()));
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+                
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
@@ -116,8 +114,11 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await claimManager.RemoveClaimsAsync(user, request.Claims.Select(c => c.ToClaim()));
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                if(invalidateAccessTokens)
-                    await services.GetRequiredService<ISessionRevocationService<TUser>>().InvalidateAccessTokensAsync(user, CancellationToken.None);
+
+                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
