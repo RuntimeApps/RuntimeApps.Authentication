@@ -96,6 +96,8 @@ namespace RuntimeApps.Authentication.Test {
             Assert.NotNull(services.GetRequiredService<RuntimeApps.Authentication.Features.SessionRevocation.Contracts.ISessionRevocationService<IdentityUser>>());
             Assert.Same(manager, services.GetRequiredService<UserManager<IdentityUser>>());
             Assert.Same(manager, services.GetRequiredService<SignInManager<IdentityUser>>().UserManager);
+            // Identity's security stamp validator asks SignInManager<TUser>; it must be the same instance the library uses.
+            Assert.Same(services.GetRequiredService<ISignInManager<IdentityUser>>(), services.GetRequiredService<SignInManager<IdentityUser>>());
         }
 
         public sealed class CustomUserManager : RuntimeAppsUserManager<IdentityUser> {

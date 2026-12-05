@@ -41,8 +41,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             AddUserManagerRegistration();
             Services.TryAddScoped<IUserManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             AddUserManagerInterfaces();
-            Services.TryAddScoped<SignInManager<TUser>>();
-            Services.TryAddScoped<ISignInManager<TUser>, RuntimeAppsSignInManager<TUser>>();
+            AddSignInManagerRegistration();
             Services.TryAddScoped<RoleManager<TRole>>();
             Services.TryAddScoped<IRoleManager<TRole>, RuntimeAppsRoleManager<TRole>>();
             AddBuiltInUserMappers();
@@ -79,6 +78,16 @@ namespace RuntimeApps.Authentication.DependencyInjection {
                     sp.GetRequiredService<UserManager<TUser>>() as RuntimeAppsUserManager<TUser>
                     ?? throw new InvalidOperationException($"The registered {typeof(UserManager<TUser>).Name} must derive from {typeof(RuntimeAppsUserManager<TUser>).Name}. Register a derived manager with AddUserManager<TManager>() so focused interfaces and SignInManager share the same instance.")));
             }
+        }
+
+        private void AddSignInManagerRegistration() {
+            var nativeManager = Services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(SignInManager<TUser>));
+            Services.TryAddScoped<RuntimeAppsSignInManager<TUser>>();
+            Services.TryAddScoped<ISignInManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsSignInManager<TUser>>());
+            // Identity's security stamp validator asks SignInManager<TUser>, so it is aliased to the RuntimeApps manager:
+            // the account status policy then applies to cookie sessions too. A consumer's own derived registration is kept.
+            if(nativeManager == null || nativeManager.ImplementationType == typeof(SignInManager<TUser>))
+                Services.Replace(ServiceDescriptor.Scoped<SignInManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsSignInManager<TUser>>()));
         }
 
         private void AddUserManagerInterfaces() {

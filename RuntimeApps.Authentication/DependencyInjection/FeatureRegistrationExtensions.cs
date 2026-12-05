@@ -121,6 +121,11 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>, CookieSessionValidator>());
             // Endpoint mapping looks for this to know that sessions ride on cookies, so it can require a trusted Origin.
             builder.Services.TryAddSingleton<CookieSessionMarker>();
+            // Identity's security stamp validator checks the cookie while it is in use (CookieSessionOptions.ValidateSession).
+            // This block runs once per application, because RegisterSessionIssuer returns false on a repeated call.
+            builder.Services.AddSingleton<CookieSessionValidationConfiguration>();
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<CookieAuthenticationOptions>>(sp => sp.GetRequiredService<CookieSessionValidationConfiguration>());
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<SecurityStampValidatorOptions>>(sp => sp.GetRequiredService<CookieSessionValidationConfiguration>());
             if(configure != null) builder.Services.Configure(configure);
             // The application still configures the cookie through AddCookie; the validator only refuses an unsafe result at startup.
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<CookieAuthenticationOptions>, CookieSessionValidator>());
