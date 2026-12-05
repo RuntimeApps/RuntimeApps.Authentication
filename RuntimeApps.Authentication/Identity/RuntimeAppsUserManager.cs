@@ -7,7 +7,7 @@ namespace RuntimeApps.Authentication.Identity {
         IUserManager<TUser>, IUserPasswordManager<TUser>, IUserEmailManager<TUser>,
         IUserPhoneNumberManager<TUser>, IUserLoginManager<TUser>, IUserClaimManager<TUser>,
         IUserRoleManager<TUser>, IUserTwoFactorManager<TUser>, IUserLockoutManager<TUser>,
-        IUserTokenManager<TUser>
+        IUserTokenManager<TUser>, IUserSecurityStampManager<TUser>
         where TUser : class {
         public RuntimeAppsUserManager(IUserStore<TUser> store,
                                       IOptions<IdentityOptions> optionsAccessor,

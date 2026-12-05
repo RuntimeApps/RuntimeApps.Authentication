@@ -3,7 +3,7 @@ using RuntimeApps.Authentication.Features.Verification.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
@@ -16,7 +16,7 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
         private readonly IUserPasswordManager<TUser> _passwordManager;
         private readonly UserManager<TUser> _identityUserManager;
         private readonly IForgotPasswordVerificationWorkflow<TUser, TKey> _verification;
-        private readonly IRefreshTokenService<TKey> _refreshTokens;
+        private readonly ISessionRevocationService<TUser> _sessionRevocation;
         private readonly IEnumerable<IPasswordValidator<TUser>> _passwordValidators;
         private readonly ILogger<ForgotPasswordService<TUser, TKey>> _logger;
         private readonly ForgotPasswordOptions _options;
@@ -38,7 +38,7 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
             _options.Validate();
-            _refreshTokens = services.GetService(typeof(IRefreshTokenService<TKey>)) as IRefreshTokenService<TKey>;
+            _sessionRevocation = services?.GetService(typeof(ISessionRevocationService<TUser>)) as ISessionRevocationService<TUser>;
         }
 
         public async Task<ForgotPasswordResponse> RequestAsync(string email, CancellationToken cancellationToken = default) {
@@ -116,10 +116,10 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             if(!resetResult.Succeeded)
                 return new Result(ResultCode.BadRequest, resetResult.Errors);
 
-            if(_refreshTokens != null)
+            if(_sessionRevocation != null)
                 // The password has already changed; finish session invalidation even if the
                 // client disconnects during this cleanup step.
-                await _refreshTokens.RevokeAllAsync(verification.Data.Id, CancellationToken.None);
+                await _sessionRevocation.RevokeAllSessionsAsync(verification.Data, CancellationToken.None);
 
             return new Result();
         }

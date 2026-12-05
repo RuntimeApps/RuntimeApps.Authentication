@@ -15,8 +15,7 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
-using RuntimeApps.Authentication.Features.AccountStatus.Models;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
@@ -107,8 +106,8 @@ public sealed class RefreshTokenEndpointModeTest {
     public async Task JwtLogoutAll_RevokesAllWithoutCookieOperations() {
         var user = NewUser();
         var refresh = NewRefreshService(user);
-        refresh.Setup(service => service.RevokeAllAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(2);
-        using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object);
+        var revocation = new Mock<ISessionRevocationService<IdentityUser>>();
+        using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object, sessionRevocation: revocation.Object);
         var context = NewRequest(app, "logout/all", null, asJson: false);
         context.User = PrincipalFor(user);
 
@@ -116,15 +115,15 @@ public sealed class RefreshTokenEndpointModeTest {
 
         Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        refresh.Verify(service => service.RevokeAllAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+        revocation.Verify(service => service.RevokeAllSessionsAsync(It.Is<IdentityUser>(u => u.Id == user.Id), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task CookieLogoutAll_RevokesAllAndSignsOutConfiguredScheme() {
         var user = NewUser();
         var refresh = NewRefreshService(user);
-        refresh.Setup(service => service.RevokeAllAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(2);
-        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var revocation = new Mock<ISessionRevocationService<IdentityUser>>();
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object, sessionRevocation: revocation.Object);
         var context = NewRequest(app, "logout/all", null, asJson: false);
         context.User = PrincipalFor(user);
 
@@ -135,7 +134,7 @@ public sealed class RefreshTokenEndpointModeTest {
         Assert.Contains("app-cookie=", setCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("__Host-runtimeapps-refresh=", setCookie, StringComparison.Ordinal);
         Assert.DoesNotContain("default-cookie=", setCookie, StringComparison.OrdinalIgnoreCase);
-        refresh.Verify(service => service.RevokeAllAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+        revocation.Verify(service => service.RevokeAllSessionsAsync(It.Is<IdentityUser>(u => u.Id == user.Id), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -157,65 +156,6 @@ public sealed class RefreshTokenEndpointModeTest {
             It.Is<AuthenticationRateLimitRequest>(r => r.Policy == AuthenticationRateLimitPolicies.Refresh && r.Subject == null &&
                 Equals(r.ClientAddress, System.Net.IPAddress.Parse("10.4.5.6"))),
             It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    private static Mock<IAccountStatusPolicy<IdentityUser>> PolicyReturning(AccountStatusResult result) {
-        var policy = new Mock<IAccountStatusPolicy<IdentityUser>>();
-        policy.Setup(p => p.EvaluateAsync(It.IsAny<IdentityUser>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(result);
-        return policy;
-    }
-
-    [Theory]
-    [InlineData(AccountStatusOutcome.Temporary)]
-    [InlineData(AccountStatusOutcome.Permanent)]
-    public async Task JwtRefresh_WhenThePolicyDeniesTheAccount_Answers401WithoutATokenAndRevokesTheSession(AccountStatusOutcome outcome) {
-        var user = NewUser();
-        var refresh = NewRefreshService(user);
-        var jwt = new Mock<IJwtProvider<IdentityUser>>();
-        var policy = PolicyReturning(new AccountStatusResult(outcome, "internal-reason"));
-        using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object, jwt.Object, accountStatusPolicy: policy.Object);
-        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: true);
-
-        await InvokeAsync(app, "refresh", context);
-
-        Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.Equal(0, context.Response.Body.Length);
-        Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        policy.Verify(p => p.EvaluateAsync(It.Is<IdentityUser>(u => u.Id == user.Id), AccountStatusPurpose.Refresh, It.IsAny<CancellationToken>()), Times.Once);
-        refresh.Verify(service => service.RevokeAsync(NewRefreshToken, It.IsAny<CancellationToken>()), Times.Once);
-        jwt.Verify(provider => provider.GenerateTokenAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task CookieRefresh_WhenThePolicyDeniesTheAccount_Answers401AndSetsNoCookie() {
-        var refresh = NewRefreshService(NewUser());
-        var policy = PolicyReturning(AccountStatusResult.Permanent("internal-reason"));
-        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object, accountStatusPolicy: policy.Object);
-        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: false);
-
-        await InvokeAsync(app, "refresh", context);
-
-        Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
-        Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        refresh.Verify(service => service.RevokeAsync(NewRefreshToken, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task Refresh_WhenThePolicyAllowsTheAccount_IssuesTheSession() {
-        var user = NewUser();
-        var refresh = NewRefreshService(user);
-        var jwt = new Mock<IJwtProvider<IdentityUser>>();
-        jwt.Setup(provider => provider.GenerateTokenAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Token { AuthenticationToken = "access-token" });
-        var policy = PolicyReturning(AccountStatusResult.Allowed);
-        using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object, jwt.Object, accountStatusPolicy: policy.Object);
-        var context = NewRequest(app, "refresh", OldRefreshToken, asJson: true);
-
-        await InvokeAsync(app, "refresh", context);
-
-        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
-        refresh.Verify(service => service.RevokeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private const string EvilOrigin = "https://evil.example";
@@ -336,7 +276,8 @@ public sealed class RefreshTokenEndpointModeTest {
     public async Task CookieLogoutAll_FromAnUntrustedOrigin_Answers403_AndRevokesNothing() {
         var user = NewUser();
         var refresh = NewRefreshService(user);
-        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
+        var revocation = new Mock<ISessionRevocationService<IdentityUser>>();
+        using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object, sessionRevocation: revocation.Object);
         var context = NewRequest(app, "logout/all", null, asJson: false);
         context.User = PrincipalFor(user);
         context.Request.Headers.Origin = EvilOrigin;
@@ -345,7 +286,7 @@ public sealed class RefreshTokenEndpointModeTest {
 
         Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        refresh.Verify(service => service.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        revocation.Verify(service => service.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -391,7 +332,7 @@ public sealed class RefreshTokenEndpointModeTest {
         IJwtProvider<IdentityUser> jwtProvider = null,
         IAuthenticationRateLimiter limiter = null,
         Action<CookieSessionOptions> configureCookie = null,
-        IAccountStatusPolicy<IdentityUser> accountStatusPolicy = null) {
+        ISessionRevocationService<IdentityUser> sessionRevocation = null) {
         var services = new ServiceCollection();
         var wrongDefault = mode == AuthenticationSessionMode.Jwt ? JwtDefaultScheme : CookieDefaultScheme;
         var authentication = services.AddAuthentication(options => {
@@ -443,8 +384,8 @@ public sealed class RefreshTokenEndpointModeTest {
         services.Replace(ServiceDescriptor.Singleton<ISignInManager<IdentityUser>>(signIn.Object));
         services.Replace(ServiceDescriptor.Singleton<IUserClaimsPrincipalFactory<IdentityUser>>(principalFactory.Object));
         services.Replace(ServiceDescriptor.Singleton<IRefreshTokenService<string>>(refreshService));
-        if(accountStatusPolicy != null)
-            services.Replace(ServiceDescriptor.Singleton<IAccountStatusPolicy<IdentityUser>>(accountStatusPolicy));
+        services.Replace(ServiceDescriptor.Singleton<ISessionRevocationService<IdentityUser>>(
+            sessionRevocation ?? Mock.Of<ISessionRevocationService<IdentityUser>>()));
         if(jwtProvider != null)
             services.Replace(ServiceDescriptor.Singleton<IJwtProvider<IdentityUser>>(jwtProvider));
         if(limiter != null)

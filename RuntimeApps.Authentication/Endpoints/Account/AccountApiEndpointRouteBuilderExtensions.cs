@@ -15,7 +15,7 @@ using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Endpoints.Users;
@@ -344,9 +344,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                var refreshTokenService = services.GetService<IRefreshTokenService<TKey>>();
-                if(refreshTokenService != null)
-                    await refreshTokenService.RevokeAllAsync(user.Id, CancellationToken.None);
+                var sessionRevocation = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocation != null)
+                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_ChangePassword").WithTags("Account management").WithSummary("Change the current password")
@@ -370,9 +370,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                var refreshTokenService = services.GetService<IRefreshTokenService<TKey>>();
-                if(refreshTokenService != null)
-                    await refreshTokenService.RevokeAllAsync(user.Id, CancellationToken.None);
+                var sessionRevocation = services.GetService<ISessionRevocationService<TUser>>();
+                if(sessionRevocation != null)
+                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_AddPassword").WithTags("Account management").WithSummary("Add a password to the current account")

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
@@ -31,7 +31,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
         private readonly ISignInManager<TUser> _signInManager;
         private readonly IExternalLoginEmailTrustPolicy<TUser> _trustPolicy;
         private readonly bool _requireEmailVerification;
-        private readonly IRefreshTokenService<TKey> _refreshTokenService;
+        private readonly ISessionRevocationService<TUser> _sessionRevocation;
         private readonly ILogger _logger;
 
         public ExternalLoginService(IEnumerable<IExternalLoginProvider<TUser>> providers,
@@ -42,7 +42,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                                     ISignInManager<TUser> signInManager,
                                     IExternalLoginEmailTrustPolicy<TUser> trustPolicy = null,
                                     IOptions<VerificationOptions> verificationOptions = null,
-                                    IRefreshTokenService<TKey> refreshTokenService = null,
+                                    ISessionRevocationService<TUser> sessionRevocation = null,
                                     ILogger<ExternalLoginService<TUser, TKey>> logger = null) {
             _providers = providers;
             _userManager = userManager;
@@ -52,7 +52,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             _signInManager = signInManager;
             _trustPolicy = trustPolicy;
             _requireEmailVerification = verificationOptions?.Value?.RequireEmailVerificationForExternalLogins ?? false;
-            _refreshTokenService = refreshTokenService;
+            _sessionRevocation = sessionRevocation;
             _logger = logger;
         }
 
@@ -292,8 +292,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
         }
 
         private async Task RevokeSessionsAsync(TUser user) {
-            if(_refreshTokenService != null)
-                await _refreshTokenService.RevokeAllAsync(user.Id, CancellationToken.None);
+            if(_sessionRevocation != null)
+                await _sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
         }
 
         private IExternalLoginProvider<TUser> FindProvider(string providerName) =>

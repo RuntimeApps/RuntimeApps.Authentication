@@ -24,16 +24,111 @@ using RuntimeApps.Authentication.Features.RefreshTokens.Services;
 using RuntimeApps.Authentication.Features.Registration.Services;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Identity;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
+using RuntimeApps.Authentication.Identity.Contracts;
+using Microsoft.AspNetCore.Identity;
+using Moq;
 namespace RuntimeApps.Authentication.Test {
     public class RefreshTokenServiceTest {
         private readonly InMemoryRefreshTokenStore<string> _store = new();
         private readonly MutableTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        private readonly Mock<IUserManager<IdentityUser>> _users = new();
+        private readonly Mock<IAccountStatusPolicy<IdentityUser>> _policy = new();
+        private readonly IdentityUser _user = new() { Id = "user-1", EmailConfirmed = true };
+        private AccountStatusResult _status = AccountStatusResult.Allowed;
+
+        public RefreshTokenServiceTest() {
+            _users.Setup(u => u.FindByIdAsync("user-1")).ReturnsAsync(() => _user);
+            _policy.Setup(p => p.EvaluateAsync(It.IsAny<IdentityUser>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(() => _status);
+        }
+
         private IRefreshTokenService<string> CreateService(bool revokeFamilyOnReuse = true, int absoluteDays = 90) =>
-            new RefreshTokenService<string>(_store, Options.Create(new RefreshTokenOptions {
+            new RefreshTokenService<IdentityUser, string>(_store, _users.Object, _policy.Object, Options.Create(new RefreshTokenOptions {
                 TokenLifetime = TimeSpan.FromDays(30),
                 AbsoluteSessionLifetime = TimeSpan.FromDays(absoluteDays),
                 RevokeFamilyOnReuse = revokeFamilyOnReuse
             }), _time);
+
+        [Fact]
+        public async Task RotateAsync_AsksThePolicyForTheRefreshPurpose_BeforeRotating() {
+            var service = CreateService();
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var first = await service.CreateSessionAsync("user-1", cancellationToken: cancellationToken);
+
+            var second = await service.RotateAsync(first.RefreshToken, cancellationToken);
+
+            Assert.NotNull(second);
+            _policy.Verify(p => p.EvaluateAsync(_user, AccountStatusPurpose.Refresh, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task RotateAsync_WhenTheDenialIsTemporary_ReturnsNull_AndTheTokenStaysUsable() {
+            var service = CreateService();
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var first = await service.CreateSessionAsync("user-1", cancellationToken: cancellationToken);
+            _status = AccountStatusResult.Temporary("locked");
+
+            Assert.Null(await service.RotateAsync(first.RefreshToken, cancellationToken));
+
+            Assert.All(_store.Tokens, token => Assert.Null(token.RevokedAt));
+            Assert.Single(_store.Tokens);
+            _status = AccountStatusResult.Allowed;
+            Assert.NotNull(await service.RotateAsync(first.RefreshToken, cancellationToken));
+        }
+
+        [Fact]
+        public async Task RotateAsync_WhenTheDenialIsPermanent_ReturnsNull_AndRevokesEverySessionOfThatUserOnly() {
+            var service = CreateService();
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var first = await service.CreateSessionAsync("user-1", cancellationToken: cancellationToken);
+            await service.CreateSessionAsync("user-1", cancellationToken: cancellationToken);
+            await service.CreateSessionAsync("user-2", cancellationToken: cancellationToken);
+            _status = AccountStatusResult.Permanent("suspended");
+
+            Assert.Null(await service.RotateAsync(first.RefreshToken, cancellationToken));
+
+            Assert.All(_store.Tokens.Where(t => t.UserId == "user-1"), token => Assert.NotNull(token.RevokedAt));
+            Assert.All(_store.Tokens.Where(t => t.UserId == "user-2"), token => Assert.Null(token.RevokedAt));
+            Assert.Equal(3, _store.Tokens.Count);
+        }
+
+        [Fact]
+        public async Task RotateAsync_WhenTheUserNoLongerExists_ReturnsNull_AndRevokesTheirSessions() {
+            var service = CreateService();
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var first = await service.CreateSessionAsync("user-1", cancellationToken: cancellationToken);
+            _users.Setup(u => u.FindByIdAsync("user-1")).ReturnsAsync((IdentityUser)null);
+
+            Assert.Null(await service.RotateAsync(first.RefreshToken, cancellationToken));
+
+            Assert.All(_store.Tokens, token => Assert.NotNull(token.RevokedAt));
+            _policy.Verify(p => p.EvaluateAsync(It.IsAny<IdentityUser>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RotateAsync_UnknownToken_DoesNotLoadTheUserOrAskThePolicy() {
+            var service = CreateService();
+
+            Assert.Null(await service.RotateAsync("not-a-token", TestContext.Current.CancellationToken));
+
+            _users.Verify(u => u.FindByIdAsync(It.IsAny<string>()), Times.Never);
+            _policy.Verify(p => p.EvaluateAsync(It.IsAny<IdentityUser>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task RotateAsync_WhenThePolicyIsCancelled_Throws_AndTheTokenIsNotConsumed() {
+            var service = CreateService();
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var first = await service.CreateSessionAsync("user-1", cancellationToken: cancellationToken);
+            _policy.Setup(p => p.EvaluateAsync(It.IsAny<IdentityUser>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new OperationCanceledException());
+
+            await Assert.ThrowsAsync<OperationCanceledException>(() => service.RotateAsync(first.RefreshToken, cancellationToken));
+
+            Assert.All(_store.Tokens, token => Assert.Null(token.RevokedAt));
+        }
 
         [Fact]
         public async Task CreateSession_CreatesIndependentSessionForEachLogin() {

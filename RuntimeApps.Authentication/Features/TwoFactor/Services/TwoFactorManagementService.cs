@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -206,10 +206,9 @@ public class TwoFactorManagementService<TUser, TKey>(
             await method.ClearEnrollmentAsync(user, cancellationToken);
         }
 
-        // Optional feature: refresh tokens may not be registered in every application. The reset has already
-        // happened, so revocation must not be skipped because the request was aborted.
-        if(services.GetService(typeof(IRefreshTokenService<TKey>)) is IRefreshTokenService<TKey> refreshTokens)
-            await refreshTokens.RevokeAllAsync(user.Id, CancellationToken.None);
+        // The reset has already happened, so revocation must not be skipped because the request was aborted.
+        if(services.GetService(typeof(ISessionRevocationService<TUser>)) is ISessionRevocationService<TUser> sessionRevocation)
+            await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
         return new Result();
     }
 }

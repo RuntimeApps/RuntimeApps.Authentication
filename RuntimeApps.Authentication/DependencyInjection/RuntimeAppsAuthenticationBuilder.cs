@@ -37,6 +37,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             Services.TryAddScoped<IUserClaimsPrincipalFactory<TUser>, UserClaimsPrincipalFactory<TUser, TRole>>();
             Services.TryAddScoped<IUserConfirmation<TUser>, DefaultUserConfirmation<TUser>>();
             Services.TryAddScoped<Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>, Features.AccountStatus.Services.DefaultAccountStatusPolicy<TUser, TKey>>();
+            Services.TryAddScoped<Features.SessionRevocation.Contracts.ISessionRevocationService<TUser>, Features.SessionRevocation.Services.SessionRevocationService<TUser, TKey>>();
             AddUserManagerRegistration();
             Services.TryAddScoped<IUserManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             AddUserManagerInterfaces();
@@ -90,6 +91,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             Services.TryAddScoped<IUserTwoFactorManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             Services.TryAddScoped<IUserLockoutManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             Services.TryAddScoped<IUserTokenManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
+            Services.TryAddScoped<IUserSecurityStampManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
         }
         /// <summary>
         /// Adds a custom two-factor method (for example email or SMS), e.g. <c>builder.AddTwoFactorMethod&lt;MyEmailMethod&gt;()</c>.

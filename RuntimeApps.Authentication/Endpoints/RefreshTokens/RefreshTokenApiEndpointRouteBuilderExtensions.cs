@@ -9,8 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.Security;
-using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
-using RuntimeApps.Authentication.Features.AccountStatus.Models;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
@@ -38,7 +37,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
             routes.MapPost("refresh", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
-                IAccountStatusPolicy<TUser> accountStatusPolicy,
                 IUserClaimsPrincipalFactory<TUser> principalFactory,
                 IRefreshTokenService<TKey> refreshTokenService,
                 IServiceProvider services,
@@ -67,13 +65,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
                     var user = await userManager.FindByIdAsync(Convert.ToString(session.UserId, System.Globalization.CultureInfo.InvariantCulture));
                     if(user == null) {
-                        await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
-                        return Results.Unauthorized();
-                    }
-
-                    // The same policy that login and the second step use. Every denial answers an identical 401.
-                    var status = await accountStatusPolicy.EvaluateAsync(user, AccountStatusPurpose.Refresh, context.RequestAborted);
-                    if(!status.IsAllowed) {
                         await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
                         return Results.Unauthorized();
                     }
@@ -150,7 +141,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
             routes.MapPost("logout/all", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
-                IRefreshTokenService<TKey> refreshTokenService,
+                ISessionRevocationService<TUser> sessionRevocation,
                 IOptions<RefreshTokenOptions> options,
                 IOptions<CookieSessionOptions> cookieOptions,
                 IEnumerable<IAuthenticationSessionIssuer<TUser>> sessionIssuers) => {
@@ -159,7 +150,8 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                     if(user == null)
                         return Results.Unauthorized();
 
-                    await refreshTokenService.RevokeAllAsync(user.Id, context.RequestAborted);
+                    // Ends every refresh session and rotates the security stamp, so access tokens already issued stop working too.
+                    await sessionRevocation.RevokeAllSessionsAsync(user, context.RequestAborted);
                     if(isCookie)
                         await context.SignOutAsync(cookieOptions.Value.Scheme);
                     if(isCookie)

@@ -92,6 +92,8 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Same(manager, services.GetRequiredService<IUserTwoFactorManager<IdentityUser>>());
             Assert.Same(manager, services.GetRequiredService<IUserLockoutManager<IdentityUser>>());
             Assert.Same(manager, services.GetRequiredService<IUserTokenManager<IdentityUser>>());
+            Assert.Same(manager, services.GetRequiredService<IUserSecurityStampManager<IdentityUser>>());
+            Assert.NotNull(services.GetRequiredService<RuntimeApps.Authentication.Features.SessionRevocation.Contracts.ISessionRevocationService<IdentityUser>>());
             Assert.Same(manager, services.GetRequiredService<UserManager<IdentityUser>>());
             Assert.Same(manager, services.GetRequiredService<SignInManager<IdentityUser>>().UserManager);
         }

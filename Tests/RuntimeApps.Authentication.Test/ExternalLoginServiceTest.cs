@@ -4,7 +4,7 @@ using Moq;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
@@ -21,7 +21,7 @@ namespace RuntimeApps.Authentication.Test {
         private readonly Mock<IUserEmailManager<IdentityUser>> _emailManager = new();
         private readonly Mock<IUserPasswordManager<IdentityUser>> _passwordManager = new();
         private readonly Mock<IExternalLoginEmailTrustPolicy<IdentityUser>> _trustPolicy = new();
-        private readonly Mock<IRefreshTokenService<string>> _refreshTokens = new();
+        private readonly Mock<ISessionRevocationService<IdentityUser>> _refreshTokens = new();
         private readonly UserLoginInfo _loginInfo = new(Provider, Subject, Provider);
         private bool _requireVerification;
 
@@ -34,7 +34,7 @@ namespace RuntimeApps.Authentication.Test {
             _userManager.Setup(m => m.DeleteAsync(It.IsAny<IdentityUser>())).ReturnsAsync(IdentityResult.Success);
             _loginManager.Setup(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>())).ReturnsAsync(IdentityResult.Success);
             _passwordManager.Setup(m => m.RemovePasswordAsync(It.IsAny<IdentityUser>())).ReturnsAsync(IdentityResult.Success);
-            _refreshTokens.Setup(s => s.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
+            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         }
 
         private ExternalLoginService<IdentityUser, string> CreateService(bool withPasswordManager = true, bool withRefreshTokens = true) =>
@@ -139,7 +139,7 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Same(existing, result.Data);
             _loginManager.Verify(m => m.AddLoginAsync(existing, _loginInfo), Times.Once);
             _passwordManager.Verify(m => m.RemovePasswordAsync(It.IsAny<IdentityUser>()), Times.Never);
-            _refreshTokens.Verify(s => s.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
             _userManager.Verify(m => m.CreateAsync(It.IsAny<IdentityUser>()), Times.Never);
         }
 
@@ -153,9 +153,9 @@ namespace RuntimeApps.Authentication.Test {
                 order.Add("remove-password");
                 return Task.FromResult(IdentityResult.Success);
             });
-            _refreshTokens.Setup(s => s.RevokeAllAsync("existing", It.IsAny<CancellationToken>())).Returns(() => {
+            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(existing, It.IsAny<CancellationToken>())).Returns(() => {
                 order.Add("revoke-sessions");
-                return Task.FromResult(1);
+                return Task.CompletedTask;
             });
             _loginManager.Setup(m => m.AddLoginAsync(existing, _loginInfo)).Returns(() => {
                 order.Add("add-login");
