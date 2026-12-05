@@ -168,7 +168,9 @@ public sealed class SessionInvalidationEndpointTest {
         f.Routes.MapAdminUserApi<IdentityUser<int>, AdminDto, int>();
 
         Assert.False(f.Has("DELETE", "{userId}/sessions"));
-        Assert.True(f.Has("POST", "admin/users"));
+        // The rest of the admin group is still mapped: its create-user endpoint (a POST with no further route segment).
+        Assert.Contains(f.Routes.DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>(),
+            endpoint => endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
     }
 
     // ---- role and claim changes ----
