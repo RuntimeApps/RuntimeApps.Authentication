@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Models;
@@ -19,7 +20,16 @@ namespace RuntimeApps.Authentication.Identity {
         // The factory is registered next to this manager and resolves the policy on use, once this instance exists.
         private readonly Func<IAccountStatusPolicy<TUser>> _accountStatusPolicy;
 
-        public RuntimeAppsSignInManager(UserManager<TUser> userManager, IHttpContextAccessor contextAccessor, IUserClaimsPrincipalFactory<TUser> claimsFactory, IOptions<IdentityOptions> optionsAccessor, ILogger<SignInManager<TUser>> logger, IAuthenticationSchemeProvider schemes, IUserConfirmation<TUser> confirmation, IServiceProviderIsService serviceProviderIsService = null, IOptions<CookieSessionOptions> cookieSession = null, Func<IAccountStatusPolicy<TUser>> accountStatusPolicy = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
+        public RuntimeAppsSignInManager(UserManager<TUser> userManager,
+                                        IHttpContextAccessor contextAccessor,
+                                        IUserClaimsPrincipalFactory<TUser> claimsFactory,
+                                        IOptions<IdentityOptions> optionsAccessor,
+                                        ILogger<SignInManager<TUser>> logger,
+                                        IAuthenticationSchemeProvider schemes,
+                                        IUserConfirmation<TUser> confirmation,
+                                        IServiceProviderIsService serviceProviderIsService = null,
+                                        IOptions<CookieSessionOptions> cookieSession = null,
+                                        Func<IAccountStatusPolicy<TUser>> accountStatusPolicy = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
             _accountStatusPolicy = accountStatusPolicy;
             _twoFactorFeature = serviceProviderIsService?.IsService(typeof(ITwoFactorLoginService<TUser>)) == true;
             // Identity signs the session out of its own application scheme by default, which is not registered here.
