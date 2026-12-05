@@ -204,6 +204,7 @@ public class JwtTokenValidationTest {
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging();
+        services.Configure<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>(o => o.Enabled = false);
         services.AddAuthentication(Scheme)
             .AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>()
             .UseJwt(Scheme, configuration, options => options.TokenValidationParameters.IssuerSigningKey = key);

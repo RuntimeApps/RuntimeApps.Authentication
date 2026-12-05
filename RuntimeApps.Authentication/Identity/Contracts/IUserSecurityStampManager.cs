@@ -8,5 +8,7 @@ namespace RuntimeApps.Authentication.Identity.Contracts {
     /// </summary>
     public interface IUserSecurityStampManager<TUser> where TUser : class {
         Task<IdentityResult> UpdateSecurityStampAsync(TUser user);
+
+        Task<string> GetSecurityStampAsync(TUser user);
     }
 }

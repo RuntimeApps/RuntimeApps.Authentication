@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using RuntimeApps.Authentication.DependencyInjection;
+using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Account.Services;
 
 namespace RuntimeApps.Authentication.Test;
@@ -55,6 +56,9 @@ internal static class JwtTestHarness {
         services.AddLogging(logging => {
             if(logs != null) logging.AddProvider(logs);
         });
+        // These tests are about signatures, keys and algorithms with tokens minted without a user store; the session check
+        // (which loads the user) has its own tests in JwtSessionValidationTest.
+        services.Configure<JwtSessionValidationOptions>(options => options.Enabled = false);
         services.AddAuthentication(Scheme)
             .AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>()
             .UseJwt(Scheme, options => {
