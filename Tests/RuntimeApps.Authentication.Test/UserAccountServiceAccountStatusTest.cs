@@ -238,6 +238,79 @@ public class UserAccountServiceAccountStatusTest {
         VerifyNoSession();
     }
 
+    // ---- registration completion ----
+
+    [Theory]
+    [InlineData(AccountStatusOutcome.Temporary)]
+    [InlineData(AccountStatusOutcome.Permanent)]
+    public async Task CompleteRegistration_DeniedAccount_AnswersLikeAWrongCode_AndIssuesNoSession(AccountStatusOutcome outcome) {
+        var policy = PolicyReturning(new AccountStatusResult(outcome, "internal-reason"));
+
+        var result = await Service(policy.Object).CompleteRegistrationAsync(_user, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Meta);
+        Assert.Equal(ResultCode.BadRequest, result.Code);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("InvalidVerificationCode", error.Code);
+        Assert.DoesNotContain("internal-reason", error.Description);
+        policy.Verify(p => p.EvaluateAsync(_user, AccountStatusPurpose.RegistrationCompletion, It.IsAny<CancellationToken>()), Times.Once);
+        VerifyNoSession();
+    }
+
+    [Fact]
+    public async Task CompleteRegistration_AllowedAccount_IssuesASession() {
+        var policy = PolicyReturning(AccountStatusResult.Allowed);
+
+        var result = await Service(policy.Object).CompleteRegistrationAsync(_user, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("access-token", result.Meta.AuthenticationToken);
+        policy.Verify(p => p.EvaluateAsync(_user, AccountStatusPurpose.RegistrationCompletion, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CompleteRegistration_UnconfirmedAccount_IsRejectedWithoutAskingThePolicy() {
+        var policy = PolicyReturning(AccountStatusResult.Allowed);
+        var unconfirmed = new IdentityUser { UserName = "bob", EmailConfirmed = false };
+
+        var result = await Service(policy.Object).CompleteRegistrationAsync(unconfirmed, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ResultCode.Forbidden, result.Code);
+        policy.Verify(p => p.EvaluateAsync(It.IsAny<IdentityUser>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()), Times.Never);
+        VerifyNoSession();
+    }
+
+    [Fact]
+    public async Task CompleteRegistration_WithoutAPolicy_BehaviorIsUnchanged() {
+        var result = await Service(null).CompleteRegistrationAsync(_user, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("access-token", result.Meta.AuthenticationToken);
+    }
+
+    [Fact]
+    public async Task CompleteRegistration_LockedOutUser_IsRefusedByTheDefaultPolicy() {
+        var lockout = new Mock<IUserLockoutManager<IdentityUser>>();
+        lockout.Setup(l => l.IsLockedOutAsync(It.IsAny<IdentityUser>())).ReturnsAsync(true);
+        var policy = new DefaultAccountStatusPolicy<IdentityUser, string>(
+            lockout.Object, Mock.Of<IUserLoginManager<IdentityUser>>(), _signIn.Object, Options.Create(new VerificationOptions()));
+
+        var result = await Service(policy).CompleteRegistrationAsync(_user, TestContext.Current.CancellationToken);
+
+        Assert.Equal("InvalidVerificationCode", Assert.Single(result.Errors).Code);
+        VerifyNoSession();
+    }
+
+    [Fact]
+    public async Task CompleteRegistration_FreshlyConfirmedUser_IsAllowedByTheDefaultPolicy() {
+        _signIn.Setup(m => m.CanSignInAsync(_user)).ReturnsAsync(true);
+
+        var result = await Service(DefaultPolicy(new VerificationOptions())).CompleteRegistrationAsync(_user, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+    }
+
     private DefaultAccountStatusPolicy<IdentityUser, string> DefaultPolicy(VerificationOptions verification) {
         var lockout = new Mock<IUserLockoutManager<IdentityUser>>();
         lockout.Setup(l => l.IsLockedOutAsync(It.IsAny<IdentityUser>())).ReturnsAsync(false);

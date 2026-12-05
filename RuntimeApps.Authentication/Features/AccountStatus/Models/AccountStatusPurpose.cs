@@ -19,5 +19,11 @@ public enum AccountStatusPurpose {
     Refresh = 3,
 
     /// <summary>An already issued cookie or access token is being validated.</summary>
-    SessionValidation = 4
+    SessionValidation = 4,
+
+    /// <summary>
+    /// A pending registration was verified and its first session is about to be issued. The email is already confirmed
+    /// at this point.
+    /// </summary>
+    RegistrationCompletion = 5
 }

@@ -544,7 +544,7 @@ public interface IAccountStatusPolicy<TUser> where TUser : class {
 }
 ```
 
-The purposes are `PasswordLogin`, `ExternalLogin`, `TwoFactor`, `Refresh` and `SessionValidation`. The result is one of three outcomes:
+The purposes are `PasswordLogin`, `ExternalLogin`, `TwoFactor`, `Refresh`, `SessionValidation` and `RegistrationCompletion`. The result is one of three outcomes:
 
 | Outcome | Meaning | Example |
 | --- | --- | --- |

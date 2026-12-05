@@ -225,13 +225,19 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 }
             };
 
-        public virtual Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
+        public virtual async Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
             if(user == null || !user.EmailConfirmed)
-                return Task.FromResult(new Result<TUser, Token>(
+                return new Result<TUser, Token>(
                     ResultCode.Forbidden,
-                    Result.CreateErrors("EmailNotConfirmed", "The account must complete email verification before registration can be completed.")));
+                    Result.CreateErrors("EmailNotConfirmed", "The account must complete email verification before registration can be completed."));
 
-            return GenerateTokenAsync(user, cancellationToken);
+            // A denied account gets the answer of a wrong verification code, so the response does not say that the code was
+            // right or why the account was refused.
+            if(!await IsAccountAllowedAsync(user, AccountStatusPurpose.RegistrationCompletion, cancellationToken))
+                return new Result<TUser, Token>(ResultCode.BadRequest,
+                    Result.CreateErrors("InvalidVerificationCode", "The verification credential is invalid."));
+
+            return await GenerateTokenAsync(user, cancellationToken);
         }
 
         protected virtual Result<TUser, Token> GetIdentityError(SignInResult signInResult) {
