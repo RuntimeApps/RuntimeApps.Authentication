@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.DependencyInjection;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -36,7 +35,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             where TUser : class {
             var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
-            routeGroup.MapPost("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, IServiceProvider services, CancellationToken cancellationToken) => {
+            routeGroup.MapPost("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 if(!IsValidClaim(claim))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidClaim", "Claim type and value are required.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -49,7 +48,6 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
                 if(sessionRevocationService != null)
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
                 
@@ -58,7 +56,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-            routeGroup.MapDelete("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, IServiceProvider services, CancellationToken cancellationToken) => {
+            routeGroup.MapDelete("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 if(!IsValidClaim(claim))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidClaim", "Claim type and value are required.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -71,7 +69,6 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
                 if(sessionRevocationService != null)
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
@@ -80,7 +77,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-            routeGroup.MapPost("{userId}/claim/bulk", async Task<IResult> ([FromRoute] string userId, [FromBody] BulkClaimsRequest request, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, IServiceProvider services, CancellationToken cancellationToken) => {
+            routeGroup.MapPost("{userId}/claim/bulk", async Task<IResult> ([FromRoute] string userId, [FromBody] BulkClaimsRequest request, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 if(!HasValidClaims(request?.Claims))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidClaims", "Provide at least one claim with a type and value.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -93,7 +90,6 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
                 
-                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
                 if(sessionRevocationService != null)
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
@@ -102,7 +98,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-            routeGroup.MapDelete("{userId}/claim/bulk", async Task<IResult> ([FromRoute] string userId, [FromBody] BulkClaimsRequest request, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, IServiceProvider services, CancellationToken cancellationToken) => {
+            routeGroup.MapDelete("{userId}/claim/bulk", async Task<IResult> ([FromRoute] string userId, [FromBody] BulkClaimsRequest request, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 if(!HasValidClaims(request?.Claims))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidClaims", "Provide at least one claim with a type and value.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -115,7 +111,6 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                ISessionRevocationService<TUser> sessionRevocationService = services.GetService<ISessionRevocationService<TUser>>();
                 if(sessionRevocationService != null)
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 

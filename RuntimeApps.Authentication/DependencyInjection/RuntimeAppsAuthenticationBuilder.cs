@@ -84,6 +84,10 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             var nativeManager = Services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(SignInManager<TUser>));
             Services.TryAddScoped<RuntimeAppsSignInManager<TUser>>();
             Services.TryAddScoped<ISignInManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsSignInManager<TUser>>());
+            // Lets the sign-in manager reach the account status policy without depending on it directly: the policy
+            // itself depends on ISignInManager, so a constructor dependency would be circular.
+            Services.TryAddScoped<Func<RuntimeApps.Authentication.Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>>>(
+                sp => () => sp.GetService<RuntimeApps.Authentication.Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>>());
             // Identity's security stamp validator asks SignInManager<TUser>, so it is aliased to the RuntimeApps manager:
             // the account status policy then applies to cookie sessions too. A consumer's own derived registration is kept.
             if(nativeManager == null || nativeManager.ImplementationType == typeof(SignInManager<TUser>))

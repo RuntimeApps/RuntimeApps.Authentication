@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Models;
@@ -16,17 +15,18 @@ namespace RuntimeApps.Authentication.Identity {
         // True when AddTwoFactor registered API-based two-factor login. Checked by registration, not by resolving the
         // service, because that service depends on the sign-in manager.
         private readonly bool _twoFactorFeature;
-        // Resolved on use: the account status policy depends on ISignInManager, so it cannot be a constructor dependency.
-        private readonly IServiceProvider _services;
+        // The account status policy depends on ISignInManager, so injecting it here would be a circular dependency.
+        // The factory is registered next to this manager and resolves the policy on use, once this instance exists.
+        private readonly Func<IAccountStatusPolicy<TUser>> _accountStatusPolicy;
 
-        public RuntimeAppsSignInManager(UserManager<TUser> userManager, IHttpContextAccessor contextAccessor, IUserClaimsPrincipalFactory<TUser> claimsFactory, IOptions<IdentityOptions> optionsAccessor, ILogger<SignInManager<TUser>> logger, IAuthenticationSchemeProvider schemes, IUserConfirmation<TUser> confirmation, IServiceProviderIsService serviceProviderIsService = null, IServiceProvider services = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
-            _services = services;
+        public RuntimeAppsSignInManager(UserManager<TUser> userManager, IHttpContextAccessor contextAccessor, IUserClaimsPrincipalFactory<TUser> claimsFactory, IOptions<IdentityOptions> optionsAccessor, ILogger<SignInManager<TUser>> logger, IAuthenticationSchemeProvider schemes, IUserConfirmation<TUser> confirmation, IServiceProviderIsService serviceProviderIsService = null, IOptions<CookieSessionOptions> cookieSession = null, Func<IAccountStatusPolicy<TUser>> accountStatusPolicy = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
+            _accountStatusPolicy = accountStatusPolicy;
             _twoFactorFeature = serviceProviderIsService?.IsService(typeof(ITwoFactorLoginService<TUser>)) == true;
             // Identity signs the session out of its own application scheme by default, which is not registered here.
             // Rejecting a stale cookie session signs out the scheme that actually carries it.
-            if(serviceProviderIsService?.IsService(typeof(CookieSessionMarker)) == true
-                && services?.GetService(typeof(IOptions<CookieSessionOptions>)) is IOptions<CookieSessionOptions> session)
-                AuthenticationScheme = session.Value.Scheme;
+            // IOptions is always resolvable, so the marker tells whether the cookie session feature is registered at all.
+            if(cookieSession != null && serviceProviderIsService?.IsService(typeof(CookieSessionMarker)) == true)
+                AuthenticationScheme = cookieSession.Value.Scheme;
         }
 
         /// <remarks>
@@ -37,7 +37,8 @@ namespace RuntimeApps.Authentication.Identity {
         public override async Task<bool> ValidateSecurityStampAsync(TUser user, string securityStamp) {
             if(!await base.ValidateSecurityStampAsync(user, securityStamp))
                 return false;
-            if(_services?.GetService(typeof(IAccountStatusPolicy<TUser>)) is not IAccountStatusPolicy<TUser> policy)
+            var policy = _accountStatusPolicy?.Invoke();
+            if(policy == null)
                 return true;
             var status = await policy.EvaluateAsync(user, AccountStatusPurpose.SessionValidation, Context?.RequestAborted ?? CancellationToken.None);
             return status.IsAllowed;

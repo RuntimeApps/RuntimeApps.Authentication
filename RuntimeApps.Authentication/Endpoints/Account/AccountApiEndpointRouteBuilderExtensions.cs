@@ -334,7 +334,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status401Unauthorized)
               .Produces(StatusCodes.Status403Forbidden);
 
-            authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
+            authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null) => {
                 // A wrong current password does not count toward Identity lockout, so a stolen session could guess it
                 // without limit. Count attempts per account (taken from the token, no lookup) and client address.
                 var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ChangePassword, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
@@ -352,7 +352,6 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                var sessionRevocation = services.GetService<ISessionRevocationService<TUser>>();
                 if(sessionRevocation != null)
                     await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
 
@@ -365,7 +364,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .ProducesProblem(StatusCodes.Status429TooManyRequests)
               .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ChangePassword);
 
-            authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
+            authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 var user = await userManager.GetUserAsync(httpContext.User);
                 if(user == null)
@@ -378,7 +377,6 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                var sessionRevocation = services.GetService<ISessionRevocationService<TUser>>();
                 if(sessionRevocation != null)
                     await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
 
