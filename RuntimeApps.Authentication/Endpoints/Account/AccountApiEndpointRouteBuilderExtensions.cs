@@ -252,17 +252,22 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
         /// <summary>
         /// Maps administrator-only user endpoints: creating users that are already email-confirmed (no authentication
         /// token is issued), and, when <c>AddTwoFactor</c> is registered, <c>DELETE admin/users/{userId}/two-factor</c>,
-        /// which removes the second factor from a user's account (see <c>MapAdminTwoFactorApi</c>). Everything in the
+        /// which removes the second factor from a user's account (see <c>MapAdminTwoFactorApi</c>), and
+        /// <c>DELETE admin/users/{userId}/sessions</c>, which ends every session of a user: refresh tokens are revoked and the
+        /// security stamp is rotated so issued access tokens and cookie sessions stop working too (204, or 404 for an unknown
+        /// user, and no token is returned). Everything in the
         /// group requires the <c>Administrator</c> role, or the named <paramref name="authorizationPolicy"/>.
         /// </summary>
         /// <param name="mapTwoFactorReset">
         /// Set to false to leave the two-factor reset out, for example to expose it under a different route group with
         /// <c>MapAdminTwoFactorApi</c>. It is not mapped when two-factor is not registered.
         /// </param>
+        /// <param name="mapSessionRevocation">Set to false to leave out <c>DELETE admin/users/{userId}/sessions</c>.</param>
         public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(
             this IEndpointRouteBuilder endpoints,
             string authorizationPolicy = null,
-            bool mapTwoFactorReset = true)
+            bool mapTwoFactorReset = true,
+            bool mapSessionRevocation = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {
@@ -304,6 +309,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
 
             if(mapTwoFactorReset && serviceAvailability.IsService(typeof(ITwoFactorManagementService<TUser>)))
                 AdminTwoFactorApiEndpointRouteBuilderExtensions.MapTwoFactorReset<TUser>(routeGroup);
+
+            if(mapSessionRevocation && serviceAvailability.IsService(typeof(ISessionRevocationService<TUser>)))
+                AdminSessionApiEndpointRouteBuilderExtensions.MapSessionRevocation<TUser>(routeGroup);
 
             return endpoints;
         }

@@ -28,9 +28,11 @@ app.MapGroup("api/user")
     .WithTags("User Manage")
     .RequireAuthorization(config => config.RequireRole(RoleConsts.UserManagerRole))
     .MapUserRoleGetApi<IdentityUser<int>>()
-    .MapUserRoleManageApi<IdentityUser<int>>();
+    .MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
 
 ```
+
+`invalidateAccessTokens: true` makes a role change take effect on the user's next request. Roles are copied into the JWT when it is issued, so without it a changed role only applies once the old token expires. The user's access token is rejected with 401 and a new sign-in (or a refresh, when refresh tokens are enabled) returns a token with the new roles. See [Account status, sessions and revocation](../../ReadMe.md#account-status-sessions-and-revocation).
 
 ## JWT signing key
 

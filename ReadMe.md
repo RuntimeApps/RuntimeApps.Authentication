@@ -213,7 +213,7 @@ If a key is compromised, remove it immediately instead of waiting. Every token s
 
 ### Access-token lifetime
 
-`UseJwt` uses `RefreshInterval` as the lifetime of issued access tokens. The library does not enforce a maximum, but a value above 1 hour logs a warning at startup, because a stateless access token cannot be revoked before it expires (see [Refresh Token Management](#refresh-token-management)). Prefer a short lifetime of a few minutes together with refresh tokens. A token is still accepted for `ClockSkew` after its expiry.
+`UseJwt` uses `RefreshInterval` as the lifetime of issued access tokens. The library does not enforce a maximum, but a value above 1 hour logs a warning at startup, because a stateless access token cannot be revoked before it expires unless [session validation](#access-jwts) is on (see [Refresh Token Management](#refresh-token-management)). Prefer a short lifetime of a few minutes together with refresh tokens. A token is still accepted for `ClockSkew` after its expiry.
 
 ### Upgrade notes
 
@@ -222,7 +222,8 @@ If a key is compromised, remove it immediately instead of waiting. Every token s
 - Asymmetric keys (RSA and ECDSA) can now be used for signing. Earlier versions always signed with HMAC.
 - Tokens no longer contain the Identity security-stamp claim. Code that read it from the JWT must stop; it was never meant to be exposed.
 - Tokens carry a `kid` header when the signing key has a `KeyId`.
-- `JwtProvider<TUser, TKey>` now has a single constructor, `(JwtBearerOptions, IUserClaimsPrincipalFactory<TUser>, IdentityOptions = null)`. The optional `IdentityOptions` tells it which claim is the security stamp; Identity's default claim type is used when it is omitted. The overload that took `IOptions<JwtBearerOptions>` is gone, so code that built the provider by hand must pass `options.Value`. Applications that register it through `UseJwt` are not affected.
+- Tokens now carry a hashed `session_version` claim and are checked against the user's security stamp on every request; see [Account status, sessions and revocation](#account-status-sessions-and-revocation).
+- `JwtProvider<TUser, TKey>` has the constructor `(JwtBearerOptions, IUserClaimsPrincipalFactory<TUser>, IdentityOptions = null)`, plus one that also takes the session version claim type. The optional `IdentityOptions` tells it which claim is the security stamp; Identity's default claim type is used when it is omitted. The overload that took `IOptions<JwtBearerOptions>` is gone, so code that built the provider by hand must pass `options.Value`. Applications that register it through `UseJwt` are not affected.
 - Replace any signing key that earlier versions of the samples, or your own code, committed to source control.
 
 ## External Social Logins
@@ -411,17 +412,17 @@ Map sessions explicitly with `MapSessionApi<TUser, TKey>()` after registering `A
 | --- | --- |
 | `POST /refresh` | Rotates the supplied refresh token and issues a new access token |
 | `POST /logout` | Revokes the session associated with the supplied refresh token |
-| `POST /logout/all` | Revokes all sessions for the authenticated user |
+| `POST /logout/all` | Revokes all sessions for the authenticated user and rotates the security stamp, so issued access tokens and cookie sessions stop working too |
 
 JWT clients send `{ "refreshToken": "..." }` in the request body to `/refresh` and `/logout`. Cookie authentication uses the configured HttpOnly refresh-token cookie. Cookie mode defaults to a Secure, HttpOnly, SameSite=Strict cookie named `__Host-runtimeapps-refresh`; applications may configure its name, path, and SameSite mode. If SameSite=None is selected, Secure is required. Cross-origin browser clients are admitted through `CookieSessionOptions.TrustedOrigins`, not through CORS; see [Cookie sessions, CSRF and CORS](#cookie-sessions-csrf-and-cors) before changing cookie defaults.
 
 ### Sessions and security behavior
 
-Each successful login creates a separate session (token family). Refresh rotates the token within that family. Reuse of a consumed token revokes only that family, not the user's other sessions. Logout revokes the current family; logout-all revokes all families belonging to the authenticated user. The built-in password-change and add-password endpoints also revoke all refresh-token sessions after a successful password update. Applications implementing password-reset or credential-change flows outside these endpoints should explicitly call `IRefreshTokenService<TKey>.RevokeAllAsync(userId)` after a successful reset.
+Each successful login creates a separate session (token family). Refresh rotates the token within that family. Reuse of a consumed token revokes only that family, not the user's other sessions. Logout revokes the current family; logout-all revokes all families belonging to the authenticated user. The built-in password-change and add-password endpoints also revoke all refresh-token sessions after a successful password update. Applications implementing password-reset or credential-change flows outside these endpoints should call `ISessionRevocationService<TUser>.RevokeAllSessionsAsync(user)` after a successful change (see [Account status, sessions and revocation](#account-status-sessions-and-revocation)). Calling `IRefreshTokenService<TKey>.RevokeAllAsync(userId)` on its own revokes refresh tokens but leaves issued access tokens valid.
 
 Refresh tokens are bearer credentials. Clients must store them securely and must not log them. Browser applications should prefer HttpOnly cookies over localStorage. Serialize refresh requests: with strict reuse detection, retrying an old token after a successful rotation (for example, after losing the response) is treated as replay and revokes that session. See [Simultaneous refresh](#simultaneous-refresh-and-single-flight-clients).
 
-Revoking refresh tokens does not immediately invalidate access JWTs already issued. Stateless access tokens remain valid until expiration unless the application adds a separate access-token revocation/session-validation mechanism. Keep access-token lifetimes appropriately short.
+Revoking refresh tokens does not by itself invalidate access JWTs already issued. The library's session validation (on by default, see [Access JWTs](#access-jwts)) rejects them once the user's security stamp is rotated; with it disabled they remain valid until they expire. Keep access-token lifetimes appropriately short either way.
 
 ### Session lifetime
 
@@ -528,6 +529,143 @@ Applications that do not use the EF integration can implement `IRefreshTokenStor
 
 Custom stores must persist `RefreshToken.AbsoluteExpiresAt` and return it unchanged. A record that comes back without a value is treated as already expired, so a store that drops the field fails closed instead of allowing endless sessions. To support cleanup, also implement `IRefreshTokenCleanupStore<TKey>`: `DeleteInactiveAsync` deletes at most `batchSize` inactive records and must never delete a token that is still valid. Stores that do not implement it keep working; only `CleanupAsync` throws, with a message naming the missing interface.
 
+
+## Account status, sessions and revocation
+
+A session is only as trustworthy as the account behind it. The library separates three questions: may this account sign in or hold a session right now (the account status policy), which of the credentials it already issued still work (session validation), and how a session is ended on purpose (revocation).
+
+### Account status policy
+
+`IAccountStatusPolicy<TUser>` decides, for one purpose at a time, whether an account may proceed:
+
+```cs
+public interface IAccountStatusPolicy<TUser> where TUser : class {
+    Task<AccountStatusResult> EvaluateAsync(TUser user, AccountStatusPurpose purpose, CancellationToken cancellationToken = default);
+}
+```
+
+The purposes are `PasswordLogin`, `ExternalLogin`, `TwoFactor`, `Refresh` and `SessionValidation`. The result is one of three outcomes:
+
+| Outcome | Meaning | Example |
+| --- | --- | --- |
+| `Allowed` | The account may proceed | A confirmed, unlocked account |
+| `Temporary` | Denied for now; nothing is destroyed | A lockout that will end |
+| `Permanent` | Denied until an administrator or the user fixes the account | Suspended, pending deletion, unconfirmed email |
+
+An unset result (`default(AccountStatusResult)`) is `Permanent`, so a policy that forgets to answer denies. The `Reason` string is for logs and audit only. It is never copied into an HTTP response: login, refresh and session validation answer with the same generic 401 whatever the reason, so the policy cannot be used to find out whether an account exists or why it is blocked.
+
+`DefaultAccountStatusPolicy` treats an active lockout as `Temporary`, and an unconfirmed email or a refusal by `SignInManager.CanSignInAsync` as `Permanent`. An account that registered by email but never confirmed it can still sign in with an external provider: the email rule is skipped for `ExternalLogin`, and whether an unconfirmed address is acceptable there is decided by `RequireEmailVerificationForExternalLogins`. The policy runs before a password login or second factor succeeds, when a refresh token is rotated, and while a cookie session or access token is validated.
+
+### Custom user models
+
+No base class is needed. Add your own state to your user type and wrap the default policy:
+
+```cs
+public sealed class AppUserStatusPolicy(DefaultAccountStatusPolicy<AppUser, int> inner) : IAccountStatusPolicy<AppUser> {
+    public async Task<AccountStatusResult> EvaluateAsync(AppUser user, AccountStatusPurpose purpose, CancellationToken cancellationToken = default) {
+        if(user?.IsSuspended == true)
+            return AccountStatusResult.Permanent("suspended");
+        if(user?.DeletionRequestedAt != null)
+            return AccountStatusResult.Permanent("pending deletion");
+        return await inner.EvaluateAsync(user, purpose, cancellationToken);
+    }
+}
+
+builder.Services.AddScoped<DefaultAccountStatusPolicy<AppUser, int>>();
+builder.Services.AddScoped<IAccountStatusPolicy<AppUser>, AppUserStatusPolicy>();   // after AddRuntimeAppsAuthentication
+```
+
+A suspension takes effect on the next sign-in, the next refresh and the next session validation without any further code. To also end the sessions that exist, call `ISessionRevocationService<AppUser>.RevokeAllSessionsAsync(user)` when you suspend, or use the administrator endpoint below.
+
+### What ends which credential
+
+Three kinds of credential exist: refresh tokens, cookie sessions and access JWTs. The security stamp is the switch that invalidates the last two. Rotating it does not touch refresh tokens, so a client whose access token is rejected recovers by refreshing, and receives claims that are current.
+
+| Event | Refresh tokens | Cookie session | Access JWT |
+| --- | --- | --- | --- |
+| Password change, add password, password reset | All revoked | Rejected at the next validation | Rejected on the next request |
+| External login unlinked or neutralized | All revoked | Rejected at the next validation | Rejected on the next request |
+| Administrator two-factor reset | All revoked | Rejected at the next validation | Rejected on the next request |
+| `POST /logout/all` | All revoked | Rejected at the next validation | Rejected on the next request |
+| `DELETE admin/users/{userId}/sessions` | All revoked | Rejected at the next validation | Rejected on the next request |
+| Email, user name, phone number or two-factor flag changed through Identity's `UserManager` | Kept | Rejected at the next validation | Rejected on the next request |
+| Role or claim changed | Kept | Claims refresh at the next validation | Unchanged until it expires, unless you opt in below |
+| Temporary lockout | Rotation refused, token kept | Rejected at the next validation | Rejected on the next request |
+| Permanent denial (suspended, unconfirmed, `CanSignIn` false) | All revoked at the next refresh | Rejected at the next validation | Rejected on the next request |
+| User deleted | All revoked at the next refresh | Rejected at the next validation | Rejected on the next request |
+| `POST /logout` | The session's family is revoked | Cookie removed | Unchanged until it expires |
+
+Revoking refresh tokens alone never invalidates an access token that was already issued, and `POST /logout` ends one session only. A user's other devices keep working until their access artifacts expire or are rejected by a rotated stamp.
+
+### Cookie sessions
+
+`AddCookieSession` and `AddCookieAuthenticationSessionIssuer` run ASP.NET Core Identity's own `SecurityStampValidator` on the session cookie, so the validation logic is Identity's and not a copy. When the stamp no longer matches, or the policy denies the account, the cookie is rejected and removed. This also works for a cookie scheme you register yourself with `AddCookie`, as long as `CookieSessionOptions.Scheme` names it; your own `OnValidatePrincipal` handler is kept and runs after the check.
+
+```cs
+.AddCookieSession(options => {
+    options.ValidateSession = true;                           // default
+    options.ValidationInterval = TimeSpan.FromMinutes(5);     // default: Identity's 30 minutes
+});
+```
+
+The check runs once per `ValidationInterval` per session, not on every request, so a revoked cookie session can keep working for up to that long. A shorter interval closes the window and costs one user lookup per interval per session; `TimeSpan.Zero` checks every request. The interval sets Identity's global `SecurityStampValidatorOptions.ValidationInterval`, so it applies to every cookie scheme that uses Identity's validator. A negative value fails at startup, and `ValidateSession = false` turns the check off.
+
+`SignInManager<TUser>` resolves to the library's sign-in manager so that the policy runs during validation. If you register your own derived `SignInManager<TUser>`, it is kept, and the policy is not asked for cookie sessions (the stamp is still checked).
+
+### Access JWTs
+
+`UseJwt` adds a `session_version` claim to every access token: a one-way hash of the user's security stamp. The stamp itself never appears in a token. On each request the API loads the user, compares the claim with the current stamp in fixed time and asks the policy. An unknown user, a missing or different version and any denial fail the token with an ordinary 401 that carries no explanation.
+
+```cs
+.UseJwt("Bearer", options => { /* ... */ })
+.AddJwtSessionValidation("Bearer", options => {
+    options.Enabled = true;                           // default
+    options.ClaimType = "session_version";            // default
+    options.CacheDuration = TimeSpan.Zero;            // default: check every request
+});
+```
+
+This is on by default, and it has a cost: one user lookup and one policy evaluation per authenticated request. Two ways to reduce it:
+
+- Keep access tokens short (a few minutes) and rely on refresh, with `Enabled = false`. Revocation then takes effect within the token lifetime, with no per-request cost.
+- Set `CacheDuration` to remember a successful check in process memory, per user and session version. Every revocation, suspension and deletion is then delayed by up to that duration, and each server instance has its own cache.
+
+Tokens that carry no `session_version` are rejected while validation is enabled. That includes tokens from a custom `IJwtProvider`, and tokens issued before the upgrade. Applications that issue tokens some other way must set `Enabled = false`, or add the claim themselves with `JwtProvider`'s `sessionVersionClaimType` constructor argument. Issuing fails with an explicit error if the user store supplies no security stamp, because the token could never be validated.
+
+### Ending sessions
+
+`ISessionRevocationService<TUser>` is the one place that ends sessions. `RevokeAllSessionsAsync(user)` revokes every refresh token and then rotates the stamp; `InvalidateAccessTokensAsync(user)` rotates the stamp only. The built-in password, external-login, two-factor-reset and logout-all flows use it, and so should your own credential-change flows. If the stamp cannot be rotated the call throws, because a silent failure would leave issued tokens valid. Rotating the stamp also invalidates the user's pending Identity password-reset and email-confirmation tokens and email or SMS two-factor codes.
+
+`MapAdminUserApi` maps `DELETE admin/users/{userId}/sessions` into its administrator group. It ends every session of the user and answers 204 (also when the user had none) or 404 for an unknown user, and it returns no token. It requires the `Administrator` role or the policy you pass, and in cookie mode a trusted Origin. Pass `mapSessionRevocation: false` to leave it out.
+
+Roles and claims are copied into a JWT when it is issued. To make a role or claim change take effect before the token expires, opt in on the user role and claim endpoints:
+
+```cs
+app.MapGroup("api/user")
+    .RequireAuthorization("ManageUserRole")
+    .MapUserRoleManageApi<IdentityUser<int>>(invalidateAccessTokens: true)
+    .MapUserClaimManageApi<IdentityUser<int>>(invalidateAccessTokens: true);
+```
+
+After a successful change the user's stamp is rotated. Their next request fails with 401, and a refresh returns a token with the new roles. It is off by default because the rotation also invalidates the user's pending reset and confirmation tokens. Mapping fails at startup if the option is on and `ISessionRevocationService` is not registered. Role-level claim changes affect many users and are not covered.
+
+### Security notes
+
+- A temporary lockout rejects existing cookie sessions and access tokens as well as new sign-ins. Anyone who can trigger a lockout (by failing a password enough times) can therefore also sign the account out. If you prefer that existing sessions survive a lockout, return `Allowed` for `SessionValidation` when the user is only locked out.
+- A user whose account is locked is not told why, and neither is an attacker: every denial is the same 401.
+- A refresh denied by a temporary lockout does not consume the token, so the client succeeds after the lockout ends.
+
+### Upgrade notes
+
+- `RefreshTokenService<TKey>` is now `RefreshTokenService<TUser, TKey>` and takes `IUserManager<TUser>` and `IAccountStatusPolicy<TUser>`. Applications that register refresh tokens through `AddRefreshToken` are not affected; code that constructed the service by hand must pass them. A permanent denial or a missing user now revokes that user's sessions during rotation, and `/refresh` no longer repeats the check.
+- Access JWTs now carry `session_version` and are rejected without it. Existing tokens stop working once, at the upgrade; clients with a refresh token recover by refreshing. Set `JwtSessionValidationOptions.Enabled = false` to keep the old behavior.
+- `JwtProvider<TUser, TKey>` has a second constructor with a `sessionVersionClaimType` argument. The three-argument constructor still issues no session version.
+- Cookie sessions are now validated against the security stamp. Set `CookieSessionOptions.ValidateSession = false` to keep cookies valid until they expire.
+- `logout/all`, password reset, password change, add password, external-login unlinking and the administrator two-factor reset now also rotate the security stamp. The password flows already did; the others did not.
+- `SignInManager<TUser>` resolves to the library's `RuntimeAppsSignInManager` unless you registered your own, so direct uses of `SignInManager<TUser>` now get its two-factor handling.
+- `IUserSecurityStampManager<TUser>` is new, is implemented by `RuntimeAppsUserManager` and resolves to the same scoped instance as the other manager interfaces.
+- `UserAccountService` gained trailing optional constructor parameters, `IAccountStatusPolicy<TUser>` and `ISessionRevocationService<TUser>`. `TwoFactorLoginService` now takes the policy in place of its own eligibility logic.
+- Register a custom `IAccountStatusPolicy<TUser>` after `AddRuntimeAppsAuthentication`; the default is registered with `TryAdd`, so an earlier registration also wins.
 
 ## Cookie sessions, CSRF and CORS
 
@@ -794,7 +932,7 @@ Confirmed accounts are never modified or registered again; the API returns the s
 
 ### Administrator provisioning
 
-Map `MapAdminUserApi<TUser, TUserDto, TKey>()` separately from public registration. By default, the endpoint requires the `Administrator` role. Alternatively, pass a named authorization policy. It creates an already-confirmed user, returns the user DTO, and does not issue an authentication token. When [two-factor authentication](#two-factor-authentication) is registered, it also maps the administrator two-factor reset.
+Map `MapAdminUserApi<TUser, TUserDto, TKey>()` separately from public registration. By default, the endpoint requires the `Administrator` role. Alternatively, pass a named authorization policy. It creates an already-confirmed user, returns the user DTO, and does not issue an authentication token. When [two-factor authentication](#two-factor-authentication) is registered, it also maps the administrator two-factor reset, and it maps `DELETE admin/users/{userId}/sessions`, which ends every session of a user (see [Ending sessions](#ending-sessions)).
 
 ### External login policy
 
