@@ -9,11 +9,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Services;
-using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -37,16 +38,13 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
             routes.MapPost("refresh", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
-                IUserLockoutManager<TUser> lockoutManager,
-                IUserLoginManager<TUser> loginManager,
-                ISignInManager<TUser> signInManager,
+                IAccountStatusPolicy<TUser> accountStatusPolicy,
                 IUserClaimsPrincipalFactory<TUser> principalFactory,
                 IRefreshTokenService<TKey> refreshTokenService,
                 IServiceProvider services,
                 IEnumerable<IAuthenticationSessionIssuer<TUser>> sessionIssuers,
                 IOptions<RefreshTokenOptions> options,
-                IOptions<CookieSessionOptions> cookieOptions,
-                IOptions<VerificationOptions> verificationOptions) => {
+                IOptions<CookieSessionOptions> cookieOptions) => {
                     // Throttle per client address before any token or database work.
                     var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Refresh);
                     if(limited != null)
@@ -73,12 +71,9 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                         return Results.Unauthorized();
                     }
 
-                    var isLockedOut = await lockoutManager.IsLockedOutAsync(user);
-                    var hasExternalLogin = (await loginManager.GetLoginsAsync(user)).Count > 0;
-                    var emailPolicyAllowsSignIn = user.EmailConfirmed ||
-                        (hasExternalLogin && !verificationOptions.Value.RequireEmailVerificationForExternalLogins);
-                    if(isLockedOut || !emailPolicyAllowsSignIn ||
-                       (user.EmailConfirmed && !await signInManager.CanSignInAsync(user))) {
+                    // The same policy that login and the second step use. Every denial answers an identical 401.
+                    var status = await accountStatusPolicy.EvaluateAsync(user, AccountStatusPurpose.Refresh, context.RequestAborted);
+                    if(!status.IsAllowed) {
                         await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
                         return Results.Unauthorized();
                     }

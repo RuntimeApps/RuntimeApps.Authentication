@@ -36,6 +36,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             Services.TryAddScoped<ITwoFactorSecurityStampValidator, TwoFactorSecurityStampValidator<TUser>>();
             Services.TryAddScoped<IUserClaimsPrincipalFactory<TUser>, UserClaimsPrincipalFactory<TUser, TRole>>();
             Services.TryAddScoped<IUserConfirmation<TUser>, DefaultUserConfirmation<TUser>>();
+            Services.TryAddScoped<Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>, Features.AccountStatus.Services.DefaultAccountStatusPolicy<TUser, TKey>>();
             AddUserManagerRegistration();
             Services.TryAddScoped<IUserManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             AddUserManagerInterfaces();
