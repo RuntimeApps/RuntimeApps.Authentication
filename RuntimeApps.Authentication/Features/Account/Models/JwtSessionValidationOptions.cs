@@ -26,6 +26,16 @@ namespace RuntimeApps.Authentication.Features.Account.Models {
         public string ClaimType { get; set; } = "session_version";
 
         /// <summary>
+        /// A separator mixed into the hash of the security stamp. Defaults to <c>runtimeapps.session-version.v1:</c>.
+        /// Applications that share users (and so security stamps) can use different values so that a token of one is not
+        /// accepted by the other, and changing the value signs everyone out of their access tokens at once. It is not a
+        /// secret and not a security boundary: tokens are signed, so a guessed value lets nobody forge one. Every instance
+        /// that issues or validates tokens of the same application must use the same value, and a custom
+        /// <c>JwtProvider</c> must be given the same value.
+        /// </summary>
+        public string Domain { get; set; } = RuntimeApps.Authentication.Features.Account.Services.JwtSessionVersion.DefaultDomain;
+
+        /// <summary>
         /// How long a successful check is remembered in this process, per user and session version. Defaults to
         /// <see cref="TimeSpan.Zero"/>: every request checks the user. A positive value saves the lookup but delays every
         /// revocation, suspension and deletion by up to that long, and each server instance has its own memory. Must not be negative.

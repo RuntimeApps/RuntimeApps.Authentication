@@ -22,6 +22,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly IUserClaimsPrincipalFactory<TUser> _userClaimsPrincipalFactory;
         private readonly string _securityStampClaimType;
         private readonly string _sessionVersionClaimType;
+        private readonly string _sessionVersionDomain;
 
         /// <param name="options">The options of the JWT scheme, for example <c>IOptionsMonitor&lt;JwtBearerOptions&gt;.Get(scheme)</c>.</param>
         /// <param name="userClaimsPrincipalFactory">Creates the claims that go into the token.</param>
@@ -33,9 +34,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         }
         /// <param name="sessionVersionClaimType">When set, the token carries a hash of the user's security stamp under this claim.
         /// Issuing then fails if the principal factory supplies no security stamp, because the token could never be validated.</param>
-        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory, IdentityOptions identityOptions, string sessionVersionClaimType)
+        /// <param name="sessionVersionDomain">Must equal <c>JwtSessionValidationOptions.Domain</c>, or the API rejects the token. Null means the default.</param>
+        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory, IdentityOptions identityOptions, string sessionVersionClaimType, string sessionVersionDomain = null)
             : this(options, userClaimsPrincipalFactory, identityOptions) {
             _sessionVersionClaimType = string.IsNullOrWhiteSpace(sessionVersionClaimType) ? null : sessionVersionClaimType;
+            _sessionVersionDomain = sessionVersionDomain;
         }
 
         public async Task<Token> GenerateTokenAsync(TUser user, CancellationToken cancellationToken = default) {
@@ -55,7 +58,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                     ?? throw new InvalidOperationException("Session validation is enabled, but the user store supplied no security stamp, so the token could never be validated. Use a store that supports security stamps or disable JwtSessionValidationOptions.Enabled.");
                 // A claim of that name from the principal factory must not be able to stand in for the real one.
                 claims.RemoveAll(claim => string.Equals(claim.Type, _sessionVersionClaimType, StringComparison.Ordinal));
-                claims.Add(new System.Security.Claims.Claim(_sessionVersionClaimType, JwtSessionVersion.Compute(stamp)));
+                claims.Add(new System.Security.Claims.Claim(_sessionVersionClaimType, JwtSessionVersion.Compute(stamp, _sessionVersionDomain)));
             }
 
             DateTime expire = DateTime.UtcNow.Add(_jwtOption.RefreshInterval);

@@ -57,7 +57,7 @@ internal sealed class JwtSessionValidationConfiguration<TUser>(string scheme, IO
         var users = services.GetRequiredService<IUserManager<TUser>>();
         var user = await users.GetUserAsync(principal);
         var stamp = user == null ? null : await services.GetRequiredService<IUserSecurityStampManager<TUser>>().GetSecurityStampAsync(user);
-        if(!JwtSessionVersion.Matches(claim, stamp)) {
+        if(!JwtSessionVersion.Matches(claim, stamp, settings.Domain)) {
             context.Fail("The session version of the access token is no longer current.");
             return;
         }

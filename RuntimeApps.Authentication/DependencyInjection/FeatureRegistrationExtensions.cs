@@ -210,7 +210,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
                 services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<JwtBearerOptions>>().Get(scheme),
                 services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserClaimsPrincipalFactory<TUser>>(),
                 services.GetService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>()?.Value,
-                SessionVersionClaimType(services.GetService<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>>()?.Value)));
+                SessionVersionClaimType(services.GetService<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>>()?.Value),
+                services.GetService<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>>()?.Value.Domain));
 
         private static string SessionVersionClaimType(RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions options) =>
             options is { Enabled: true } ? options.ClaimType : null;
@@ -229,8 +230,9 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentException.ThrowIfNullOrWhiteSpace(scheme);
             builder.Services.AddOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>()
-                .Validate(o => !string.IsNullOrWhiteSpace(o.ClaimType) && o.CacheDuration >= TimeSpan.Zero,
-                    "JWT session validation: ClaimType is required and CacheDuration must not be negative.")
+                .Validate(o => !string.IsNullOrWhiteSpace(o.ClaimType) && o.CacheDuration >= TimeSpan.Zero
+                        && !string.IsNullOrWhiteSpace(o.Domain) && o.Domain.Length <= 256,
+                    "JWT session validation: ClaimType and Domain are required (Domain up to 256 characters) and CacheDuration must not be negative.")
                 .ValidateOnStart();
             if(configure != null) builder.Services.Configure(configure);
             if(builder.Services.Any(d => d.ImplementationInstance is JwtSessionValidationMarker marker && marker.Scheme == scheme))

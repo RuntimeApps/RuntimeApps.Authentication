@@ -622,12 +622,14 @@ The check runs once per `ValidationInterval` per session, not on every request, 
     options.Enabled = true;                           // default
     options.ClaimType = "session_version";            // default
     options.CacheDuration = TimeSpan.Zero;            // default: check every request
+    options.Domain = "runtimeapps.session-version.v1:"; // default; see below
 });
 ```
 
 This is on by default, and it has a cost: one user lookup and one policy evaluation per authenticated request. Two ways to reduce it:
 
 - Keep access tokens short (a few minutes) and rely on refresh, with `Enabled = false`. Revocation then takes effect within the token lifetime, with no per-request cost.
+- `Domain` is mixed into the hash of the stamp. Give applications that share users different values and a token of one is not accepted by the other; change it and every access token stops working once, while refresh tokens still work. It is not a secret and not a security boundary, because tokens are signed. All instances of one application must use the same value, and a `JwtProvider` you build yourself needs it as its `sessionVersionDomain` argument.
 - Set `CacheDuration` to remember a successful check in process memory, per user and session version. Every revocation, suspension and deletion is then delayed by up to that duration, and each server instance has its own cache.
 
 Tokens that carry no `session_version` are rejected while validation is enabled. That includes tokens from a custom `IJwtProvider`, and tokens issued before the upgrade. Applications that issue tokens some other way must set `Enabled = false`, or add the claim themselves with `JwtProvider`'s `sessionVersionClaimType` constructor argument. Issuing fails with an explicit error if the user store supplies no security stamp, because the token could never be validated.

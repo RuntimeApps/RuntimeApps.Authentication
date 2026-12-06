@@ -10,10 +10,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.Features.Account.Models;
+using RuntimeApps.Authentication.Features.Account.Services;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 
@@ -36,6 +38,13 @@ public sealed class JwtSessionValidationTest {
         /// <summary>Issues a token the way the library does, for the stored user.</summary>
         public async Task<string> IssueAsync() {
             var response = await Client.PostAsync("/token", null, Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await response.Content.ReadAsStringAsync(Token);
+        }
+
+        /// <summary>Issues a token with a provider that was given another session version domain.</summary>
+        public async Task<string> IssueWithDomainAsync(string domain) {
+            var response = await Client.PostAsync("/token-with-domain?domain=" + Uri.EscapeDataString(domain ?? string.Empty), null, Token);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             return await response.Content.ReadAsStringAsync(Token);
         }
@@ -98,6 +107,12 @@ public sealed class JwtSessionValidationTest {
         app.UseAuthorization();
         app.MapPost("/token", async (UserManager<IdentityUser> users, IJwtProvider<IdentityUser> jwt) =>
             Results.Text((await jwt.GenerateTokenAsync(await users.FindByNameAsync("alice"))).AuthenticationToken));
+        app.MapPost("/token-with-domain", async (string domain, UserManager<IdentityUser> users, IUserClaimsPrincipalFactory<IdentityUser> factory,
+            IOptionsMonitor<JwtBearerOptions> jwt, IOptions<IdentityOptions> identity) => {
+            var provider = new JwtProvider<IdentityUser, string>(jwt.Get(JwtTestHarness.Scheme), factory, identity.Value, "session_version",
+                string.IsNullOrEmpty(domain) ? null : domain);
+            return Results.Text((await provider.GenerateTokenAsync(await users.FindByNameAsync("alice"))).AuthenticationToken);
+        });
         app.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(user.Identity?.Name)).RequireAuthorization();
 
         await app.StartAsync(Token);
@@ -265,6 +280,61 @@ public sealed class JwtSessionValidationTest {
         await env.RotateStampAsync();
         Assert.Equal(HttpStatusCode.Unauthorized, (await env.GetMeAsync(token)).StatusCode);
         Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task ACustomDomain_AcceptsTokensIssuedByTheLibrary_AndTokensOfTheSameDomain() {
+        await using var env = await StartAsync(options => options.Domain = "app-a:");
+
+        Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(await env.IssueAsync())).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(await env.IssueWithDomainAsync("app-a:"))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("app-b:")]
+    [InlineData("app-a")]
+    [InlineData("APP-A:")]
+    [InlineData(null)]
+    public async Task ATokenOfAnotherDomain_IsRejected_WithoutDetail(string tokenDomain) {
+        await using var env = await StartAsync(options => options.Domain = "app-a:");
+
+        await AssertRejectedWithoutDetailAsync(await env.GetMeAsync(await env.IssueWithDomainAsync(tokenDomain)));
+    }
+
+    [Fact]
+    public async Task WithoutAConfiguredDomain_TheDefaultApplies_OnBothSides() {
+        await using var env = await StartAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(await env.IssueWithDomainAsync(null))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(await env.IssueWithDomainAsync("runtimeapps.session-version.v1:"))).StatusCode);
+        await AssertRejectedWithoutDetailAsync(await env.GetMeAsync(await env.IssueWithDomainAsync("app-b:")));
+    }
+
+    [Fact]
+    public async Task ACustomDomain_StillStopsWorkingAfterTheStampIsRotated() {
+        await using var env = await StartAsync(options => options.Domain = "app-a:");
+        var token = await env.IssueAsync();
+        Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(token)).StatusCode);
+
+        await env.RotateStampAsync();
+
+        await AssertRejectedWithoutDetailAsync(await env.GetMeAsync(token));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ABlankDomain_FailsStartup(string domain) {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => StartAsync(options => options.Domain = domain));
+
+        Assert.Contains("Domain", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ATooLongDomain_FailsStartup() {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => StartAsync(options => options.Domain = new string('a', 257)));
+
+        Assert.Contains("Domain", error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
