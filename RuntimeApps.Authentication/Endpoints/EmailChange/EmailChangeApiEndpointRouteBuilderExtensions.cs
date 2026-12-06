@@ -25,8 +25,8 @@ public static class EmailChangeApiEndpointRouteBuilderExtensions {
     /// <remarks>
     /// <list type="bullet">
     /// <item><c>POST email/change</c> takes <c>newEmail</c> plus fresh proof of control (<c>currentPassword</c>, or
-    /// <c>reauthenticationProvider</c> and <c>reauthenticationToken</c> of a linked provider) and sends a code to the new
-    /// address. It answers 202 with a verification handle. The answer is the same when another account holds the address,
+    /// <c>reauthenticationProvider</c> and <c>reauthenticationToken</c> of a linked provider; not needed when
+    /// <c>EmailChangeOptions.RequireReauthentication</c> is turned off) and sends a code to the new address. It answers 202 with a verification handle. The answer is the same when another account holds the address,
     /// so it cannot be used to find out which emails are registered. 400 is an invalid or unchanged address, 403 failed
     /// re-authentication, 423 a locked account, 429 throttled.</item>
     /// <item><c>POST email/change/verify</c> takes the handle and the code. The request must have been started by the same

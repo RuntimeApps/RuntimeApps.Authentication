@@ -34,7 +34,8 @@ public sealed class EmailChangeService<TUser, TKey>(
     ISessionRevocationService<TUser> sessionRevocation = null,
     IVerificationRequestStore<TKey> requestStore = null,
     IEmailChangeNotifier<TUser> notifier = null,
-    ILogger<EmailChangeService<TUser, TKey>> logger = null) : IEmailChangeService<TUser>
+    ILogger<EmailChangeService<TUser, TKey>> logger = null,
+    IOptions<EmailChangeOptions> emailChangeOptions = null) : IEmailChangeService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaximumEmailLength = 256;
@@ -42,6 +43,7 @@ public sealed class EmailChangeService<TUser, TKey>(
     private const int MaximumCodeLength = 64;
     private readonly VerificationOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly bool _requireReauthentication = emailChangeOptions?.Value.RequireReauthentication ?? true;
 
     public async Task<Result<EmailChangeVerificationResponse>> StartAsync(
         TUser user, string newEmail, ReauthenticationModel reauthentication, CancellationToken cancellationToken = default) {
@@ -54,7 +56,8 @@ public sealed class EmailChangeService<TUser, TKey>(
         if(await lockoutManager.IsLockedOutAsync(user))
             return Failure<EmailChangeVerificationResponse>(ResultCode.Locked, "AccountLocked", "The account is temporarily locked.");
         // Checked before anything depends on the new address, so only the account's owner gets any answer about it.
-        if(!await reauthenticator.IsReauthenticatedAsync(user, reauthentication, cancellationToken))
+        // The application can turn this off (EmailChangeOptions.RequireReauthentication): the signed-in session then decides.
+        if(_requireReauthentication && !await reauthenticator.IsReauthenticatedAsync(user, reauthentication, cancellationToken))
             return Failure<EmailChangeVerificationResponse>(ResultCode.Forbidden, "ReauthenticationRequired", "Re-authentication is required to change the email address.");
 
         if(string.Equals(normalizer.NormalizeEmail(user.Email ?? string.Empty), normalizer.NormalizeEmail(email), StringComparison.Ordinal))

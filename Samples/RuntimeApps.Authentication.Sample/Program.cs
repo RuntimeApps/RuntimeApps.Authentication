@@ -52,7 +52,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Method = ForgotPasswordMethod.VerificationCode;
     })
     // Optional: verified email change (needs the verification services above, a store and a sender).
-    .AddEmailChange()
+    // RequireReauthentication (default true) makes the user send the current password to start a change;
+    // set it to false to accept a valid token alone.
+    .AddEmailChange(options => options.RequireReauthentication = true)
     //Add implemetation of entity framework core user stores.
     .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>()
     // Add default mapper between IdentityUser and IdentityUserDto

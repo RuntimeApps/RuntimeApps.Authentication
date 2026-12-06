@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
+using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
@@ -37,10 +38,10 @@ public class EmailChangeServiceTest {
             .ReturnsAsync(VerificationOperationResult.Success("real-handle", Expiry));
     }
 
-    private EmailChangeService<TestUser, int> Sut(bool withSessionRevocation = true) =>
+    private EmailChangeService<TestUser, int> Sut(bool withSessionRevocation = true, bool requireReauthentication = true) =>
         new(_workflow.Object, _emails.Object, _lockout.Object, _reauthenticator.Object, new UpperInvariantLookupNormalizer(),
             Options.Create(new VerificationOptions()), new FixedTime(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)),
-            withSessionRevocation ? _sessions.Object : null);
+            withSessionRevocation ? _sessions.Object : null, emailChangeOptions: Options.Create(new EmailChangeOptions { RequireReauthentication = requireReauthentication }));
 
     private void StartWillNotBeCalled() =>
         _workflow.Verify(w => w.StartAsync(It.IsAny<TestUser>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -93,6 +94,52 @@ public class EmailChangeServiceTest {
         Assert.Equal("ReauthenticationRequired", Assert.Single(result.Errors).Code);
         _emails.Verify(e => e.FindByEmailAsync(It.IsAny<string>()), Times.Never);
         StartWillNotBeCalled();
+    }
+
+    [Fact]
+    public async Task Start_WithReauthenticationTurnedOff_NeedsNoProof_ButStillSendsTheCode() {
+        _reauthenticator.Setup(r => r.IsReauthenticatedAsync(It.IsAny<TestUser>(), It.IsAny<ReauthenticationModel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var result = await Sut(requireReauthentication: false).StartAsync(_user, NewEmail, null, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("real-handle", result.Data.VerificationHandle);
+        _reauthenticator.Verify(r => r.IsReauthenticatedAsync(It.IsAny<TestUser>(), It.IsAny<ReauthenticationModel>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Start_WithReauthenticationTurnedOff_ALockedAccountIsStillRefused() {
+        _lockout.Setup(l => l.IsLockedOutAsync(_user)).ReturnsAsync(true);
+
+        var result = await Sut(requireReauthentication: false).StartAsync(_user, NewEmail, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ResultCode.Locked, result.Code);
+    }
+
+    [Fact]
+    public async Task Start_WithReauthenticationTurnedOff_TheAddressRulesStillApply() {
+        _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser { Id = 2, Email = NewEmail });
+        var sut = Sut(requireReauthentication: false);
+
+        var taken = await sut.StartAsync(_user, NewEmail, null, TestContext.Current.CancellationToken);
+        var same = await sut.StartAsync(_user, "old@example.com", null, TestContext.Current.CancellationToken);
+
+        Assert.NotEqual("real-handle", taken.Data.VerificationHandle);
+        Assert.Equal("EmailUnchanged", Assert.Single(same.Errors).Code);
+        StartWillNotBeCalled();
+    }
+
+    [Fact]
+    public async Task Start_WithoutOptions_RequiresReauthenticationByDefault() {
+        _reauthenticator.Setup(r => r.IsReauthenticatedAsync(It.IsAny<TestUser>(), It.IsAny<ReauthenticationModel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var sut = new EmailChangeService<TestUser, int>(_workflow.Object, _emails.Object, _lockout.Object, _reauthenticator.Object,
+            new UpperInvariantLookupNormalizer(), Options.Create(new VerificationOptions()));
+
+        var result = await sut.StartAsync(_user, NewEmail, Proof, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ResultCode.Forbidden, result.Code);
     }
 
     [Theory]

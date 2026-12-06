@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using RuntimeApps.Authentication.Features.Account.Services;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
+using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
@@ -96,9 +97,12 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// registered when no provider of that name exists yet, because the library redeems an Identity change-email token
         /// when the code is accepted. Expose the endpoints with <c>MapUpdateEmailApi</c>.
         /// </summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddEmailChange<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddEmailChange<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<EmailChangeOptions> configureOptions = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
+            var emailChangeOptions = builder.Services.AddOptions<EmailChangeOptions>();
+            if(configureOptions != null)
+                emailChangeOptions.Configure(configureOptions);
             builder.Services.TryAddTransient<DataProtectorTokenProvider<TUser>>();
             builder.Services.Configure<IdentityOptions>(o => o.Tokens.ProviderMap.TryAdd(TokenOptions.DefaultProvider, new TokenProviderDescriptor(typeof(DataProtectorTokenProvider<TUser>))));
             builder.Services.TryAddScoped<Reauthenticator<TUser>>();

@@ -23,21 +23,6 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
         private readonly IVerificationPurposeHandler<TUser, TKey> _fallbackHandler;
         private readonly TimeProvider _timeProvider;
 
-        // Keep the original constructor available for applications that instantiate this service directly.
-        public VerificationWorkflowService(
-            IVerificationRequestStore<TKey> store,
-            IVerificationCodeGenerator<TUser, TKey> generator,
-            IVerificationCodeVerifier<TKey> verifier,
-            IVerificationSender<TUser, TKey> sender,
-            IUserManager<TUser> userManager,
-            IUserPasswordManager<TUser> passwordManager,
-            ILookupNormalizer normalizer,
-            IOptions<VerificationOptions> options,
-            TimeProvider timeProvider = null)
-            : this(store, generator, verifier, sender, userManager, passwordManager, normalizer, options,
-                Options.Create(new ForgotPasswordOptions()), timeProvider) {
-        }
-
         public VerificationWorkflowService(
             IVerificationRequestStore<TKey> store,
             IVerificationCodeGenerator<TUser, TKey> generator,

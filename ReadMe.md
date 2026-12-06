@@ -1195,7 +1195,11 @@ Changing the email address of an account is optional and opt-in: nothing maps it
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
     .AddVerificationServices()
-    .AddEmailChange()   // after AddVerificationServices; needs a request store and a sender (see above)
+    .AddEmailChange(options => {
+        // Default true: starting a change needs the current password (or a fresh linked-provider token).
+        // Set false to accept a valid access token or session alone. See "Re-authentication" below.
+        options.RequireReauthentication = true;
+    })   // after AddVerificationServices; needs a request store and a sender (see above)
     .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>();
 
 // The signed-in user changes their own email.
@@ -1227,6 +1231,7 @@ All three require an authenticated user (and a trusted `Origin` in cookie mode).
 | 423 | Account locked (start). |
 | 429 | Throttled; see [rate limiting](#rate-limiting-and-brute-force-protection). |
 
+- **Re-authentication.** `EmailChangeOptions.RequireReauthentication` (default `true`) decides whether starting a change needs fresh proof. When `false`, a valid access token or cookie session is enough: the body is just `{ "newEmail": "..." }`, any password in it is ignored, and the 403 `ReauthenticationRequired` answer cannot happen. The new address still has to be verified with a code, and a locked account is still refused. Turning it off is a trade-off: anyone holding a stolen token who also controls an inbox can move the account to it and then use password recovery to take it over. Keep it on unless your accounts have no password or linked provider to prove control with.
 - **Same user only.** The request must be verified by the account that started it. A code that reaches another session is rejected without consuming the owner's request.
 - **One change at a time.** Starting a new change, or completing one, cancels the user's other pending changes. A change started before an administrator changed the address cannot be completed afterwards.
 - **User name.** The user name follows the new address only when it was equal to the old address.
@@ -1272,6 +1277,6 @@ Purposes are completed by `IVerificationPurposeHandler<TUser, TKey>` implementat
 - Without `AddEmailChange` nothing changes: no new endpoints, services or options.
 - **No database change.** Email change uses the existing verification-request table and the existing `EmailChange` purpose, so no migration is needed.
 - `IVerificationRequestStore<TKey>` has a new method, `SupersedeOtherPendingAsync`. Custom stores must implement it; the EF store already does.
-- `VerificationWorkflowService` accepts an optional list of purpose handlers. Applications that construct it by hand keep working; the built-in handlers are used by default.
+- `VerificationWorkflowService` now has a single constructor, which also takes `IOptions<ForgotPasswordOptions>` and an optional list of purpose handlers. The shorter constructor without `ForgotPasswordOptions` is removed; applications that construct the service by hand must pass the options (dependency injection needs no change). Built-in handlers are used when no list is passed.
 - `TwoFactorReauthenticator` now derives from the shared `Reauthenticator<TUser>`, and `TwoFactorReauthenticationModel` derives from `ReauthenticationModel`. Existing two-factor registrations, models and mocks keep working.
 - If your `IVerificationSender` switches on the purpose, add wording for `EmailChange`.
