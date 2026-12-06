@@ -7,6 +7,7 @@ using RuntimeApps.Authentication.Sample.Services;
 using RuntimeApps.Authentication.Sample.Model;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Endpoints.Account;
+using RuntimeApps.Authentication.Endpoints.EmailChange;
 using RuntimeApps.Authentication.Endpoints.PasswordRecovery;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Endpoints.Roles;
@@ -18,6 +19,7 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
+using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.Registration.Models;
@@ -49,6 +51,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // Choose Link and configure FrontendResetUrl to enable frontend-hosted reset links.
         options.Method = ForgotPasswordMethod.VerificationCode;
     })
+    // Optional: verified email change (needs the verification services above, a store and a sender).
+    .AddEmailChange()
     //Add implemetation of entity framework core user stores.
     .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>()
     // Add default mapper between IdentityUser and IdentityUserDto
@@ -91,6 +95,8 @@ builder.Services.AddOptions<SmtpVerificationOptions>()
     .ValidateOnStart();
 builder.Services.AddScoped<IVerificationSender<IdentityUser<int>, int>,
     MailKitVerificationSender<IdentityUser<int>, int>>();
+// Optional: tells the previous address when an email change happens.
+builder.Services.AddScoped<IEmailChangeNotifier<IdentityUser<int>>, MailKitEmailChangeNotifier<IdentityUser<int>>>();
 
 builder.Services.AddAuthorization(options => options.AddPolicy("Admin", policy => policy.RequireRole("Administrator")));
 
@@ -136,7 +142,15 @@ app.MapGroup("api")
 
 app.MapGroup("api")
     .WithTags("Administrator APIs")
-    .MapAdminUserApi<IdentityUser<int>, IdentityUserDto<int>, int>("Admin");
+    .MapAdminUserApi<IdentityUser<int>, IdentityUserDto<int>, int>("Admin")
+    // Optional: PUT api/admin/users/{userId}/email. Anyone who passes this policy can move any account to an address
+    // they control, so use a dedicated policy in a real application.
+    .MapUpdateUserEmailApi<IdentityUser<int>>("Admin");
+
+// Optional: the signed-in user changes their own email (POST email/change, email/change/verify, email/change/resend).
+app.MapGroup("api/account")
+    .WithTags("Account APIs")
+    .MapUpdateEmailApi<IdentityUser<int>, int>();
 
 app.MapGroup("api/account")
     .WithTags("Account APIs")
