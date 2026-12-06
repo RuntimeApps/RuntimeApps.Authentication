@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using MimeKit;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
+using RuntimeApps.Authentication.Sample.Model;
 
 namespace RuntimeApps.Authentication.Sample.Services {
     /// <summary>
