@@ -288,6 +288,25 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
                     item => item.Status, VerificationRequestStatus.Superseded), cancellationToken);
         }
 
+        public async Task SupersedeOtherPendingAsync(
+            TKey userId,
+            VerificationPurpose purpose,
+            VerificationChannel channel,
+            TKey keepRequestId,
+            CancellationToken cancellationToken = default) {
+            EnsureRelational();
+            await Requests.Where(item =>
+                    object.Equals(item.UserId, userId) &&
+                    item.Purpose == purpose &&
+                    item.Channel == channel &&
+                    item.CustomPurpose == null &&
+                    item.CustomChannel == null &&
+                    !item.Id.Equals(keepRequestId) &&
+                    item.Status == VerificationRequestStatus.Pending)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    item => item.Status, VerificationRequestStatus.Superseded), cancellationToken);
+        }
+
         private void EnsureRelational() {
             if(!_dbContext.Database.IsRelational())
                 throw new NotSupportedException("Atomic verification-request operations require a relational EF Core provider.");

@@ -6,6 +6,7 @@ using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using RuntimeApps.Authentication.Features.Verification.Services.PurposeHandlers;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Services {
     public sealed class VerificationWorkflowService<TUser, TKey> : IForgotPasswordVerificationWorkflow<TUser, TKey>
@@ -16,10 +17,10 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
         private readonly IVerificationCodeVerifier<TKey> _verifier;
         private readonly IVerificationSender<TUser, TKey> _sender;
         private readonly IUserManager<TUser> _userManager;
-        private readonly IUserPasswordManager<TUser> _passwordManager;
         private readonly ILookupNormalizer _normalizer;
         private readonly VerificationOptions _options;
-        private readonly ForgotPasswordOptions _forgotOptions;
+        private readonly Dictionary<VerificationPurpose, IVerificationPurposeHandler<TUser, TKey>> _handlers;
+        private readonly IVerificationPurposeHandler<TUser, TKey> _fallbackHandler;
         private readonly TimeProvider _timeProvider;
 
         // Keep the original constructor available for applications that instantiate this service directly.
@@ -47,20 +48,36 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             ILookupNormalizer normalizer,
             IOptions<VerificationOptions> options,
             IOptions<ForgotPasswordOptions> forgotOptions,
-            TimeProvider timeProvider = null) {
+            TimeProvider timeProvider = null,
+            IEnumerable<IVerificationPurposeHandler<TUser, TKey>> purposeHandlers = null) {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _generator = generator ?? throw new ArgumentNullException(nameof(generator));
             _verifier = verifier ?? throw new ArgumentNullException(nameof(verifier));
             _sender = sender ?? throw new ArgumentNullException(nameof(sender));
             _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
-            _passwordManager = passwordManager ?? throw new ArgumentNullException(nameof(passwordManager));
+            ArgumentNullException.ThrowIfNull(passwordManager);
             _normalizer = normalizer ?? throw new ArgumentNullException(nameof(normalizer));
             _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
-            _forgotOptions = forgotOptions?.Value ?? throw new ArgumentNullException(nameof(forgotOptions));
+            ArgumentNullException.ThrowIfNull(forgotOptions);
             _options.Validate();
-            _forgotOptions.Validate();
             _timeProvider = timeProvider ?? TimeProvider.System;
+            _fallbackHandler = new FallbackVerificationPurposeHandler<TUser, TKey>(userManager);
+
+            // Built-in handlers first, so a workflow created without a handler list behaves as it always did. Handlers
+            // that are supplied (dependency injection supplies the registered ones) replace them; the last one wins.
+            _handlers = new Dictionary<VerificationPurpose, IVerificationPurposeHandler<TUser, TKey>> {
+                [VerificationPurpose.Registration] = new RegistrationVerificationHandler<TUser, TKey>(userManager, normalizer),
+                [VerificationPurpose.PasswordReset] = new PasswordResetVerificationHandler<TUser, TKey>(passwordManager, normalizer, forgotOptions)
+            };
+            if(userManager is IUserEmailManager<TUser> emailManager)
+                _handlers[VerificationPurpose.EmailChange] = new EmailChangeVerificationHandler<TUser, TKey>(emailManager, normalizer);
+            if(purposeHandlers != null)
+                foreach(var handler in purposeHandlers)
+                    _handlers[handler.Purpose] = handler;
         }
+
+        private IVerificationPurposeHandler<TUser, TKey> HandlerFor(VerificationPurpose purpose) =>
+            _handlers.TryGetValue(purpose, out var handler) ? handler : _fallbackHandler;
 
         public async Task<VerificationOperationResult> StartAsync(
             TUser user, VerificationPurpose purpose, VerificationChannel channel, string destination,
@@ -98,16 +115,21 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             }
 
             if(!requestCreated)
-                return VerificationOperationResult.Failure("VerificationRateLimited", "The verification send limit has been reached.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.RateLimited, "The verification send limit has been reached.");
 
             // The request is now persisted. Complete verifier setup and delivery even if the
             // HTTP request is aborted so we do not leave a pending handle with no credential.
             var credential = await CreateCredentialAsync(user, request, handle, CancellationToken.None);
             if(string.IsNullOrWhiteSpace(credential))
-                return VerificationOperationResult.Failure("VerificationCodeGenerationFailed", "A verification credential could not be generated.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.CodeGenerationFailed, "A verification credential could not be generated.");
             var protectedVerifier = _verifier.CreateVerifier(credential, request);
             if(!await _store.TrySetInitialVerifierAsync(request.Id, protectedVerifier, now, request.ExpiresAt, CancellationToken.None))
-                return VerificationOperationResult.Failure("VerificationRequestUnavailable", "The verification request could not be initialized.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.Unavailable, "The verification request could not be initialized.");
+
+            // The new request is usable now, so the older ones can end. Doing it after creation means a request that was
+            // refused by the send limit never costs the user the one they already have.
+            if(HandlerFor(purpose).SupersedesOtherPendingRequests)
+                await _store.SupersedeOtherPendingAsync(user.Id, purpose, channel, request.Id, CancellationToken.None);
 
             var context = CreateContext(user, request, handle, credential);
             await _sender.SendAsync(context, credential, request.ExpiresAt, CancellationToken.None);
@@ -118,21 +140,21 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             string verificationHandle, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel,
             CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle))
-                return VerificationOperationResult.Failure("InvalidVerificationHandle", "The verification request is invalid.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.InvalidHandle, "The verification request is invalid.");
 
             var request = await _store.FindByHandleHashAsync(VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
             if(request == null || request.Status != VerificationRequestStatus.Pending ||
                request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now)
-                return VerificationOperationResult.Failure("VerificationRequestUnavailable", "The verification request is unavailable.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
-            if(user == null || !IsDestinationCurrent(user, request))
-                return VerificationOperationResult.Failure("VerificationRequestUnavailable", "The verification request is unavailable.");
+            if(user == null || !HandlerFor(request.Purpose).IsRequestCurrent(user, request))
+                return VerificationOperationResult.Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
             var credential = await CreateCredentialAsync(user, request, verificationHandle, cancellationToken);
             if(string.IsNullOrWhiteSpace(credential))
-                return VerificationOperationResult.Failure("VerificationCodeGenerationFailed", "A verification credential could not be generated.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.CodeGenerationFailed, "A verification credential could not be generated.");
             var newVerifier = _verifier.CreateVerifier(credential, request);
             var expiresAt = now.Add(_options.CodeLifetime);
             bool resendCommitted;
@@ -151,7 +173,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             }
 
             if(!resendCommitted)
-                return VerificationOperationResult.Failure("VerificationResendUnavailable", "The verification request cannot be resent yet.");
+                return VerificationOperationResult.Failure(VerificationErrorCodes.ResendUnavailable, "The verification request cannot be resent yet.");
 
             // The verifier/version update is committed; delivery is essential follow-through.
             await _sender.SendAsync(CreateContext(user, request, verificationHandle, credential), credential, expiresAt, CancellationToken.None);
@@ -162,24 +184,23 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             string verificationHandle, string credential, VerificationPurpose expectedPurpose,
             VerificationChannel expectedChannel, CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || string.IsNullOrWhiteSpace(credential))
-                return Failure("InvalidVerificationCode", "The verification credential is invalid.");
+                return Failure(VerificationErrorCodes.InvalidCode, "The verification credential is invalid.");
 
             var request = await _store.FindByHandleHashAsync(
                 VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
-            if(request == null || request.Status != VerificationRequestStatus.Pending ||
-               request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now)
-                return Failure("InvalidVerificationCode", "The verification credential is invalid.");
+            if(!IsUsable(request, expectedPurpose, expectedChannel, now))
+                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
             if(!_verifier.Verify(credential, request)) {
                 await _store.TryIncrementFailedAttemptsAsync(
                     request.Id, request.CodeVersion, _options.MaximumFailedAttempts, now, cancellationToken);
-                return Failure("InvalidVerificationCode", "The verification credential is invalid.");
+                return Failure(VerificationErrorCodes.InvalidCode, "The verification credential is invalid.");
             }
 
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
-            if(user == null || !IsDestinationCurrent(user, request))
-                return Failure("InvalidVerificationCode", "The verification credential is invalid.");
+            if(user == null || !HandlerFor(request.Purpose).IsRequestCurrent(user, request))
+                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
             return new Result<TUser>(user);
         }
@@ -188,82 +209,59 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             string verificationHandle, string code, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel,
             CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || string.IsNullOrWhiteSpace(code))
-                return Failure("InvalidVerificationCode", "The verification code is invalid.");
+                return Failure(VerificationErrorCodes.InvalidCode, "The verification code is invalid.");
 
             var request = await _store.FindByHandleHashAsync(VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
-            if(request == null || request.Status != VerificationRequestStatus.Pending ||
-               request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now)
-                return Failure("VerificationRequestUnavailable", "The verification request is unavailable.");
+            if(!IsUsable(request, expectedPurpose, expectedChannel, now))
+                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
             if(!_verifier.Verify(code, request)) {
                 await _store.TryIncrementFailedAttemptsAsync(request.Id, request.CodeVersion,
                     _options.MaximumFailedAttempts, now, cancellationToken);
-                return Failure("InvalidVerificationCode", "The verification code is invalid.");
+                return Failure(VerificationErrorCodes.InvalidCode, "The verification code is invalid.");
             }
 
+            var handler = HandlerFor(request.Purpose);
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
-            if(user == null || !IsDestinationCurrent(user, request))
-                return Failure("VerificationRequestUnavailable", "The verification request is unavailable.");
+            if(user == null || !handler.IsRequestCurrent(user, request))
+                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
+            // The conditional update is the one-time guarantee: when requests race, exactly one consumes it.
             if(!await _store.TryConsumeAsync(request.Id, request.CodeVersion, now, cancellationToken))
-                return Failure("VerificationRequestUnavailable", "The verification request is unavailable.");
+                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
 
-            if(request.Channel == VerificationChannel.Email &&
-               (request.Purpose == VerificationPurpose.Registration || request.Purpose == VerificationPurpose.EmailChange)) {
-                var currentEmail = _normalizer.NormalizeEmail(user.Email ?? string.Empty);
-                if(!string.Equals(currentEmail, request.NormalizedDestination, StringComparison.Ordinal))
-                    return Failure("VerificationDestinationChanged", "The email address associated with this request has changed.");
-                user.EmailConfirmed = true;
-            }
-
-            // Preserve the existing workflow behavior for other verification purposes. Password
-            // reset does not mutate the user here; ResetPasswordAsync performs the actual update.
-            if(request.Purpose != VerificationPurpose.PasswordReset) {
-                var updateResult = await _userManager.UpdateAsync(user);
-                if(!updateResult.Succeeded)
-                    return new Result<TUser>(ResultCode.BadRequest, updateResult.Errors);
-            }
-            return new Result<TUser>(user);
+            // The request is spent, so its outcome is applied even if the HTTP request is aborted from here on.
+            var completion = await handler.CompleteAsync(user, request, CancellationToken.None);
+            if(completion.Succeeded && handler.SupersedesOtherPendingRequests)
+                await _store.SupersedeOtherPendingAsync(request.UserId, request.Purpose, request.Channel, request.Id, CancellationToken.None);
+            return completion;
         }
+
+        private static bool IsUsable(
+            VerificationRequest<TKey> request, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel, DateTimeOffset now) =>
+            request != null && request.Status == VerificationRequestStatus.Pending &&
+            request.Purpose == expectedPurpose && request.Channel == expectedChannel && request.ExpiresAt > now;
 
         private async Task<string> CreateCredentialAsync(
             TUser user, VerificationRequest<TKey> request, string handle, CancellationToken cancellationToken) {
-            if(request.Purpose == VerificationPurpose.PasswordReset && _forgotOptions.Method == ForgotPasswordMethod.Link)
-                return await _passwordManager.GeneratePasswordResetTokenAsync(user);
+            var credential = await HandlerFor(request.Purpose).CreateCredentialAsync(user, request, cancellationToken);
+            if(credential != null)
+                return credential;
             return await _generator.GenerateAsync(
                 CreateContext(user, request, handle, null), _options, cancellationToken);
         }
 
-        private bool IsDestinationCurrent(TUser user, VerificationRequest<TKey> request) {
-            if(request.Purpose == VerificationPurpose.PasswordReset && !user.EmailConfirmed)
-                return false;
-            if(request.Channel != VerificationChannel.Email ||
-               (request.Purpose != VerificationPurpose.Registration &&
-                request.Purpose != VerificationPurpose.EmailChange &&
-                request.Purpose != VerificationPurpose.PasswordReset))
-                return true;
-            var currentEmail = _normalizer.NormalizeEmail(user.Email ?? string.Empty);
-            return string.Equals(currentEmail, request.NormalizedDestination, StringComparison.Ordinal);
-        }
-
         private VerificationCodeContext<TUser, TKey> CreateContext(
             TUser user, VerificationRequest<TKey> request, string handle, string credential) {
+            var delivery = HandlerFor(request.Purpose).GetDelivery(request) ?? VerificationDelivery.Default;
             return new VerificationCodeContext<TUser, TKey> {
                 User = user, UserId = user.Id, RequestId = request.Id, Purpose = request.Purpose,
                 Channel = request.Channel, CustomPurpose = request.CustomPurpose, CustomChannel = request.CustomChannel,
                 Destination = request.Destination,
-                VerificationHandle = request.Purpose == VerificationPurpose.PasswordReset &&
-                                     _forgotOptions.Method == ForgotPasswordMethod.Link ? handle : null,
-                TokenGeneratorType = request.Purpose == VerificationPurpose.PasswordReset
-                    ? (_forgotOptions.Method == ForgotPasswordMethod.Link
-                        ? VerificationTokenGeneratorType.Link
-                        : VerificationTokenGeneratorType.Code)
-                    : null,
-                FrontendResetUrl = request.Purpose == VerificationPurpose.PasswordReset &&
-                                   _forgotOptions.Method == ForgotPasswordMethod.Link
-                    ? _forgotOptions.FrontendResetUrl
-                    : null
+                VerificationHandle = delivery.IncludeHandle ? handle : null,
+                TokenGeneratorType = delivery.TokenType,
+                FrontendResetUrl = delivery.FrontendUrl
             };
         }
 

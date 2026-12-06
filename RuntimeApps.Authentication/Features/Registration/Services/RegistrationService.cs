@@ -90,7 +90,7 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
                 user, VerificationPurpose.Registration, VerificationChannel.Email, user.Email,
                 cancellationToken: cancellationToken);
 
-            if(!verificationResult.Succeeded && verificationResult.ErrorCode == "VerificationRateLimited")
+            if(!verificationResult.Succeeded && verificationResult.ErrorCode == VerificationErrorCodes.RateLimited)
                 return GenericResponse();
 
             if(!verificationResult.Succeeded)

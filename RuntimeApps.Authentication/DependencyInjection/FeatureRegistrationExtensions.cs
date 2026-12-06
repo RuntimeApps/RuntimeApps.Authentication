@@ -18,6 +18,7 @@ using RuntimeApps.Authentication.Features.Registration.Services;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
+using RuntimeApps.Authentication.Features.Verification.Services.PurposeHandlers;
 using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.DependencyInjection {
@@ -53,6 +54,11 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.TryAddScoped<IVerificationCodeGenerator<TUser, TKey>, RandomVerificationCodeGenerator<TUser, TKey>>();
             builder.Services.TryAddScoped<IVerificationCodeVerifier<TKey>, DataProtectionVerificationCodeVerifier<TKey>>();
+            // One handler per purpose. Register another IVerificationPurposeHandler after this call to add a purpose or replace one:
+            // the workflow uses the last handler registered for a purpose.
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IVerificationPurposeHandler<TUser, TKey>, RegistrationVerificationHandler<TUser, TKey>>());
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IVerificationPurposeHandler<TUser, TKey>, PasswordResetVerificationHandler<TUser, TKey>>());
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IVerificationPurposeHandler<TUser, TKey>, EmailChangeVerificationHandler<TUser, TKey>>());
             builder.Services.TryAddScoped<IVerificationWorkflowService<TUser, TKey>, VerificationWorkflowService<TUser, TKey>>();
             builder.Services.TryAddScoped<IForgotPasswordVerificationWorkflow<TUser, TKey>, VerificationWorkflowService<TUser, TKey>>();
             builder.Services.TryAddScoped<IRegistrationService<TUser, TKey>, RegistrationService<TUser, TKey>>();
