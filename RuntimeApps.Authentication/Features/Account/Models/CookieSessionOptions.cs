@@ -28,6 +28,24 @@ namespace RuntimeApps.Authentication.Features.Account.Models {
         /// </summary>
         public bool SlidingExpiration { get; set; } = true;
 
+        /// <summary>
+        /// Whether the session cookie is checked against the user's security stamp and the account status policy while it is
+        /// in use. Defaults to <c>true</c>. A session whose stamp changed (password change or reset, email change, logout of all
+        /// sessions, administrative invalidation) or whose account is no longer allowed is rejected and its cookie removed.
+        /// Setting <c>false</c> leaves the cookie valid until it expires, whatever happens to the account.
+        /// Applies to <see cref="Scheme"/> whether it was registered by <c>AddCookieSession</c> or by the application's <c>AddCookie</c>.
+        /// </summary>
+        public bool ValidateSession { get; set; } = true;
+
+        /// <summary>
+        /// How often a session cookie is re-checked. When <c>null</c> (the default) ASP.NET Core Identity's own default of
+        /// 30 minutes applies, so a revoked session can keep working for up to that long. A shorter interval closes that window
+        /// at the price of one user lookup per interval per session; <see cref="TimeSpan.Zero"/> checks on every request.
+        /// This sets Identity's <c>SecurityStampValidatorOptions.ValidationInterval</c>, which applies to every cookie scheme that
+        /// uses Identity's security stamp validator. Must not be negative.
+        /// </summary>
+        public TimeSpan? ValidationInterval { get; set; }
+
         /// <summary>Name of the cookie authentication scheme that carries the session.</summary>
         public string Scheme { get; set; } = Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme;
 

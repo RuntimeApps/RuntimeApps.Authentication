@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
@@ -25,6 +28,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly IVerificationWorkflowService<TUser, TKey> _verificationWorkflow;
         private readonly IAuthenticationSessionIssuer<TUser> _sessionIssuer;
         private readonly ITwoFactorLoginService<TUser> _twoFactorLogin;
+        private readonly IAccountStatusPolicy<TUser> _accountStatusPolicy;
 
         // Preserve the original public constructor for existing compiled consumers.
         public UserAccountService(IUserManager<TUser> userManager,
@@ -91,8 +95,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                                   IUserEmailManager<TUser> emailManager = null,
                                   IAuthenticationSessionIssuer<TUser> sessionIssuer = null,
                                   IExternalLoginService<TUser> externalLoginService = null,
-                                  ITwoFactorLoginService<TUser> twoFactorLogin = null) {
+                                  ITwoFactorLoginService<TUser> twoFactorLogin = null,
+                                  IAccountStatusPolicy<TUser> accountStatusPolicy = null,
+                                  ISessionRevocationService<TUser> sessionRevocation = null) {
             _twoFactorLogin = twoFactorLogin;
+            _accountStatusPolicy = accountStatusPolicy;
             _userManager = userManager;
             _signInManager = signInManager;
             _contextAccessor = contextAccessor;
@@ -108,7 +115,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 signInManager,
                 externalLoginEmailTrustPolicy,
                 verificationOptions,
-                refreshTokenService);
+                sessionRevocation);
         }
 
         public virtual async Task<Result<TUser, Token>> ExternalLoginAsync(string providerName, string token, CancellationToken cancellationToken = default) {
@@ -121,6 +128,13 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             // The non-cancellable Identity writes above are now consistent. Honor cancellation
             // before sending verification or issuing an authentication session.
             cancellationToken.ThrowIfCancellationRequested();
+
+            // Lockout and custom account rules apply to a provider login as they do to a password login. The email
+            // confirmation rule is not applied for this purpose: a user who registered by email and never confirmed it
+            // can still sign in through a provider, and the email gate below decides what an unconfirmed email may do.
+            // A denial is indistinguishable from any other external login failure.
+            if(!await IsAccountAllowedAsync(user, AccountStatusPurpose.ExternalLogin, cancellationToken))
+                return ExternalAuthenticationFailed();
 
             if(_verificationOptions.RequireEmailVerificationForExternalLogins && !user.EmailConfirmed) {
                 if(string.IsNullOrWhiteSpace(user.Email) || _verificationWorkflow == null)
@@ -149,6 +163,14 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             return await GenerateTokenAsync(user, cancellationToken);
         }
 
+        /// <summary>Without a registered policy (a hand-built service) no extra rule applies, as before the policy existed.</summary>
+        private async Task<bool> IsAccountAllowedAsync(TUser user, AccountStatusPurpose purpose, CancellationToken cancellationToken) {
+            if(_accountStatusPolicy == null)
+                return true;
+            var status = await _accountStatusPolicy.EvaluateAsync(user, purpose, cancellationToken);
+            return status.IsAllowed;
+        }
+
         private static Result<TUser, Token> ExternalAuthenticationFailed() =>
             new(ResultCode.BadRequest, Result.CreateErrors(
                 "ExternalAuthenticationFailed", "External authentication could not be completed."));
@@ -163,6 +185,13 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
 
             var signInResult = await _signInManager.PasswordSignInAsync(userInfo, password, false, true);
             cancellationToken.ThrowIfCancellationRequested();
+
+            // The password is right, so the account policy decides before a session or a second step starts. A denied
+            // account gets the same answer as a wrong password, so the response does not reveal that the password was right.
+            if((signInResult.Succeeded || signInResult.RequiresTwoFactor) &&
+               !await IsAccountAllowedAsync(userInfo, AccountStatusPurpose.PasswordLogin, cancellationToken))
+                return GetIdentityError(SignInResult.Failed);
+
             if(signInResult.RequiresTwoFactor && _twoFactorLogin != null)
                 return await BeginTwoFactorAsync(userInfo, cancellationToken);
             if(!signInResult.Succeeded)
@@ -196,13 +225,19 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 }
             };
 
-        public virtual Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
+        public virtual async Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
             if(user == null || !user.EmailConfirmed)
-                return Task.FromResult(new Result<TUser, Token>(
+                return new Result<TUser, Token>(
                     ResultCode.Forbidden,
-                    Result.CreateErrors("EmailNotConfirmed", "The account must complete email verification before registration can be completed.")));
+                    Result.CreateErrors("EmailNotConfirmed", "The account must complete email verification before registration can be completed."));
 
-            return GenerateTokenAsync(user, cancellationToken);
+            // A denied account gets the answer of a wrong verification code, so the response does not say that the code was
+            // right or why the account was refused.
+            if(!await IsAccountAllowedAsync(user, AccountStatusPurpose.RegistrationCompletion, cancellationToken))
+                return new Result<TUser, Token>(ResultCode.BadRequest,
+                    Result.CreateErrors("InvalidVerificationCode", "The verification credential is invalid."));
+
+            return await GenerateTokenAsync(user, cancellationToken);
         }
 
         protected virtual Result<TUser, Token> GetIdentityError(SignInResult signInResult) {

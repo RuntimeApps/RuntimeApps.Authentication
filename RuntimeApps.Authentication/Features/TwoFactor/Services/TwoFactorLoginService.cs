@@ -2,9 +2,10 @@ using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
@@ -18,9 +19,7 @@ public class TwoFactorLoginService<TUser, TKey>(
     TimeProvider timeProvider,
     IUserManager<TUser> userManager,
     IUserLockoutManager<TUser> lockoutManager,
-    IUserLoginManager<TUser> loginManager,
-    ISignInManager<TUser> signInManager,
-    IOptions<VerificationOptions> verificationOptions,
+    IAccountStatusPolicy<TUser> accountStatusPolicy,
     IAuthenticationSessionIssuer<TUser> sessionIssuer,
     IUserTwoFactorManager<TUser> twoFactorManager,
     ITwoFactorCodeHasher codeHasher) : ITwoFactorLoginService<TUser>
@@ -160,20 +159,15 @@ public class TwoFactorLoginService<TUser, TKey>(
 
     /// <summary>
     /// Decides whether an account may still sign in when a second factor is completed or a code is sent. The password
-    /// or external step happened earlier, so the account is checked again with the same rules the refresh endpoint
-    /// applies: not locked out, email policy satisfied and, for confirmed accounts, allowed by the sign-in manager.
-    /// Override to add application rules.
+    /// or external step happened earlier, so the account is evaluated again by the registered
+    /// <see cref="IAccountStatusPolicy{TUser}"/> with <see cref="AccountStatusPurpose.TwoFactor"/>, the same policy login
+    /// and refresh use. Only an <see cref="AccountStatusOutcome.Allowed"/> result is eligible. Replace the policy, or
+    /// override this method, to add application rules.
     /// </summary>
     public virtual async Task<bool> IsEligibleAsync(TUser user, CancellationToken cancellationToken = default) {
         if(user == null) return false;
         cancellationToken.ThrowIfCancellationRequested();
-        if(await lockoutManager.IsLockedOutAsync(user)) return false;
-
-        var hasExternalLogin = (await loginManager.GetLoginsAsync(user)).Count > 0;
-        var emailPolicyAllowsSignIn = user.EmailConfirmed ||
-            (hasExternalLogin && !verificationOptions.Value.RequireEmailVerificationForExternalLogins);
-        if(!emailPolicyAllowsSignIn) return false;
-
-        return !user.EmailConfirmed || await signInManager.CanSignInAsync(user);
+        var status = await accountStatusPolicy.EvaluateAsync(user, AccountStatusPurpose.TwoFactor, cancellationToken);
+        return status.IsAllowed;
     }
 }

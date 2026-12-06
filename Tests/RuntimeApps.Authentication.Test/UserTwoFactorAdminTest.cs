@@ -9,7 +9,7 @@ using Moq;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -20,7 +20,7 @@ namespace RuntimeApps.Authentication.Test;
 public class UserTwoFactorAdminTest {
     private sealed class Fixture {
         public Mock<IUserTwoFactorManager<IdentityUser<int>>> TwoFactor { get; } = new();
-        public Mock<IRefreshTokenService<int>> Tokens { get; } = new();
+        public Mock<ISessionRevocationService<IdentityUser<int>>> Tokens { get; } = new();
         public FakeTwoFactorMethod Authenticator { get; } = new("authenticator");
         public FakeTwoFactorMethod Other { get; } = new("email", deliveryBased: true);
         public List<string> Calls { get; } = [];
@@ -31,8 +31,8 @@ public class UserTwoFactorAdminTest {
                 .Callback(() => Calls.Add("flag-off")).ReturnsAsync(IdentityResult.Success);
             Authenticator.OnClear = () => Calls.Add("clear-authenticator");
             Other.OnClear = () => Calls.Add("clear-email");
-            Tokens.Setup(t => t.RevokeAllAsync(7, It.IsAny<CancellationToken>()))
-                .Callback(() => Calls.Add("revoke")).ReturnsAsync(1);
+            Tokens.Setup(t => t.RevokeAllSessionsAsync(User, It.IsAny<CancellationToken>()))
+                .Callback(() => Calls.Add("revoke")).Returns(Task.CompletedTask);
         }
 
         public TwoFactorManagementService<IdentityUser<int>, int> Create(bool withRefreshTokens = true) {
@@ -46,7 +46,7 @@ public class UserTwoFactorAdminTest {
             return new TwoFactorManagementService<IdentityUser<int>, int>([Authenticator, Other], TwoFactor.Object, lockout,
                 reauthenticator.Object, Mock.Of<ITwoFactorChallengeStore<int>>(),
                 Microsoft.Extensions.Options.Options.Create(new RuntimeApps.Authentication.Features.TwoFactor.Models.TwoFactorOptions { Issuer = "Acme" }),
-                TimeProvider.System, new TwoFactorCodeHasher(), services.BuildServiceProvider());
+                TimeProvider.System, new TwoFactorCodeHasher(), services.BuildServiceProvider().GetService<ISessionRevocationService<IdentityUser<int>>>());
         }
     }
 
@@ -90,7 +90,7 @@ public class UserTwoFactorAdminTest {
         await Assert.ThrowsAsync<InvalidOperationException>(() => f.Create().ResetAsync(f.User, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, f.Authenticator.ClearCalls);
-        f.Tokens.Verify(t => t.RevokeAllAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Tokens.Verify(t => t.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

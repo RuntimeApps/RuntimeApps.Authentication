@@ -7,6 +7,7 @@ using Moq;
 using RuntimeApps.Authentication.EF.Features.TwoFactor.Configurations;
 using RuntimeApps.Authentication.EF.Features.TwoFactor.Stores;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Services;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Features.Verification.Models;
@@ -40,7 +41,8 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
         Service = new TwoFactorLoginService<IdentityUser<int>, int>(
             Store, [Authenticator, Email], Microsoft.Extensions.Options.Options.Create(Options), Clock,
             Users.Object, Lockout.Object,
-            Logins.Object, SignIn.Object, Microsoft.Extensions.Options.Options.Create(new VerificationOptions()),
+            new DefaultAccountStatusPolicy<IdentityUser<int>, int>(Lockout.Object, Logins.Object, SignIn.Object,
+                Microsoft.Extensions.Options.Options.Create(new VerificationOptions())),
             Issuer.Object, TwoFactor.Object, new TwoFactorCodeHasher());
     }
 

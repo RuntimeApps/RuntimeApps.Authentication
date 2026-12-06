@@ -61,7 +61,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
                 ServiceDescriptor.Singleton<IValidateOptions<RefreshTokenOptions>, RefreshTokenOptionsValidator>());
 
             builder.Services.TryAddSingleton(TimeProvider.System);
-            builder.Services.TryAddScoped<IRefreshTokenService<TKey>, RefreshTokenService<TKey>>();
+            builder.Services.TryAddScoped<IRefreshTokenService<TKey>, RefreshTokenService<TUser, TKey>>();
             builder.Services.TryAddScoped<IRefreshTokenCleanupService<TKey>, RefreshTokenCleanupService<TKey>>();
             builder.Services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, RefreshTokenStoreStartupValidator<TKey>>());

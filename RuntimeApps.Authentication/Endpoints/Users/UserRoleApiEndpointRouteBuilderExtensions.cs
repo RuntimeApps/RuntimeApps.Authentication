@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -33,7 +34,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             where TUser : class {
             var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
-            routeGroup.MapPost("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken) => {
+            routeGroup.MapPost("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 if(!HasValidRoles(request?.Roles))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidRoles", "Provide at least one non-empty role name.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -46,12 +47,15 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-            routeGroup.MapDelete("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken) => {
+            routeGroup.MapDelete("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 if(!HasValidRoles(request?.Roles))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidRoles", "Provide at least one non-empty role name.");
                 cancellationToken.ThrowIfCancellationRequested();
@@ -64,12 +68,15 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-            routeGroup.MapPost("{userId}/Role/{roleName}", async Task<IResult> ([FromRoute] string userId, [FromRoute] string roleName, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken) => {
+            routeGroup.MapPost("{userId}/Role/{roleName}", async Task<IResult> ([FromRoute] string userId, [FromRoute] string roleName, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 var user = await userManager.FindByIdAsync(userId);
                 if(user == null)
@@ -80,12 +87,15 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
-            routeGroup.MapDelete("{userId}/Role/{roleName}", async Task<IResult> ([FromRoute] string userId, [FromRoute] string roleName, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken) => {
+            routeGroup.MapDelete("{userId}/Role/{roleName}", async Task<IResult> ([FromRoute] string userId, [FromRoute] string roleName, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 var user = await userManager.FindByIdAsync(userId);
                 if(user == null)
@@ -95,6 +105,9 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await roleManager.RemoveFromRoleAsync(user, roleName);
                 if(!result.Succeeded)
                     return result.CreatePublicError();
+
+                if(sessionRevocationService != null)
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)

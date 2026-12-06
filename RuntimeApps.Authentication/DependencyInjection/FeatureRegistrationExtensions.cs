@@ -87,6 +87,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             builder.Authentication.AddJwtBearer(scheme, configure);
             AddJwtOptionsHardening(builder.Services, scheme);
             AddJwtProvider<TUser, TRole, TKey>(builder, scheme);
+            builder.AddJwtSessionValidation(scheme);
             builder.AddJwtAuthenticationSessionIssuer();
             return builder;
         }
@@ -101,6 +102,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             schemeOptions.ValidateOnStart();
             AddJwtOptionsHardening(builder.Services, scheme);
             AddJwtProvider<TUser, TRole, TKey>(builder, scheme);
+            builder.AddJwtSessionValidation(scheme);
             builder.AddJwtAuthenticationSessionIssuer();
             return builder;
         }
@@ -121,6 +123,11 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions>, CookieSessionValidator>());
             // Endpoint mapping looks for this to know that sessions ride on cookies, so it can require a trusted Origin.
             builder.Services.TryAddSingleton<CookieSessionMarker>();
+            // Identity's security stamp validator checks the cookie while it is in use (CookieSessionOptions.ValidateSession).
+            // This block runs once per application, because RegisterSessionIssuer returns false on a repeated call.
+            builder.Services.AddSingleton<CookieSessionValidationConfiguration>();
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<CookieAuthenticationOptions>>(sp => sp.GetRequiredService<CookieSessionValidationConfiguration>());
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<SecurityStampValidatorOptions>>(sp => sp.GetRequiredService<CookieSessionValidationConfiguration>());
             if(configure != null) builder.Services.Configure(configure);
             // The application still configures the cookie through AddCookie; the validator only refuses an unsafe result at startup.
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<Microsoft.Extensions.Options.IValidateOptions<CookieAuthenticationOptions>, CookieSessionValidator>());
@@ -202,7 +209,44 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             builder.Services.TryAddScoped<IJwtProvider<TUser>>(services => new JwtProvider<TUser, TKey>(
                 services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<JwtBearerOptions>>().Get(scheme),
                 services.GetRequiredService<Microsoft.AspNetCore.Identity.IUserClaimsPrincipalFactory<TUser>>(),
-                services.GetService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>()?.Value));
+                services.GetService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>()?.Value,
+                SessionVersionClaimType(services.GetService<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>>()?.Value),
+                services.GetService<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>>()?.Value.Domain));
+
+        private static string SessionVersionClaimType(RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions options) =>
+            options is { Enabled: true } ? options.ClaimType : null;
+
+        /// <summary>
+        /// Checks every validated access token of the JWT scheme against the user's current security stamp and account status,
+        /// so a password change, administrative invalidation, logout of all sessions or suspended account takes effect at once.
+        /// <c>UseJwt</c> already enables it with the defaults, so call this to change the options, or for a scheme registered without <c>UseJwt</c>.
+        /// Costs one user lookup per authenticated request; see <see cref="RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions"/>.
+        /// </summary>
+        /// <param name="scheme">The JWT bearer scheme to protect.</param>
+        /// <param name="configure">Sets <see cref="RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions"/>, for example <c>Enabled = false</c>.</param>
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddJwtSessionValidation<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, string scheme,
+            Action<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions> configure = null)
+            where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentException.ThrowIfNullOrWhiteSpace(scheme);
+            builder.Services.AddOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>()
+                .Validate(o => !string.IsNullOrWhiteSpace(o.ClaimType) && o.CacheDuration >= TimeSpan.Zero
+                        && !string.IsNullOrWhiteSpace(o.Domain) && o.Domain.Length <= 256,
+                    "JWT session validation: ClaimType and Domain are required (Domain up to 256 characters) and CacheDuration must not be negative.")
+                .ValidateOnStart();
+            if(configure != null) builder.Services.Configure(configure);
+            if(builder.Services.Any(d => d.ImplementationInstance is JwtSessionValidationMarker marker && marker.Scheme == scheme))
+                return builder;
+
+            builder.Services.AddSingleton(new JwtSessionValidationMarker(scheme));
+            builder.Services.AddMemoryCache();
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<JwtBearerOptions>>(sp =>
+                new RuntimeApps.Authentication.Features.Account.Services.JwtSessionValidationConfiguration<TUser>(scheme,
+                    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions>>()));
+            return builder;
+        }
+
+        private sealed record JwtSessionValidationMarker(string Scheme);
 
         private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddProvider<TUser, TRole, TKey, TOption, TProvider>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> b, IConfiguration c, Action<TOption> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey>

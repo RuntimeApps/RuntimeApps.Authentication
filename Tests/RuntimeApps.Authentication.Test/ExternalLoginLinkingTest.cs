@@ -4,7 +4,7 @@ using Moq;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
@@ -21,7 +21,7 @@ namespace RuntimeApps.Authentication.Test {
         private readonly Mock<IUserEmailManager<IdentityUser>> _emailManager = new();
         private readonly Mock<IUserPasswordManager<IdentityUser>> _passwordManager = new();
         private readonly Mock<ISignInManager<IdentityUser>> _signInManager = new();
-        private readonly Mock<IRefreshTokenService<string>> _refreshTokens = new();
+        private readonly Mock<ISessionRevocationService<IdentityUser>> _refreshTokens = new();
         private readonly IdentityUser _user = new() { Id = "user-1", Email = "owner@example.com", EmailConfirmed = true };
         private readonly List<UserLoginInfo> _logins = new();
 
@@ -32,7 +32,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManager.Setup(m => m.AddLoginAsync(_user, It.IsAny<UserLoginInfo>())).ReturnsAsync(IdentityResult.Success);
             _loginManager.Setup(m => m.RemoveLoginAsync(_user, It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(IdentityResult.Success);
             _passwordManager.Setup(m => m.HasPasswordAsync(_user)).ReturnsAsync(true);
-            _refreshTokens.Setup(s => s.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
+            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         }
 
         private ExternalLoginService<IdentityUser, string> CreateService(IUserPasswordManager<IdentityUser> passwordManager = null) =>
@@ -325,7 +325,7 @@ namespace RuntimeApps.Authentication.Test {
 
             Assert.True(result.Succeeded);
             _loginManager.Verify(m => m.RemoveLoginAsync(_user, Google, "google-sub"), Times.Once);
-            _refreshTokens.Verify(s => s.RevokeAllAsync("user-1", It.IsAny<CancellationToken>()), Times.Once);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -352,7 +352,7 @@ namespace RuntimeApps.Authentication.Test {
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
             _loginManager.Verify(m => m.RemoveLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-            _refreshTokens.Verify(s => s.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -383,7 +383,7 @@ namespace RuntimeApps.Authentication.Test {
             var result = await CreateService().UnlinkAsync(_user, Google);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalLoginNotUnlinked");
-            _refreshTokens.Verify(s => s.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -403,7 +403,7 @@ namespace RuntimeApps.Authentication.Test {
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
             _loginManager.Verify(m => m.AddLoginAsync(_user, It.Is<UserLoginInfo>(l => l.LoginProvider == Google && l.ProviderKey == "google-sub")), Times.Once);
-            _refreshTokens.Verify(s => s.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // ---------- List ----------

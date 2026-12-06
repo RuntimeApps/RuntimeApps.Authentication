@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Moq;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
@@ -27,8 +28,7 @@ public class TwoFactorLoginBeginExternalTest {
         public TwoFactorLoginService<IdentityUser<int>, int> Service(params FakeTwoFactorMethod[] methods) =>
             new(Store.Object, methods, Microsoft.Extensions.Options.Options.Create(Options), new TestClock(Now),
                 Mock.Of<IUserManager<IdentityUser<int>>>(), Mock.Of<IUserLockoutManager<IdentityUser<int>>>(),
-                Mock.Of<IUserLoginManager<IdentityUser<int>>>(), Mock.Of<ISignInManager<IdentityUser<int>>>(),
-                Microsoft.Extensions.Options.Options.Create(new VerificationOptions()),
+                Mock.Of<IAccountStatusPolicy<IdentityUser<int>>>(),
                 Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>(), TwoFactor.Object, new TwoFactorCodeHasher());
 
         public void VerifyNoChallengeCreated() =>

@@ -30,6 +30,9 @@ internal sealed class CookieSessionValidator : IValidateOptions<CookieSessionOpt
         if(options.ExpireTimeSpan <= TimeSpan.Zero)
             failures.Add("Cookie session: ExpireTimeSpan must be greater than zero.");
 
+        if(options.ValidationInterval < TimeSpan.Zero)
+            failures.Add("Cookie session: ValidationInterval must not be negative.");
+
         if(options.TrustedOrigins == null) {
             failures.Add("Cookie session: TrustedOrigins must not be null.");
         } else {

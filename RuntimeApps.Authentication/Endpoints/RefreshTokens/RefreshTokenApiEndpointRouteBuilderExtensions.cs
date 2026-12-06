@@ -9,11 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Services;
-using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -37,16 +37,12 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
             routes.MapPost("refresh", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
-                IUserLockoutManager<TUser> lockoutManager,
-                IUserLoginManager<TUser> loginManager,
-                ISignInManager<TUser> signInManager,
                 IUserClaimsPrincipalFactory<TUser> principalFactory,
                 IRefreshTokenService<TKey> refreshTokenService,
                 IServiceProvider services,
                 IEnumerable<IAuthenticationSessionIssuer<TUser>> sessionIssuers,
                 IOptions<RefreshTokenOptions> options,
-                IOptions<CookieSessionOptions> cookieOptions,
-                IOptions<VerificationOptions> verificationOptions) => {
+                IOptions<CookieSessionOptions> cookieOptions) => {
                     // Throttle per client address before any token or database work.
                     var limited = await context.CheckRateLimitAsync(AuthenticationRateLimitPolicies.Refresh);
                     if(limited != null)
@@ -69,16 +65,6 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
                     var user = await userManager.FindByIdAsync(Convert.ToString(session.UserId, System.Globalization.CultureInfo.InvariantCulture));
                     if(user == null) {
-                        await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
-                        return Results.Unauthorized();
-                    }
-
-                    var isLockedOut = await lockoutManager.IsLockedOutAsync(user);
-                    var hasExternalLogin = (await loginManager.GetLoginsAsync(user)).Count > 0;
-                    var emailPolicyAllowsSignIn = user.EmailConfirmed ||
-                        (hasExternalLogin && !verificationOptions.Value.RequireEmailVerificationForExternalLogins);
-                    if(isLockedOut || !emailPolicyAllowsSignIn ||
-                       (user.EmailConfirmed && !await signInManager.CanSignInAsync(user))) {
                         await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
                         return Results.Unauthorized();
                     }
@@ -155,7 +141,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
 
             routes.MapPost("logout/all", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
-                IRefreshTokenService<TKey> refreshTokenService,
+                ISessionRevocationService<TUser> sessionRevocation,
                 IOptions<RefreshTokenOptions> options,
                 IOptions<CookieSessionOptions> cookieOptions,
                 IEnumerable<IAuthenticationSessionIssuer<TUser>> sessionIssuers) => {
@@ -164,7 +150,8 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                     if(user == null)
                         return Results.Unauthorized();
 
-                    await refreshTokenService.RevokeAllAsync(user.Id, context.RequestAborted);
+                    // Ends every refresh session and rotates the security stamp, so access tokens already issued stop working too.
+                    await sessionRevocation.RevokeAllSessionsAsync(user, context.RequestAborted);
                     if(isCookie)
                         await context.SignOutAsync(cookieOptions.Value.Scheme);
                     if(isCookie)

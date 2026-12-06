@@ -15,7 +15,7 @@ using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Endpoints.Users;
@@ -252,17 +252,22 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
         /// <summary>
         /// Maps administrator-only user endpoints: creating users that are already email-confirmed (no authentication
         /// token is issued), and, when <c>AddTwoFactor</c> is registered, <c>DELETE admin/users/{userId}/two-factor</c>,
-        /// which removes the second factor from a user's account (see <c>MapAdminTwoFactorApi</c>). Everything in the
+        /// which removes the second factor from a user's account (see <c>MapAdminTwoFactorApi</c>), and
+        /// <c>DELETE admin/users/{userId}/sessions</c>, which ends every session of a user: refresh tokens are revoked and the
+        /// security stamp is rotated so issued access tokens and cookie sessions stop working too (204, or 404 for an unknown
+        /// user, and no token is returned). Everything in the
         /// group requires the <c>Administrator</c> role, or the named <paramref name="authorizationPolicy"/>.
         /// </summary>
         /// <param name="mapTwoFactorReset">
         /// Set to false to leave the two-factor reset out, for example to expose it under a different route group with
         /// <c>MapAdminTwoFactorApi</c>. It is not mapped when two-factor is not registered.
         /// </param>
+        /// <param name="mapSessionRevocation">Set to false to leave out <c>DELETE admin/users/{userId}/sessions</c>.</param>
         public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(
             this IEndpointRouteBuilder endpoints,
             string authorizationPolicy = null,
-            bool mapTwoFactorReset = true)
+            bool mapTwoFactorReset = true,
+            bool mapSessionRevocation = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {
@@ -305,6 +310,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
             if(mapTwoFactorReset && serviceAvailability.IsService(typeof(ITwoFactorManagementService<TUser>)))
                 AdminTwoFactorApiEndpointRouteBuilderExtensions.MapTwoFactorReset<TUser>(routeGroup);
 
+            if(mapSessionRevocation && serviceAvailability.IsService(typeof(ISessionRevocationService<TUser>)))
+                AdminSessionApiEndpointRouteBuilderExtensions.MapSessionRevocation<TUser>(routeGroup);
+
             return endpoints;
         }
 
@@ -326,7 +334,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status401Unauthorized)
               .Produces(StatusCodes.Status403Forbidden);
 
-            authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
+            authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null) => {
                 // A wrong current password does not count toward Identity lockout, so a stolen session could guess it
                 // without limit. Count attempts per account (taken from the token, no lookup) and client address.
                 var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ChangePassword, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
@@ -344,9 +352,8 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                var refreshTokenService = services.GetService<IRefreshTokenService<TKey>>();
-                if(refreshTokenService != null)
-                    await refreshTokenService.RevokeAllAsync(user.Id, CancellationToken.None);
+                if(sessionRevocation != null)
+                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_ChangePassword").WithTags("Account management").WithSummary("Change the current password")
@@ -357,7 +364,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .ProducesProblem(StatusCodes.Status429TooManyRequests)
               .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ChangePassword);
 
-            authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, IServiceProvider services, CancellationToken cancellationToken) => {
+            authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 var user = await userManager.GetUserAsync(httpContext.User);
                 if(user == null)
@@ -370,9 +377,8 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
-                var refreshTokenService = services.GetService<IRefreshTokenService<TKey>>();
-                if(refreshTokenService != null)
-                    await refreshTokenService.RevokeAllAsync(user.Id, CancellationToken.None);
+                if(sessionRevocation != null)
+                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_AddPassword").WithTags("Account management").WithSummary("Add a password to the current account")

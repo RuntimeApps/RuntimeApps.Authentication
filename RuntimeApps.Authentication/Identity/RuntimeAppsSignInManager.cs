@@ -4,6 +4,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.Account.Models;
+using RuntimeApps.Authentication.Features.Account.Services;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 namespace RuntimeApps.Authentication.Identity {
@@ -12,9 +16,42 @@ namespace RuntimeApps.Authentication.Identity {
         // True when AddTwoFactor registered API-based two-factor login. Checked by registration, not by resolving the
         // service, because that service depends on the sign-in manager.
         private readonly bool _twoFactorFeature;
+        // The account status policy depends on ISignInManager, so injecting it here would be a circular dependency.
+        // The factory is registered next to this manager and resolves the policy on use, once this instance exists.
+        private readonly Func<IAccountStatusPolicy<TUser>> _accountStatusPolicy;
 
-        public RuntimeAppsSignInManager(UserManager<TUser> userManager, IHttpContextAccessor contextAccessor, IUserClaimsPrincipalFactory<TUser> claimsFactory, IOptions<IdentityOptions> optionsAccessor, ILogger<SignInManager<TUser>> logger, IAuthenticationSchemeProvider schemes, IUserConfirmation<TUser> confirmation, IServiceProviderIsService serviceProviderIsService = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
+        public RuntimeAppsSignInManager(UserManager<TUser> userManager,
+                                        IHttpContextAccessor contextAccessor,
+                                        IUserClaimsPrincipalFactory<TUser> claimsFactory,
+                                        IOptions<IdentityOptions> optionsAccessor,
+                                        ILogger<SignInManager<TUser>> logger,
+                                        IAuthenticationSchemeProvider schemes,
+                                        IUserConfirmation<TUser> confirmation,
+                                        IServiceProviderIsService serviceProviderIsService = null,
+                                        IOptions<CookieSessionOptions> cookieSession = null,
+                                        Func<IAccountStatusPolicy<TUser>> accountStatusPolicy = null) : base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation) {
+            _accountStatusPolicy = accountStatusPolicy;
             _twoFactorFeature = serviceProviderIsService?.IsService(typeof(ITwoFactorLoginService<TUser>)) == true;
+            // Identity signs the session out of its own application scheme by default, which is not registered here.
+            // Rejecting a stale cookie session signs out the scheme that actually carries it.
+            // IOptions is always resolvable, so the marker tells whether the cookie session feature is registered at all.
+            if(cookieSession != null && serviceProviderIsService?.IsService(typeof(CookieSessionMarker)) == true)
+                AuthenticationScheme = cookieSession.Value.Scheme;
+        }
+
+        /// <remarks>
+        /// Identity's security stamp validator asks this while a cookie session is in use. Besides the stamp, the registered
+        /// account status policy decides whether the account may still hold a session, so a suspended or no longer
+        /// confirmed account loses its cookie session even though its stamp did not change.
+        /// </remarks>
+        public override async Task<bool> ValidateSecurityStampAsync(TUser user, string securityStamp) {
+            if(!await base.ValidateSecurityStampAsync(user, securityStamp))
+                return false;
+            var policy = _accountStatusPolicy?.Invoke();
+            if(policy == null)
+                return true;
+            var status = await policy.EvaluateAsync(user, AccountStatusPurpose.SessionValidation, Context?.RequestAborted ?? CancellationToken.None);
+            return status.IsAllowed;
         }
 
         /// <remarks>

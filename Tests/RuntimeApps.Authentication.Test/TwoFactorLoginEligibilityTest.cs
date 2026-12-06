@@ -2,79 +2,58 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
-using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Test;
 
+/// <summary>
+/// The second login step asks the registered account status policy. The rules themselves are tested in
+/// <see cref="DefaultAccountStatusPolicyTest"/>; here only the hand-over is checked.
+/// </summary>
 public class TwoFactorLoginEligibilityTest {
-    private sealed class Context {
-        public Mock<IUserLockoutManager<IdentityUser<int>>> Lockout { get; } = new();
-        public Mock<IUserLoginManager<IdentityUser<int>>> Logins { get; } = new();
-        public Mock<ISignInManager<IdentityUser<int>>> SignIn { get; } = new();
-        public VerificationOptions Verification { get; } = new();
+    private static readonly IdentityUser<int> User = new() { Id = 1, EmailConfirmed = true };
 
-        public Context() {
-            Lockout.Setup(l => l.IsLockedOutAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(false);
-            Logins.Setup(l => l.GetLoginsAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(new List<UserLoginInfo>());
-            SignIn.Setup(s => s.CanSignInAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(true);
-        }
+    private sealed class Context {
+        public Mock<IAccountStatusPolicy<IdentityUser<int>>> Policy { get; } = new();
+
+        public Context(AccountStatusResult result) =>
+            Policy.Setup(p => p.EvaluateAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(result);
 
         public TwoFactorLoginService<IdentityUser<int>, int> Create() =>
             new(Mock.Of<ITwoFactorChallengeStore<int>>(), [], Options.Create(new TwoFactorOptions { Issuer = "Acme" }), TimeProvider.System,
-                Mock.Of<IUserManager<IdentityUser<int>>>(), Lockout.Object, Logins.Object, SignIn.Object, Options.Create(Verification),
+                Mock.Of<IUserManager<IdentityUser<int>>>(), Mock.Of<IUserLockoutManager<IdentityUser<int>>>(), Policy.Object,
                 Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>(), Mock.Of<IUserTwoFactorManager<IdentityUser<int>>>(),
                 new TwoFactorCodeHasher());
-
-        public void WithExternalLogin() => Logins.Setup(l => l.GetLoginsAsync(It.IsAny<IdentityUser<int>>()))
-            .ReturnsAsync(new List<UserLoginInfo> { new("google", "key", "Google") });
-    }
-
-    private static IdentityUser<int> Confirmed() => new() { Id = 1, EmailConfirmed = true };
-    private static IdentityUser<int> Unconfirmed() => new() { Id = 1, EmailConfirmed = false };
-
-    [Fact]
-    public async Task ConfirmedUnlockedUser_IsEligible() =>
-        Assert.True(await new Context().Create().IsEligibleAsync(Confirmed(), TestContext.Current.CancellationToken));
-
-    [Fact]
-    public async Task NullUser_IsNotEligible() =>
-        Assert.False(await new Context().Create().IsEligibleAsync(null, TestContext.Current.CancellationToken));
-
-    [Fact]
-    public async Task LockedOutUser_IsNotEligible_AndNothingElseIsConsulted() {
-        var context = new Context();
-        context.Lockout.Setup(l => l.IsLockedOutAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(true);
-
-        Assert.False(await context.Create().IsEligibleAsync(Confirmed(), TestContext.Current.CancellationToken));
-
-        context.Logins.Verify(l => l.GetLoginsAsync(It.IsAny<IdentityUser<int>>()), Times.Never);
-        context.SignIn.Verify(s => s.CanSignInAsync(It.IsAny<IdentityUser<int>>()), Times.Never);
     }
 
     [Fact]
-    public async Task UnconfirmedUserWithoutExternalLogin_IsNotEligible() =>
-        Assert.False(await new Context().Create().IsEligibleAsync(Unconfirmed(), TestContext.Current.CancellationToken));
+    public async Task AllowedAccount_IsEligible_AndThePolicyIsAskedForTheTwoFactorPurpose() {
+        var context = new Context(AccountStatusResult.Allowed);
 
-    [Fact]
-    public async Task UnconfirmedUserWithExternalLogin_IsEligibleUnlessVerificationIsRequired() {
-        var context = new Context();
-        context.WithExternalLogin();
-        Assert.True(await context.Create().IsEligibleAsync(Unconfirmed(), TestContext.Current.CancellationToken));
+        Assert.True(await context.Create().IsEligibleAsync(User, TestContext.Current.CancellationToken));
 
-        context.Verification.RequireEmailVerificationForExternalLogins = true;
-        Assert.False(await context.Create().IsEligibleAsync(Unconfirmed(), TestContext.Current.CancellationToken));
+        context.Policy.Verify(p => p.EvaluateAsync(User, AccountStatusPurpose.TwoFactor, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
-    public async Task ConfirmedUserRejectedBySignInManager_IsNotEligible() {
-        var context = new Context();
-        context.SignIn.Setup(s => s.CanSignInAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(false);
+    [Theory]
+    [InlineData(AccountStatusOutcome.Temporary)]
+    [InlineData(AccountStatusOutcome.Permanent)]
+    public async Task DeniedAccount_IsNotEligible(AccountStatusOutcome outcome) =>
+        Assert.False(await new Context(new AccountStatusResult(outcome, "reason")).Create().IsEligibleAsync(User, TestContext.Current.CancellationToken));
 
-        Assert.False(await context.Create().IsEligibleAsync(Confirmed(), TestContext.Current.CancellationToken));
+    [Fact]
+    public async Task NullUser_IsNotEligible_AndThePolicyIsNotAsked() {
+        var context = new Context(AccountStatusResult.Allowed);
+
+        Assert.False(await context.Create().IsEligibleAsync(null, TestContext.Current.CancellationToken));
+
+        context.Policy.Verify(p => p.EvaluateAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<AccountStatusPurpose>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -82,6 +61,6 @@ public class TwoFactorLoginEligibilityTest {
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Context().Create().IsEligibleAsync(Confirmed(), cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Context(AccountStatusResult.Allowed).Create().IsEligibleAsync(User, cts.Token));
     }
 }

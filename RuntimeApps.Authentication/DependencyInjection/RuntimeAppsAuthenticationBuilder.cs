@@ -36,11 +36,12 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             Services.TryAddScoped<ITwoFactorSecurityStampValidator, TwoFactorSecurityStampValidator<TUser>>();
             Services.TryAddScoped<IUserClaimsPrincipalFactory<TUser>, UserClaimsPrincipalFactory<TUser, TRole>>();
             Services.TryAddScoped<IUserConfirmation<TUser>, DefaultUserConfirmation<TUser>>();
+            Services.TryAddScoped<Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>, Features.AccountStatus.Services.DefaultAccountStatusPolicy<TUser, TKey>>();
+            Services.TryAddScoped<Features.SessionRevocation.Contracts.ISessionRevocationService<TUser>, Features.SessionRevocation.Services.SessionRevocationService<TUser, TKey>>();
             AddUserManagerRegistration();
             Services.TryAddScoped<IUserManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             AddUserManagerInterfaces();
-            Services.TryAddScoped<SignInManager<TUser>>();
-            Services.TryAddScoped<ISignInManager<TUser>, RuntimeAppsSignInManager<TUser>>();
+            AddSignInManagerRegistration();
             Services.TryAddScoped<RoleManager<TRole>>();
             Services.TryAddScoped<IRoleManager<TRole>, RuntimeAppsRoleManager<TRole>>();
             AddBuiltInUserMappers();
@@ -79,6 +80,20 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             }
         }
 
+        private void AddSignInManagerRegistration() {
+            var nativeManager = Services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(SignInManager<TUser>));
+            Services.TryAddScoped<RuntimeAppsSignInManager<TUser>>();
+            Services.TryAddScoped<ISignInManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsSignInManager<TUser>>());
+            // Lets the sign-in manager reach the account status policy without depending on it directly: the policy
+            // itself depends on ISignInManager, so a constructor dependency would be circular.
+            Services.TryAddScoped<Func<RuntimeApps.Authentication.Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>>>(
+                sp => () => sp.GetService<RuntimeApps.Authentication.Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>>());
+            // Identity's security stamp validator asks SignInManager<TUser>, so it is aliased to the RuntimeApps manager:
+            // the account status policy then applies to cookie sessions too. A consumer's own derived registration is kept.
+            if(nativeManager == null || nativeManager.ImplementationType == typeof(SignInManager<TUser>))
+                Services.Replace(ServiceDescriptor.Scoped<SignInManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsSignInManager<TUser>>()));
+        }
+
         private void AddUserManagerInterfaces() {
             Services.TryAddScoped<IUserPasswordManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             Services.TryAddScoped<IUserEmailManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
@@ -89,6 +104,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             Services.TryAddScoped<IUserTwoFactorManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             Services.TryAddScoped<IUserLockoutManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             Services.TryAddScoped<IUserTokenManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
+            Services.TryAddScoped<IUserSecurityStampManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
         }
         /// <summary>
         /// Adds a custom two-factor method (for example email or SMS), e.g. <c>builder.AddTwoFactorMethod&lt;MyEmailMethod&gt;()</c>.

@@ -1,20 +1,35 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
+using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+using RuntimeApps.Authentication.Identity.Contracts;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
-    public sealed class RefreshTokenService<TKey>: IRefreshTokenService<TKey>
+    /// <summary>
+    /// Default <see cref="IRefreshTokenService{TKey}"/>. Rotation asks the account status policy before a token
+    /// is consumed, so a suspended account can never obtain a new session.
+    /// </summary>
+    public sealed class RefreshTokenService<TUser, TKey>: IRefreshTokenService<TKey>
+        where TUser : class
         where TKey : IEquatable<TKey> {
         private readonly IRefreshTokenStore<TKey> _store;
+        private readonly IUserManager<TUser> _userManager;
+        private readonly IAccountStatusPolicy<TUser> _accountStatusPolicy;
         private readonly RefreshTokenOptions _options;
         private readonly TimeProvider _timeProvider;
 
         public RefreshTokenService(
             IRefreshTokenStore<TKey> store,
+            IUserManager<TUser> userManager,
+            IAccountStatusPolicy<TUser> accountStatusPolicy,
             IOptions<RefreshTokenOptions> options,
             TimeProvider timeProvider) {
             _store = store ?? throw new ArgumentNullException(nameof(store));
+            _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
+            _accountStatusPolicy = accountStatusPolicy ?? throw new ArgumentNullException(nameof(accountStatusPolicy));
             _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
             _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         }
@@ -66,6 +81,21 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
             // (for example one written by a store that does not persist AbsoluteExpiresAt) is still rejected.
             if(current.ExpiresAt <= now || current.AbsoluteExpiresAt <= now)
                 return null;
+
+            // Account status is decided before the token is consumed. A temporary denial (lockout) leaves the
+            // token usable once the lockout ends; a permanent one ends every session of the user. The caller
+            // sees the same null in every case.
+            var user = await _userManager.FindByIdAsync(Convert.ToString(current.UserId, CultureInfo.InvariantCulture));
+            var status = user == null
+                ? AccountStatusResult.Permanent("The user no longer exists.")
+                : await _accountStatusPolicy.EvaluateAsync(user, AccountStatusPurpose.Refresh, cancellationToken);
+            if(status.Outcome == AccountStatusOutcome.Temporary)
+                return null;
+            if(!status.IsAllowed) {
+                // The denial has already been decided, so ending the sessions must not be skipped by an aborted request.
+                await _store.RevokeAllAsync(current.UserId, now, CancellationToken.None);
+                return null;
+            }
 
             // The replacement inherits the session's absolute expiry and can never outlive it.
             var rawReplacement = GenerateToken();
