@@ -74,7 +74,9 @@ public sealed class EmailChangeEndpointTest {
         var failed = await host.Send("email/change/verify", VerifyBody, userId: "7");
 
         Assert.Equal(StatusCodes.Status400BadRequest, failed.Status);
-        Assert.Contains("InvalidEmailChange", failed.Body);
+        // The public error contract collapses non-whitelisted codes to a generic "request" error: no reason is revealed.
+        Assert.Contains("\"request\"", failed.Body);
+        Assert.DoesNotContain("InvalidEmailChange", failed.Body);
     }
 
     [Fact]
