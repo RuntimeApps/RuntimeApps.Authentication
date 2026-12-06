@@ -141,6 +141,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             FeatureRegistrationExtensions.AddVerificationServices(this, configureOptions);
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddForgotPassword(Action<Features.PasswordRecovery.Models.ForgotPasswordOptions> configureOptions = null) =>
             FeatureRegistrationExtensions.AddForgotPassword(this, configureOptions);
+        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddEmailChange() =>
+            FeatureRegistrationExtensions.AddEmailChange(this);
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> UseJwt(string scheme, Action<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions> configure) =>
             FeatureRegistrationExtensions.UseJwt(this, scheme, configure);
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddValidators(Action<IdentityOptions> configure = null) =>

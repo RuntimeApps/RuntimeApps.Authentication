@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using RuntimeApps.Authentication.Features.Account.Services;
+using RuntimeApps.Authentication.Features.EmailChange.Contracts;
+using RuntimeApps.Authentication.Features.EmailChange.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
@@ -13,6 +15,7 @@ using RuntimeApps.Authentication.Features.ExternalLogin.Services;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Services;
+using RuntimeApps.Authentication.Features.Reauthentication.Services;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Services;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
@@ -82,6 +85,24 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             builder.Services.TryAddTransient<DataProtectorTokenProvider<TUser>>();
             builder.Services.Configure<IdentityOptions>(o => o.Tokens.ProviderMap.TryAdd(TokenOptions.DefaultProvider, new TokenProviderDescriptor(typeof(DataProtectorTokenProvider<TUser>))));
             builder.Services.TryAddScoped<IForgotPasswordService<TUser, TKey>, ForgotPasswordService<TUser, TKey>>();
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, VerificationDependenciesStartupValidator<TUser, TKey>>());
+            return builder;
+        }
+
+        /// <summary>
+        /// Registers the verified email change (<c>IEmailChangeService</c>). It builds on <c>AddVerificationServices</c>, a
+        /// verification request store and a verification sender, which startup validation requires. Identity's change-email
+        /// token provider (<c>IdentityOptions.Tokens.ChangeEmailTokenProvider</c>, the Default provider unless changed) is
+        /// registered when no provider of that name exists yet, because the library redeems an Identity change-email token
+        /// when the code is accepted. Expose the endpoints with <c>MapUpdateEmailApi</c>.
+        /// </summary>
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddEmailChange<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder)
+            where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
+            ArgumentNullException.ThrowIfNull(builder);
+            builder.Services.TryAddTransient<DataProtectorTokenProvider<TUser>>();
+            builder.Services.Configure<IdentityOptions>(o => o.Tokens.ProviderMap.TryAdd(TokenOptions.DefaultProvider, new TokenProviderDescriptor(typeof(DataProtectorTokenProvider<TUser>))));
+            builder.Services.TryAddScoped<Reauthenticator<TUser>>();
+            builder.Services.TryAddScoped<IEmailChangeService<TUser>, EmailChangeService<TUser, TKey>>();
             builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, VerificationDependenciesStartupValidator<TUser, TKey>>());
             return builder;
         }
