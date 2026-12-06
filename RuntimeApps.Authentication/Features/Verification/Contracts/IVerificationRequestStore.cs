@@ -52,5 +52,16 @@ namespace RuntimeApps.Authentication.Features.Verification.Contracts {
             VerificationChannel channel,
             string normalizedDestination,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Supersedes every pending request of the user for the purpose and channel except <paramref name="keepRequestId"/>,
+        /// whatever its destination. Built-in purposes only: requests with a custom purpose or channel name are not matched.
+        /// </summary>
+        Task SupersedeOtherPendingAsync(
+            TKey userId,
+            VerificationPurpose purpose,
+            VerificationChannel channel,
+            TKey keepRequestId,
+            CancellationToken cancellationToken = default);
     }
 }

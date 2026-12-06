@@ -66,12 +66,40 @@ namespace RuntimeApps.Authentication.Test {
             Assert.False(await store.TryCreateAsync(CreateRequest(20, "second", now.AddSeconds(1)), now.AddHours(-1), 1));
         }
 
-        private static VerificationRequest<int> CreateRequest(int userId, string handleHash, DateTimeOffset now) => new() {
+        [Fact]
+        public async Task SupersedeOtherPending_EndsTheUsersOtherPendingRequestsOfThePurposeOnly() {
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var options = new DbContextOptionsBuilder<TestDbContext>().UseSqlite(connection).Options;
+            await using var db = new TestDbContext(options);
+            await db.Database.EnsureCreatedAsync();
+            var store = new EfVerificationRequestStore<TestDbContext, int>(db);
+            var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+            var kept = CreateRequest(10, "kept", now, VerificationPurpose.EmailChange, "kept@example.com");
+            var other = CreateRequest(10, "other", now, VerificationPurpose.EmailChange, "other@example.com");
+            var otherPurpose = CreateRequest(10, "purpose", now, VerificationPurpose.Registration, "kept@example.com");
+            var otherUser = CreateRequest(20, "user", now, VerificationPurpose.EmailChange, "user@example.com");
+            foreach(var request in new[] { kept, other, otherPurpose, otherUser })
+                Assert.True(await store.TryCreateAsync(request, now.AddHours(-1), 5));
+
+            await store.SupersedeOtherPendingAsync(10, VerificationPurpose.EmailChange, VerificationChannel.Email, kept.Id);
+
+            async Task<VerificationRequestStatus> StatusOf(string handleHash) => (await store.FindByHandleHashAsync(handleHash)).Status;
+            Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("kept"));
+            Assert.Equal(VerificationRequestStatus.Superseded, await StatusOf("other"));
+            Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("purpose"));
+            Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("user"));
+        }
+
+        private static VerificationRequest<int> CreateRequest(
+            int userId, string handleHash, DateTimeOffset now,
+            VerificationPurpose purpose = VerificationPurpose.Registration, string destination = "person@example.com") => new() {
             UserId = userId,
-            Purpose = VerificationPurpose.Registration,
+            Purpose = purpose,
             Channel = VerificationChannel.Email,
-            Destination = "person@example.com",
-            NormalizedDestination = "PERSON@EXAMPLE.COM",
+            Destination = destination,
+            NormalizedDestination = destination.ToUpperInvariant(),
             PublicHandleHash = handleHash,
             CodeVerifier = string.Empty,
             CodeVersion = 0,

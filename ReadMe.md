@@ -23,6 +23,7 @@ Sample | Description
 [Cookie Authentication](./Samples/RuntimeApps.Authentication.Sample.CookieAuthentication/) | Sample of use cookie authentication for handling authentication and authorization.
 [Custom claim](./Samples/RuntimeApps.Authentication.Sample.CustomClaim/) | Sample of add custom claim to jwt token and describe default implementation of claim factory.
 Email Verification | Verify user email by sending an email to user for validation
+[Verified email change](./Samples/RuntimeApps.Authentication.Sample/) | The basic sample maps the optional self-service and administrator email change, with a notifier for the previous address.
 [Two-factor authentication](./Samples/RuntimeApps.Authentication.Sample.TwoFactor/) | Authenticator app and email codes as a second login step, with the administrator reset.
 Protect personal data | Protect personal user data in database by encrypt user data
 
@@ -347,6 +348,9 @@ A limit of `0` turns that dimension off. IPv6 clients are grouped by /64. The ac
 | `POST forgot-password` | `auth-forgot-password` | 5 / - / - | email |
 | `POST reset-password` | `auth-reset-password` | 10 / - / - | verification handle |
 | `POST password/change` | `auth-password-change` | 10 / - / 10 | account id from the token |
+| `POST email/change` | `auth-email-change` | 10 / - / 10 | account id from the token |
+| `POST email/change/verify` | `auth-email-change-verify` | 20 / - / - | verification handle |
+| `POST email/change/resend` | `auth-email-change-resend` | 5 / - / - | verification handle |
 | `POST logins/link` | `auth-external-link` | 10 / - / 10 | account id from the token |
 | `POST refresh` | `auth-refresh` | 30 / - / - | none |
 | `POST login/two-factor` | `auth-two-factor-login` | 10 / - / - | challenge |
@@ -1182,3 +1186,97 @@ The configured sender controls the actual email template and delivery. The sampl
 Before consuming the recovery request, the service runs the configured Identity password validators. After successful credential verification, it uses Identity's password-reset token and \`ResetPasswordAsync\` to perform the update. If refresh-token support is registered, all refresh-token sessions for that user are revoked after a successful reset. Already-issued stateless access JWTs remain valid until expiry unless the application has a separate access-token revocation mechanism.
 
 Enable [rate limiting](#rate-limiting-and-brute-force-protection) (or limit at the API gateway) as well as the verification store's per-destination send and failed-attempt limits. Persist and share the ASP.NET Core Data Protection key ring across instances.
+
+## Verified email change
+
+Changing the email address of an account is optional and opt-in: nothing maps it until you call the functions below. It reuses the verification workflow of registration and password recovery, so the codes, handles, send limits and one-time consumption behave the same way (see [verification rules](#verification-rules-for-every-purpose)).
+
+```cs
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddVerificationServices()
+    .AddEmailChange(options => {
+        // Default true: starting a change needs the current password (or a fresh linked-provider token).
+        // Set false to accept a valid access token or session alone. See "Re-authentication" below.
+        options.RequireReauthentication = true;
+    })   // after AddVerificationServices; needs a request store and a sender (see above)
+    .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>();
+
+// The signed-in user changes their own email.
+app.MapGroup("api/account").MapUpdateEmailApi<IdentityUser<int>, int>();
+
+// An administrator sets another user's email. Closed by default to the Administrator role, or pass a named policy.
+app.MapGroup("api").MapUpdateUserEmailApi<IdentityUser<int>>("EmailAdmin");
+```
+
+`AddEmailChange()` also registers Identity's Data Protection token provider as the `Default` provider (unless one is already registered), because Identity needs a token provider to change an email. Your sender receives `VerificationPurpose.EmailChange` and the new address as the destination; the sample sender shows the wording.
+
+### Changing your own email
+
+| Method | Endpoint | Body | Success |
+| --- | --- | --- | --- |
+| POST | `/email/change` | `{ "newEmail": "...", "currentPassword": "..." }` (or `reauthenticationProvider` and `reauthenticationToken` for a linked provider) | 202 with `{ "verificationHandle", "expiresAt" }` |
+| POST | `/email/change/verify` | `{ "verificationHandle": "...", "code": "..." }` | 200 |
+| POST | `/email/change/resend` | `{ "verificationHandle": "..." }` | 202 with the handle and the new expiry |
+
+All three require an authenticated user (and a trusted `Origin` in cookie mode). The email is **not** changed until the code sent to the new address is accepted. Changing it needs fresh proof of control (the current password, or a fresh token of an already linked provider), checked before anything about the new address is looked up.
+
+| Status | Meaning |
+| --- | --- |
+| 202 | Start or resend accepted. This is also the answer when another account already holds the address or the send limit was reached: the handle is then random and no code is sent, so the endpoint cannot be used to find which emails are registered. |
+| 200 | Verified. The address is changed and confirmed. |
+| 400 | Invalid or unchanged address (start), or any verification failure (verify). Verification failures are one generic validation problem: wrong, expired, reused, superseded or someone else's code are indistinguishable. |
+| 401 | Not signed in. |
+| 403 | Re-authentication failed (start). |
+| 423 | Account locked (start). |
+| 429 | Throttled; see [rate limiting](#rate-limiting-and-brute-force-protection). |
+
+- **Re-authentication.** `EmailChangeOptions.RequireReauthentication` (default `true`) decides whether starting a change needs fresh proof. When `false`, a valid access token or cookie session is enough: the body is just `{ "newEmail": "..." }`, any password in it is ignored, and the 403 `ReauthenticationRequired` answer cannot happen. The new address still has to be verified with a code, and a locked account is still refused. Turning it off is a trade-off: anyone holding a stolen token who also controls an inbox can move the account to it and then use password recovery to take it over. Keep it on unless your accounts have no password or linked provider to prove control with.
+- **Same user only.** The request must be verified by the account that started it. A code that reaches another session is rejected without consuming the owner's request.
+- **One change at a time.** Starting a new change, or completing one, cancels the user's other pending changes. A change started before an administrator changed the address cannot be completed afterwards.
+- **User name.** The user name follows the new address only when it was equal to the old address.
+- **Resend.** A resend rotates the code and obeys the cooldown and the hourly limit. The handle is the only secret of the resend endpoint.
+- **No second factor required.** Two-factor is not asked for here. With the email two-factor method, codes are delivered to the new, verified address after the change.
+
+### Sessions after the change
+
+Verifying the change ends **every session** of the account: refresh tokens are revoked and the security stamp is rotated, so issued cookie sessions and (with session validation on) access JWTs stop working. The client verifies with its current session and must then sign in again with the new address. Revocation runs even if the client disconnects after the address was saved.
+
+### Changing a user's email as an administrator
+
+`PUT admin/users/{userId}/email` with `{ "newEmail": "..." }` sets the address directly and marks it confirmed; no code is sent, because the administrator vouches for it. This is the only path where the email changes without verification, and it is separate from the self-service endpoints.
+
+| Status | Meaning |
+| --- | --- |
+| 204 | Changed (also when the address is already the confirmed one; then nothing is revoked) |
+| 400 | Invalid address |
+| 401 / 403 | Not signed in / not an administrator |
+| 404 | Unknown user |
+| 409 | Another account holds the address |
+
+It ends every session of the user and cancels their pending changes, and never returns a token or code. **Anyone who passes the role or policy can move any account, including other administrators, to an address they control and then use password recovery to take it over**, so use a dedicated policy.
+
+### Telling the previous address
+
+Register `IEmailChangeNotifier<TUser>` to send a message to the previous address after a change (by the user or an administrator). It is optional, the library ships no implementation (the basic sample has a MailKit one), and it is best-effort: a failure is logged and never fails or undoes the change. Do not put a code or link in that message.
+
+### Verification rules for every purpose
+
+| Rule | Behavior |
+| --- | --- |
+| One-time | A code is consumed atomically before the purpose runs; concurrent attempts cannot both succeed. If completion then fails, the user starts again. |
+| Time-limited | `VerificationOptions.CodeLifetime` (default 10 minutes). |
+| Wrong codes | `MaximumFailedAttempts` (default 5) per request, then the request is unusable. |
+| Resend | New code, old code invalid, `ResendCooldown` (60 s) and `MaximumSendsPerHour` (5) per destination, purpose and channel. |
+| Failures | Registration, password recovery and email change report an unusable request the same way (`VerificationRequestUnavailable`, `InvalidVerificationCode`, `VerificationRateLimited`); the HTTP layer maps them to the generic errors documented per feature. |
+
+Purposes are completed by `IVerificationPurposeHandler<TUser, TKey>` implementations (Registration, PasswordReset and EmailChange are built in). Register your own after `AddVerificationServices` to add a purpose or replace a built-in one; the last registration for a purpose wins.
+
+### Upgrade notes
+
+- Without `AddEmailChange` nothing changes: no new endpoints, services or options.
+- **No database change.** Email change uses the existing verification-request table and the existing `EmailChange` purpose, so no migration is needed.
+- `IVerificationRequestStore<TKey>` has a new method, `SupersedeOtherPendingAsync`. Custom stores must implement it; the EF store already does.
+- `VerificationWorkflowService` now has a single constructor, which also takes `IOptions<ForgotPasswordOptions>` and an optional list of purpose handlers. The shorter constructor without `ForgotPasswordOptions` is removed; applications that construct the service by hand must pass the options (dependency injection needs no change). Built-in handlers are used when no list is passed.
+- `TwoFactorReauthenticator` now derives from the shared `Reauthenticator<TUser>`, and `TwoFactorReauthenticationModel` derives from `ReauthenticationModel`. Existing two-factor registrations, models and mocks keep working.
+- If your `IVerificationSender` switches on the purpose, add wording for `EmailChange`.

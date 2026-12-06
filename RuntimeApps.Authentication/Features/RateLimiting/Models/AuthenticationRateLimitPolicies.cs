@@ -45,4 +45,13 @@ public static class AuthenticationRateLimitPolicies {
 
     /// <summary>Setting up, confirming or disabling two-factor on the signed-in account. The subject is the account id.</summary>
     public const string TwoFactorManagement = "auth-two-factor-management";
+
+    /// <summary>Starting an email change on the signed-in account. The subject is the account id.</summary>
+    public const string EmailChange = "auth-email-change";
+
+    /// <summary>Submitting the code of an email change. The subject is the verification handle.</summary>
+    public const string VerifyEmailChange = "auth-email-change-verify";
+
+    /// <summary>Resending the code of an email change. The subject is the verification handle.</summary>
+    public const string ResendEmailChange = "auth-email-change-resend";
 }

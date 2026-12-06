@@ -43,14 +43,17 @@ namespace RuntimeApps.Authentication.Sample.Services {
             var isPasswordReset = context.Purpose == VerificationPurpose.PasswordReset;
             var isPasswordResetLink = isPasswordReset &&
                                       context.TokenGeneratorType == VerificationTokenGeneratorType.Link;
+            var isEmailChange = context.Purpose == VerificationPurpose.EmailChange;
             message.Subject = isPasswordReset
                 ? $"{_options.ApplicationName} password reset"
-                : $"{_options.ApplicationName} verification code";
+                : isEmailChange
+                    ? $"{_options.ApplicationName} confirm your new email address"
+                    : $"{_options.ApplicationName} verification code";
             message.Body = new TextPart("plain") {
                 Text = isPasswordResetLink
                     ? $"Use this link to reset your password: {context.CreateVerificationUrl(code)}\n\n" +
                       $"This link expires at {expiresAt:O}. If you did not request a password reset, you can ignore this message."
-                    : $"{(isPasswordReset ? "Your password reset code" : "Your verification code")} is: {code}\n" +
+                    : $"{(isPasswordReset ? "Your password reset code" : isEmailChange ? "Your code to confirm this new email address" : "Your verification code")} is: {code}\n" +
                       $"This code expires at {expiresAt:O}. If you did not request this code, you can ignore this message."
             };
 

@@ -38,5 +38,8 @@ public sealed class AuthenticationRateLimitOptions {
             [AuthenticationRateLimitPolicies.TwoFactorLogin] = new() { ClientPermitLimit = 10 },
             [AuthenticationRateLimitPolicies.TwoFactorSend] = new() { ClientPermitLimit = 10 },
             [AuthenticationRateLimitPolicies.TwoFactorManagement] = new() { ClientPermitLimit = 10, SubjectPermitLimit = 10 },
+            [AuthenticationRateLimitPolicies.EmailChange] = new() { ClientPermitLimit = 10, SubjectPermitLimit = 10 },
+            [AuthenticationRateLimitPolicies.VerifyEmailChange] = new() { ClientPermitLimit = 20 },
+            [AuthenticationRateLimitPolicies.ResendEmailChange] = new() { ClientPermitLimit = 5 },
         };
 }
