@@ -44,9 +44,11 @@ internal sealed class EndpointTestHarness : IDisposable {
         .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
         .Single(endpoint => string.Equals(endpoint.RoutePattern.RawText?.TrimStart('/'), route, StringComparison.Ordinal));
 
-    public async Task<(int Status, string Body, IHeaderDictionary Headers)> Send(string route, string json, string address = "10.0.0.1", string userId = null) {
+    public async Task<(int Status, string Body, IHeaderDictionary Headers)> Send(string route, string json, string address = "10.0.0.1", string userId = null, string method = "POST", Dictionary<string, string> routeValues = null) {
         var context = new DefaultHttpContext { RequestServices = Services };
-        context.Request.Method = "POST";
+        context.Request.Method = method;
+        foreach(var (key, value) in routeValues ?? [])
+            context.Request.RouteValues[key] = value;
         context.Request.ContentType = "application/json";
         var bytes = Encoding.UTF8.GetBytes(json);
         context.Request.Body = new MemoryStream(bytes);

@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
@@ -7,8 +8,10 @@ using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
 using RuntimeApps.Authentication.Features.Reauthentication.Models;
 using RuntimeApps.Authentication.Features.Reauthentication.Services;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
+using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
+using RuntimeApps.Authentication.Features.Verification.Services.PurposeHandlers;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
 
@@ -28,7 +31,10 @@ public sealed class EmailChangeService<TUser, TKey>(
     ILookupNormalizer normalizer,
     IOptions<VerificationOptions> options,
     TimeProvider timeProvider = null,
-    ISessionRevocationService<TUser> sessionRevocation = null) : IEmailChangeService<TUser>
+    ISessionRevocationService<TUser> sessionRevocation = null,
+    IVerificationRequestStore<TKey> requestStore = null,
+    IEmailChangeNotifier<TUser> notifier = null,
+    ILogger<EmailChangeService<TUser, TKey>> logger = null) : IEmailChangeService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaximumEmailLength = 256;
@@ -89,6 +95,7 @@ public sealed class EmailChangeService<TUser, TKey>(
         if(!check.Succeeded || !EqualityComparer<TKey>.Default.Equals(check.Data.Id, user.Id))
             return InvalidChange();
 
+        var previousEmail = user.Email;
         var verified = await verification.VerifyAsync(
             verificationHandle, code, VerificationPurpose.EmailChange, VerificationChannel.Email, cancellationToken);
         if(!verified.Succeeded)
@@ -97,8 +104,54 @@ public sealed class EmailChangeService<TUser, TKey>(
         // The address has changed; finish ending the sessions even if the client disconnects now.
         if(sessionRevocation != null)
             await sessionRevocation.RevokeAllSessionsAsync(verified.Data, CancellationToken.None);
+        await NotifyAsync(verified.Data, previousEmail, EmailChangeInitiator.User);
         return new Result();
     }
+
+    public async Task<Result> SetEmailAsAdministratorAsync(TUser user, string newEmail, CancellationToken cancellationToken = default) {
+        ArgumentNullException.ThrowIfNull(user);
+        cancellationToken.ThrowIfCancellationRequested();
+        if(!TryNormalizeInput(newEmail, out var email))
+            return new Result(ResultCode.BadRequest, Result.CreateErrors("InvalidEmail", "Enter a valid email address."));
+
+        var sameAddress = string.Equals(normalizer.NormalizeEmail(user.Email ?? string.Empty), normalizer.NormalizeEmail(email), StringComparison.Ordinal);
+        if(sameAddress && user.EmailConfirmed)
+            return new Result();
+
+        // The administrator is authorized, so a taken address is reported as such (409), unlike the self-service answer.
+        cancellationToken.ThrowIfCancellationRequested();
+        var holder = await emailManager.FindByEmailAsync(email);
+        if(holder != null && !EqualityComparer<TKey>.Default.Equals(holder.Id, user.Id))
+            return EmailInUse();
+
+        var previousEmail = user.Email;
+        var applied = await EmailChangeVerificationHandler<TUser, TKey>.ApplyAsync(emailManager, normalizer, user, email);
+        if(!applied.Succeeded)
+            return IsWorkflowRejection(applied) ? EmailInUse() : new Result(applied.Code, applied.Errors);
+
+        // The address has changed: whatever the client does now, finish the cleanup. A change the owner had pending can
+        // no longer be completed against the new state.
+        if(requestStore != null)
+            await requestStore.SupersedeOtherPendingAsync(user.Id, VerificationPurpose.EmailChange, VerificationChannel.Email, default, CancellationToken.None);
+        if(sessionRevocation != null)
+            await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+        await NotifyAsync(user, previousEmail, EmailChangeInitiator.Administrator);
+        return new Result();
+    }
+
+    /// <summary>Best-effort: the change is already saved, so a failing notifier is logged and never reported.</summary>
+    private async Task NotifyAsync(TUser user, string previousEmail, EmailChangeInitiator initiator) {
+        if(notifier == null || string.IsNullOrWhiteSpace(previousEmail))
+            return;
+        try {
+            await notifier.NotifyEmailChangedAsync(user, previousEmail, user.Email, initiator, CancellationToken.None);
+        } catch(Exception exception) {
+            logger?.LogWarning(exception, "The email change notification could not be sent.");
+        }
+    }
+
+    private static Result EmailInUse() =>
+        new(ResultCode.Conflict, Result.CreateErrors("EmailInUse", "The email address is already in use."));
 
     public async Task<Result<EmailChangeVerificationResponse>> ResendAsync(string verificationHandle, CancellationToken cancellationToken = default) {
         if(string.IsNullOrWhiteSpace(verificationHandle) || verificationHandle.Length > MaximumHandleLength)

@@ -28,9 +28,14 @@ namespace RuntimeApps.Authentication.Features.Verification.Services.PurposeHandl
             request.Channel == VerificationChannel.Email &&
             !VerificationDestinations.EmailMatches(user, request, normalizer);
 
-        public async Task<Result<TUser>> CompleteAsync(TUser user, VerificationRequest<TKey> request, CancellationToken cancellationToken) {
-            var newEmail = request.Destination;
+        public Task<Result<TUser>> CompleteAsync(TUser user, VerificationRequest<TKey> request, CancellationToken cancellationToken) =>
+            ApplyAsync(emailManager, normalizer, user, request.Destination);
 
+        /// <summary>
+        /// Changes the address through Identity (set, confirmed, security stamp rotated). Shared by the verified change
+        /// and the administrator's direct change, so both follow the same duplicate and user-name rules.
+        /// </summary>
+        internal static async Task<Result<TUser>> ApplyAsync(IUserEmailManager<TUser> emailManager, ILookupNormalizer normalizer, TUser user, string newEmail) {
             // Identity only rejects a duplicate when RequireUniqueEmail is on, so the check is made here. Another account
             // holding the address is reported like any unusable request, so the caller learns nothing about that account.
             var holder = await emailManager.FindByEmailAsync(newEmail);

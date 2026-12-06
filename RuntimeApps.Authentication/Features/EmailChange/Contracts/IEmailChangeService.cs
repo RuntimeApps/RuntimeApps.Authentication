@@ -25,4 +25,12 @@ public interface IEmailChangeService<TUser> where TUser : class {
 
     /// <summary>Sends a fresh code for a pending change, subject to the resend cooldown and the hourly send limit.</summary>
     Task<Result<EmailChangeVerificationResponse>> ResendAsync(string verificationHandle, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets the email of <paramref name="user"/> directly (confirmed) for an administrator, with no code. Ends every
+    /// session of the account and its pending self-service changes. Returns 409 when another account holds the address,
+    /// 400 for an invalid one, and succeeds without changes when the address is already the confirmed one. The caller
+    /// must have authorized the administrator.
+    /// </summary>
+    Task<Result> SetEmailAsAdministratorAsync(TUser user, string newEmail, CancellationToken cancellationToken = default);
 }
