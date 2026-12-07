@@ -103,8 +103,19 @@ public sealed class AuthenticationEventPublisher : IAuthenticationEventPublisher
             OccurredAt = _timeProvider.GetUtcNow(),
             CorrelationId = string.IsNullOrWhiteSpace(authenticationEvent.CorrelationId) ? ResolveCorrelationId(context) : authenticationEvent.CorrelationId,
             // Replaced even when the caller set one, so the option alone decides whether an address leaves the library.
+            ActorUserId = string.IsNullOrWhiteSpace(authenticationEvent.ActorUserId)
+                ? ResolveActor(context, authenticationEvent.SubjectUserId) : authenticationEvent.ActorUserId,
             ClientAddress = _options.IncludeClientAddress ? context?.Connection.RemoteIpAddress?.ToString() : null
         };
+    }
+
+    /// <summary>
+    /// The signed-in caller's id when it differs from the subject, which is how an administrator's action on another account is
+    /// attributed. A user acting on their own account has no actor, and an anonymous request has none either.
+    /// </summary>
+    private static string ResolveActor(HttpContext context, string subjectUserId) {
+        var caller = context?.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return string.IsNullOrWhiteSpace(caller) || string.Equals(caller, subjectUserId, StringComparison.Ordinal) ? null : caller;
     }
 
     private static string ResolveCorrelationId(HttpContext context) {

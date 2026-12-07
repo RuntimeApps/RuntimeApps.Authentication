@@ -31,7 +31,7 @@ public class UserTwoFactorAdminTest {
                 .Callback(() => Calls.Add("flag-off")).ReturnsAsync(IdentityResult.Success);
             Authenticator.OnClear = () => Calls.Add("clear-authenticator");
             Other.OnClear = () => Calls.Add("clear-email");
-            Tokens.Setup(t => t.RevokeAllSessionsAsync(User, It.IsAny<CancellationToken>()))
+            Tokens.Setup(t => t.RevokeAllSessionsAsync(User, It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .Callback(() => Calls.Add("revoke")).Returns(Task.CompletedTask);
         }
 
@@ -90,7 +90,7 @@ public class UserTwoFactorAdminTest {
         await Assert.ThrowsAsync<InvalidOperationException>(() => f.Create().ResetAsync(f.User, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, f.Authenticator.ClearCalls);
-        f.Tokens.Verify(t => t.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Tokens.Verify(t => t.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

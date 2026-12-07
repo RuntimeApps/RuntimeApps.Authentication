@@ -10,8 +10,12 @@ public sealed class RecordingEventPublisher : IAuthenticationEventPublisher {
 
     public IReadOnlyList<AuthenticationEvent> Events => _events;
 
+    /// <summary>Runs on every publish, so a test can record when an event happened relative to other steps.</summary>
+    public Action OnPublish { get; set; }
+
     public Task PublishAsync(AuthenticationEvent authenticationEvent) {
         _events.Add(authenticationEvent);
+        OnPublish?.Invoke();
         return Task.CompletedTask;
     }
 

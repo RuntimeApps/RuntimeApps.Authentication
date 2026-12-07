@@ -128,7 +128,7 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             if(_sessionRevocation != null)
                 // The password has already changed; finish session invalidation even if the
                 // client disconnects during this cleanup step.
-                await _sessionRevocation.RevokeAllSessionsAsync(verification.Data, CancellationToken.None);
+                await _sessionRevocation.RevokeAllSessionsAsync(verification.Data, SessionRevocationReasons.PasswordReset, CancellationToken.None);
 
             return new Result();
         }

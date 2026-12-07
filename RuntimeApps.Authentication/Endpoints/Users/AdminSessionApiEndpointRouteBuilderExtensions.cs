@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
@@ -22,7 +23,7 @@ internal static class AdminSessionApiEndpointRouteBuilderExtensions {
                 return TypedResults.NotFound();
 
             cancellationToken.ThrowIfCancellationRequested();
-            await sessionRevocation.RevokeAllSessionsAsync(user, cancellationToken);
+            await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.AdministratorRevoked, cancellationToken);
             return TypedResults.NoContent();
         }).WithName("AdminUserSessions_Revoke").WithTags("Administrator APIs").WithSummary("End every session of a user (administrators only)")
           .Produces(StatusCodes.Status204NoContent)

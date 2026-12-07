@@ -106,7 +106,7 @@ public sealed class SessionInvalidationEndpointTest {
         var status = await f.InvokeAsync(f.Find("DELETE", "{userId}/sessions"), "DELETE", "7", cancellationToken: Token);
 
         Assert.Equal(StatusCodes.Status204NoContent, status);
-        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(User, It.IsAny<CancellationToken>()), Times.Once);
+        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(User, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class SessionInvalidationEndpointTest {
         var status = await f.InvokeAsync(f.Find("DELETE", "{userId}/sessions"), "DELETE", "999", cancellationToken: Token);
 
         Assert.Equal(StatusCodes.Status404NotFound, status);
-        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class SessionInvalidationEndpointTest {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             f.InvokeAsync(f.Find("DELETE", "{userId}/sessions"), "DELETE", "7", cancellationToken: cts.Token));
 
-        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -185,9 +185,9 @@ public sealed class SessionInvalidationEndpointTest {
         var status = await f.InvokeAsync(f.Find(method, "{userId}/Role/{roleName}"), method, "7", "Editor", cancellationToken: Token);
 
         Assert.Equal(StatusCodes.Status200OK, status);
-        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(User, It.IsAny<CancellationToken>()), Times.Once);
+        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(User, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         // Only the stamp is rotated: refresh sessions survive so the client can refresh into the new roles.
-        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Revocation.Verify(r => r.RevokeAllSessionsAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class SessionInvalidationEndpointTest {
         var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
 
         Assert.NotEqual(StatusCodes.Status200OK, status);
-        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class SessionInvalidationEndpointTest {
         var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "999", "Editor", cancellationToken: Token);
 
         Assert.Equal(StatusCodes.Status404NotFound, status);
-        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<CancellationToken>()), Times.Never);
+        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

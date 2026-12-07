@@ -251,7 +251,7 @@ public class EmailChangeServiceTest {
         Assert.True(result.Succeeded);
         _workflow.Verify(w => w.VerifyAsync("handle", "123456", VerificationPurpose.EmailChange, VerificationChannel.Email, It.IsAny<CancellationToken>()), Times.Once);
         // The sessions are ended with a token that cannot cancel: the address has already changed.
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, CancellationToken.None), Times.Once);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<string>(), CancellationToken.None), Times.Once);
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public class EmailChangeServiceTest {
         var result = await Sut().VerifyAsync(_user, "handle", "123456", TestContext.Current.CancellationToken);
 
         Assert.Equal("InvalidEmailChange", Assert.Single(result.Errors).Code);
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public class EmailChangeServiceTest {
 
         Assert.Equal(ResultCode.BadRequest, result.Code);
         Assert.Equal("InvalidEmail", Assert.Single(result.Errors).Code);
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ---- resend -----------------------------------------------------------------------------------------------------
@@ -338,7 +338,7 @@ public class EmailChangeServiceTest {
 
     private void VerifyNeverConsumedOrRevoked() {
         _workflow.Verify(w => w.VerifyAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(), It.IsAny<CancellationToken>()), Times.Never);
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider {

@@ -32,7 +32,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManager.Setup(m => m.AddLoginAsync(_user, It.IsAny<UserLoginInfo>())).ReturnsAsync(IdentityResult.Success);
             _loginManager.Setup(m => m.RemoveLoginAsync(_user, It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(IdentityResult.Success);
             _passwordManager.Setup(m => m.HasPasswordAsync(_user)).ReturnsAsync(true);
-            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         }
 
         private ExternalLoginService<IdentityUser, string> CreateService(IUserPasswordManager<IdentityUser> passwordManager = null) =>
@@ -325,7 +325,7 @@ namespace RuntimeApps.Authentication.Test {
 
             Assert.True(result.Succeeded);
             _loginManager.Verify(m => m.RemoveLoginAsync(_user, Google, "google-sub"), Times.Once);
-            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<CancellationToken>()), Times.Once);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -352,7 +352,7 @@ namespace RuntimeApps.Authentication.Test {
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
             _loginManager.Verify(m => m.RemoveLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -383,7 +383,7 @@ namespace RuntimeApps.Authentication.Test {
             var result = await CreateService().UnlinkAsync(_user, Google);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalLoginNotUnlinked");
-            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -403,7 +403,7 @@ namespace RuntimeApps.Authentication.Test {
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
             _loginManager.Verify(m => m.AddLoginAsync(_user, It.Is<UserLoginInfo>(l => l.LoginProvider == Google && l.ProviderKey == "google-sub")), Times.Once);
-            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // ---------- List ----------

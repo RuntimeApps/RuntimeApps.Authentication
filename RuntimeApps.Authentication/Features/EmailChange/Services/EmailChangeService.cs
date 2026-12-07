@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
@@ -106,7 +107,7 @@ public sealed class EmailChangeService<TUser, TKey>(
 
         // The address has changed; finish ending the sessions even if the client disconnects now.
         if(sessionRevocation != null)
-            await sessionRevocation.RevokeAllSessionsAsync(verified.Data, CancellationToken.None);
+            await sessionRevocation.RevokeAllSessionsAsync(verified.Data, SessionRevocationReasons.EmailChanged, CancellationToken.None);
         await NotifyAsync(verified.Data, previousEmail, EmailChangeInitiator.User);
         return new Result();
     }
@@ -137,7 +138,7 @@ public sealed class EmailChangeService<TUser, TKey>(
         if(requestStore != null)
             await requestStore.SupersedeOtherPendingAsync(user.Id, VerificationPurpose.EmailChange, VerificationChannel.Email, default, CancellationToken.None);
         if(sessionRevocation != null)
-            await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+            await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.EmailChanged, CancellationToken.None);
         await NotifyAsync(user, previousEmail, EmailChangeInitiator.Administrator);
         return new Result();
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
@@ -208,7 +209,7 @@ public class TwoFactorManagementService<TUser, TKey>(
 
         // The reset has already happened, so revocation must not be skipped because the request was aborted.
         if(sessionRevocation != null)
-            await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+            await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.TwoFactorReset, CancellationToken.None);
         return new Result();
     }
 }

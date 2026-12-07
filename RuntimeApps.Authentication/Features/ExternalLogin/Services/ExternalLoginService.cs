@@ -172,7 +172,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                     "The last authentication method of the account cannot be removed.");
             }
 
-            await RevokeSessionsAsync(user);
+            await RevokeSessionsAsync(user, SessionRevocationReasons.ExternalLoginUnlinked);
             return new Result();
         }
 
@@ -195,7 +195,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 var removed = await _passwordManager.RemovePasswordAsync(existing);
                 if(removed?.Succeeded != true)
                     return ResolveFailed();
-                await RevokeSessionsAsync(existing);
+                await RevokeSessionsAsync(existing, SessionRevocationReasons.AccountNeutralized);
             }
 
             var added = await _loginManager.AddLoginAsync(existing, loginInfo);
@@ -299,9 +299,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             return logins.Any(login => _providers.Any(provider => SameProvider(provider.Provider, login.LoginProvider)));
         }
 
-        private async Task RevokeSessionsAsync(TUser user) {
+        private async Task RevokeSessionsAsync(TUser user, string reason) {
             if(_sessionRevocation != null)
-                await _sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+                await _sessionRevocation.RevokeAllSessionsAsync(user, reason, CancellationToken.None);
         }
 
         private IExternalLoginProvider<TUser> FindProvider(string providerName) =>

@@ -34,7 +34,7 @@ namespace RuntimeApps.Authentication.Test {
             _userManager.Setup(m => m.DeleteAsync(It.IsAny<IdentityUser>())).ReturnsAsync(IdentityResult.Success);
             _loginManager.Setup(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>())).ReturnsAsync(IdentityResult.Success);
             _passwordManager.Setup(m => m.RemovePasswordAsync(It.IsAny<IdentityUser>())).ReturnsAsync(IdentityResult.Success);
-            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         }
 
         private ExternalLoginService<IdentityUser, string> CreateService(bool withPasswordManager = true, bool withRefreshTokens = true) =>
@@ -139,7 +139,7 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Same(existing, result.Data);
             _loginManager.Verify(m => m.AddLoginAsync(existing, _loginInfo), Times.Once);
             _passwordManager.Verify(m => m.RemovePasswordAsync(It.IsAny<IdentityUser>()), Times.Never);
-            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
+            _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             _userManager.Verify(m => m.CreateAsync(It.IsAny<IdentityUser>()), Times.Never);
         }
 
@@ -153,7 +153,7 @@ namespace RuntimeApps.Authentication.Test {
                 order.Add("remove-password");
                 return Task.FromResult(IdentityResult.Success);
             });
-            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(existing, It.IsAny<CancellationToken>())).Returns(() => {
+            _refreshTokens.Setup(s => s.RevokeAllSessionsAsync(existing, It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(() => {
                 order.Add("revoke-sessions");
                 return Task.CompletedTask;
             });

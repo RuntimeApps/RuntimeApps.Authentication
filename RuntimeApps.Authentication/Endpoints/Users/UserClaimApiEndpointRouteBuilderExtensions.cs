@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -49,7 +50,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     return result.CreatePublicError();
 
                 if(sessionRevocationService != null)
-                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
                 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
@@ -70,7 +71,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     return result.CreatePublicError();
 
                 if(sessionRevocationService != null)
-                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
@@ -91,7 +92,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     return result.CreatePublicError();
                 
                 if(sessionRevocationService != null)
-                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
@@ -112,7 +113,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     return result.CreatePublicError();
 
                 if(sessionRevocationService != null)
-                    await sessionRevocationService.InvalidateAccessTokensAsync(user, CancellationToken.None);
+                    await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)

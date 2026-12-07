@@ -15,6 +15,7 @@ using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Models;
@@ -353,7 +354,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return result.CreatePublicError();
 
                 if(sessionRevocation != null)
-                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+                    await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.PasswordChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_ChangePassword").WithTags("Account management").WithSummary("Change the current password")
@@ -378,7 +379,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                     return result.CreatePublicError();
 
                 if(sessionRevocation != null)
-                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+                    await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.PasswordAdded, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_AddPassword").WithTags("Account management").WithSummary("Add a password to the current account")

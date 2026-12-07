@@ -60,7 +60,7 @@ public class AdminEmailChangeTest {
         Assert.True(_user.EmailConfirmed);
         // The user name followed the address because it was the old address.
         _emails.Verify(e => e.ChangeEmailAsync(_user, NewEmail, "token"), Times.Once);
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, CancellationToken.None), Times.Once);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<string>(), CancellationToken.None), Times.Once);
         _store.Verify(s => s.SupersedeOtherPendingAsync(1, VerificationPurpose.EmailChange, VerificationChannel.Email, default, CancellationToken.None), Times.Once);
         _notifier.Verify(n => n.NotifyEmailChangedAsync(_user, "old@example.com", NewEmail, EmailChangeInitiator.Administrator, CancellationToken.None), Times.Once);
     }
@@ -257,7 +257,7 @@ public class AdminEmailChangeTest {
     }
 
     private void NothingChanged() {
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _store.Verify(s => s.SupersedeOtherPendingAsync(It.IsAny<int>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         _notifier.Verify(n => n.NotifyEmailChangedAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<EmailChangeInitiator>(), It.IsAny<CancellationToken>()), Times.Never);
     }

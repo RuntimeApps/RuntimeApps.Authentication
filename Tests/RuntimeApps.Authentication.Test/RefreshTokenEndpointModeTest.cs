@@ -115,7 +115,7 @@ public sealed class RefreshTokenEndpointModeTest {
 
         Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        revocation.Verify(service => service.RevokeAllSessionsAsync(It.Is<IdentityUser>(u => u.Id == user.Id), It.IsAny<CancellationToken>()), Times.Once);
+        revocation.Verify(service => service.RevokeAllSessionsAsync(It.Is<IdentityUser>(u => u.Id == user.Id), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class RefreshTokenEndpointModeTest {
         Assert.Contains("app-cookie=", setCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("__Host-runtimeapps-refresh=", setCookie, StringComparison.Ordinal);
         Assert.DoesNotContain("default-cookie=", setCookie, StringComparison.OrdinalIgnoreCase);
-        revocation.Verify(service => service.RevokeAllSessionsAsync(It.Is<IdentityUser>(u => u.Id == user.Id), It.IsAny<CancellationToken>()), Times.Once);
+        revocation.Verify(service => service.RevokeAllSessionsAsync(It.Is<IdentityUser>(u => u.Id == user.Id), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public sealed class RefreshTokenEndpointModeTest {
 
         Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        revocation.Verify(service => service.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        revocation.Verify(service => service.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
