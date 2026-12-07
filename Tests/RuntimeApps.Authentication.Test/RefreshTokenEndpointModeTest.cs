@@ -74,7 +74,7 @@ public sealed class RefreshTokenEndpointModeTest {
     [Fact]
     public async Task JwtLogout_RevokesBodyCredentialWithoutCookieOperations() {
         var refresh = NewRefreshService(NewUser());
-        refresh.Setup(service => service.RevokeAsync(OldRefreshToken, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        refresh.Setup(service => service.RevokeSessionAsync(OldRefreshToken, It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)Guid.NewGuid());
         using var app = CreateApp(AuthenticationSessionMode.Jwt, refresh.Object);
         var context = NewRequest(app, "logout", OldRefreshToken, asJson: true);
 
@@ -82,13 +82,13 @@ public sealed class RefreshTokenEndpointModeTest {
 
         Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
-        refresh.Verify(service => service.RevokeAsync(OldRefreshToken, It.IsAny<CancellationToken>()), Times.Once);
+        refresh.Verify(service => service.RevokeSessionAsync(OldRefreshToken, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task CookieLogout_RevokesCookieAndSignsOutConfiguredScheme() {
         var refresh = NewRefreshService(NewUser());
-        refresh.Setup(service => service.RevokeAsync(OldRefreshToken, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        refresh.Setup(service => service.RevokeSessionAsync(OldRefreshToken, It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)Guid.NewGuid());
         using var app = CreateApp(AuthenticationSessionMode.Cookie, refresh.Object);
         var context = NewRequest(app, "logout", OldRefreshToken, asJson: false);
 
@@ -99,7 +99,7 @@ public sealed class RefreshTokenEndpointModeTest {
         Assert.Contains("app-cookie=", setCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("__Host-runtimeapps-refresh=", setCookie, StringComparison.Ordinal);
         Assert.DoesNotContain("default-cookie=", setCookie, StringComparison.OrdinalIgnoreCase);
-        refresh.Verify(service => service.RevokeAsync(OldRefreshToken, It.IsAny<CancellationToken>()), Times.Once);
+        refresh.Verify(service => service.RevokeSessionAsync(OldRefreshToken, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class RefreshTokenEndpointModeTest {
         Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
         Assert.Equal("forbidden_origin", await ProblemCodeOf(context));
-        refresh.Verify(service => service.RevokeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        refresh.Verify(service => service.RevokeSessionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

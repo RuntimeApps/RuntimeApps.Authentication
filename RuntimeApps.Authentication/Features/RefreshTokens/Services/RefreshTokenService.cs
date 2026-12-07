@@ -4,6 +4,9 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -20,13 +23,16 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
         private readonly IAccountStatusPolicy<TUser> _accountStatusPolicy;
         private readonly RefreshTokenOptions _options;
         private readonly TimeProvider _timeProvider;
+        private readonly IAuthenticationEventPublisher _events;
 
         public RefreshTokenService(
             IRefreshTokenStore<TKey> store,
             IUserManager<TUser> userManager,
             IAccountStatusPolicy<TUser> accountStatusPolicy,
             IOptions<RefreshTokenOptions> options,
-            TimeProvider timeProvider) {
+            TimeProvider timeProvider,
+            IAuthenticationEventPublisher eventPublisher = null) {
+            _events = eventPublisher;
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
             _accountStatusPolicy = accountStatusPolicy ?? throw new ArgumentNullException(nameof(accountStatusPolicy));
@@ -72,8 +78,12 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
 
             var now = _timeProvider.GetUtcNow();
             if(current.RevokedAt.HasValue) {
-                if(current.HasReplacement && _options.RevokeFamilyOnReuse)
-                    await _store.RevokeFamilyAsync(current.FamilyId, now, cancellationToken);
+                // Only a token that was already replaced is a reuse; one revoked by logout is just stale.
+                if(current.HasReplacement) {
+                    if(_options.RevokeFamilyOnReuse)
+                        await _store.RevokeFamilyAsync(current.FamilyId, now, cancellationToken);
+                    await ReportReuseAsync(current);
+                }
                 return null;
             }
 
@@ -89,11 +99,15 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
             var status = user == null
                 ? AccountStatusResult.Permanent("The user no longer exists.")
                 : await _accountStatusPolicy.EvaluateAsync(user, AccountStatusPurpose.Refresh, cancellationToken);
-            if(status.Outcome == AccountStatusOutcome.Temporary)
+            if(status.Outcome == AccountStatusOutcome.Temporary) {
+                await _events.PublishForAsync(new AccountStatusDenied(AccountStatusPurpose.Refresh, status.Outcome, status.Reason), (object)current.UserId);
                 return null;
+            }
             if(!status.IsAllowed) {
                 // The denial has already been decided, so ending the sessions must not be skipped by an aborted request.
                 await _store.RevokeAllAsync(current.UserId, now, CancellationToken.None);
+                await _events.PublishForAsync(new AccountStatusDenied(AccountStatusPurpose.Refresh, status.Outcome, status.Reason), (object)current.UserId);
+                await _events.PublishForAsync(new SessionsRevoked(SessionRevocationScope.AllSessions, SessionRevocationReasons.AccountDenied), (object)current.UserId);
                 return null;
             }
 
@@ -122,6 +136,8 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
                    _options.RevokeFamilyOnReuse) {
                     await _store.RevokeFamilyAsync(latest.FamilyId, now, cancellationToken);
                 }
+                if(latest?.RevokedAt.HasValue == true && latest.HasReplacement)
+                    await ReportReuseAsync(latest);
                 return null;
             }
 
@@ -140,6 +156,31 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
 
             await _store.RevokeFamilyAsync(current.FamilyId, _timeProvider.GetUtcNow(), cancellationToken);
             return true;
+        }
+
+        public async Task<Guid?> RevokeSessionAsync(
+            string refreshToken,
+            CancellationToken cancellationToken = default) {
+            if(string.IsNullOrWhiteSpace(refreshToken))
+                return null;
+
+            var current = await _store.FindByHashAsync(HashToken(refreshToken), cancellationToken);
+            if(current == null)
+                return null;
+
+            await _store.RevokeFamilyAsync(current.FamilyId, _timeProvider.GetUtcNow(), cancellationToken);
+            await _events.PublishForAsync(
+                new SessionsRevoked(SessionRevocationScope.SingleSession, SessionRevocationReasons.Logout, current.FamilyId), (object)current.UserId);
+            return current.FamilyId;
+        }
+
+        /// <summary>Publishes the theft signal, and the revocation too when the whole session was ended. Neither holds a token.</summary>
+        private async Task ReportReuseAsync(RefreshToken<TKey> reused) {
+            await _events.PublishForAsync(
+                new RefreshTokenReuseDetected(reused.FamilyId, _options.RevokeFamilyOnReuse), (object)reused.UserId);
+            if(_options.RevokeFamilyOnReuse)
+                await _events.PublishForAsync(
+                    new SessionsRevoked(SessionRevocationScope.SingleSession, SessionRevocationReasons.RefreshTokenReuse, reused.FamilyId), (object)reused.UserId);
         }
 
         public Task<int> RevokeAllAsync(TKey userId, CancellationToken cancellationToken = default) {

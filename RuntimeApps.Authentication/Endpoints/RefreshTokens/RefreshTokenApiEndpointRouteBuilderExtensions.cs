@@ -123,7 +123,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                     var token = isCookie
                         ? context.Request.Cookies[options.Value.CookieName]
                         : request?.RefreshToken;
-                    await refreshTokenService.RevokeAsync(token, context.RequestAborted);
+                    await refreshTokenService.RevokeSessionAsync(token, context.RequestAborted);
                     if(isCookie)
                         await context.SignOutAsync(cookieOptions.Value.Scheme);
                     if(isCookie)

@@ -11,6 +11,17 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
             string refreshToken,
             CancellationToken cancellationToken = default);
         Task<bool> RevokeAsync(string refreshToken, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Ends the session of a refresh token because its owner logged out, and returns the id of the session that was ended
+        /// (null when the token is unknown). The default implementation ends the session without reporting its id.
+        /// The built-in service also publishes the <c>SessionsRevoked</c> authentication event, which
+        /// <see cref="RevokeAsync"/> does not: that method is also used for internal cleanup, which is not a logout.
+        /// </summary>
+        async Task<Guid?> RevokeSessionAsync(string refreshToken, CancellationToken cancellationToken = default) {
+            await RevokeAsync(refreshToken, cancellationToken);
+            return null;
+        }
         Task<int> RevokeAllAsync(TKey userId, CancellationToken cancellationToken = default);
     }
 }

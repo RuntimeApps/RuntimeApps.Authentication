@@ -337,14 +337,14 @@ namespace RuntimeApps.Authentication.Test {
             Assert.All(_store.Tokens, token => Assert.True(token.ExpiresAt <= token.AbsoluteExpiresAt));
         }
 
-        private sealed class MutableTimeProvider : TimeProvider {
+        internal sealed class MutableTimeProvider : TimeProvider {
             private DateTimeOffset _now;
             public MutableTimeProvider(DateTimeOffset now) => _now = now;
             public override DateTimeOffset GetUtcNow() => _now;
             public void Advance(TimeSpan duration) => _now = _now.Add(duration);
         }
 
-        private sealed class InMemoryRefreshTokenStore<T> : IRefreshTokenStore<T>
+        internal sealed class InMemoryRefreshTokenStore<T> : IRefreshTokenStore<T>
             where T : IEquatable<T> {
             private readonly object _sync = new();
             private readonly List<RefreshToken<T>> _tokens = new();
