@@ -129,6 +129,17 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             TwoFactorBuilderExtensions.AddTwoFactorMethodCore<TUser, TMethod>(Services);
             return this;
         }
+        /// <summary>
+        /// Adds a sink that receives every authentication event, for example
+        /// <c>builder.AddAuthenticationEventSink&lt;AuditLogSink&gt;()</c>. Registers the event publisher as well. Delivery is
+        /// best-effort; see <see cref="Features.AuthenticationEvents.Contracts.IAuthenticationEventSink"/>.
+        /// </summary>
+        /// <param name="lifetime">Scoped by default, so a sink can use a request's <c>DbContext</c>.</param>
+        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEventSink<TSink>(ServiceLifetime lifetime = ServiceLifetime.Scoped)
+            where TSink : class, Features.AuthenticationEvents.Contracts.IAuthenticationEventSink {
+            AuthenticationEventsBuilderExtensions.AddAuthenticationEventSinkCore<TSink>(Services, lifetime);
+            return this;
+        }
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddUserMapper<TUserDto>(Func<TUser, TUserDto> toDto, Func<TUserDto, TUser> toUser) where TUserDto : class {
             ArgumentNullException.ThrowIfNull(toDto); ArgumentNullException.ThrowIfNull(toUser);
             Services.Replace(ServiceDescriptor.Singleton<IUserMapper<TUser, TUserDto>>(new DelegateUserMapper<TUser, TUserDto>(toDto, toUser)));
