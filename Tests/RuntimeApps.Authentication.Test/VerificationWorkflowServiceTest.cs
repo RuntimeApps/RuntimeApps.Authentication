@@ -485,7 +485,8 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow(events: events);
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
         var realCode = h.Sender.LastCode;
-        var wrongCode = realCode == "000000" ? "111111" : "000000";
+        // Not all zeros: an empty event id serializes as zeros and would match by accident.
+        var wrongCode = realCode == "135790" ? "246801" : "135790";
 
         var result = await workflow.VerifyAsync(handle, wrongCode, VerificationPurpose.Registration, VerificationChannel.Email);
 

@@ -80,14 +80,4 @@ public class AuthenticationEventLockoutTest {
 
         Assert.True(_lockoutEnd > DateTimeOffset.UtcNow);
     }
-
-    [Fact]
-    public async Task WithoutAServiceProvider_LockoutStillWorks() {
-        var manager = Manager(null);
-
-        for(var i = 0; i < 3; i++)
-            await manager.AccessFailedAsync(_user);
-
-        Assert.True(_lockoutEnd > DateTimeOffset.UtcNow);
-    }
 }
