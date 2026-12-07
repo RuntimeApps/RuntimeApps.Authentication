@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -20,6 +23,7 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
         private readonly UserManager<TUser> _identityUserManager;
         private readonly VerificationOptions _options;
         private readonly TimeProvider _timeProvider;
+        private readonly IAuthenticationEventPublisher _events;
 
         public RegistrationService(
             IUserManager<TUser> userManager,
@@ -29,7 +33,9 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             IEnumerable<IPasswordValidator<TUser>> passwordValidators,
             UserManager<TUser> identityUserManager,
             IOptions<VerificationOptions> options,
-            TimeProvider timeProvider = null) {
+            TimeProvider timeProvider = null,
+            IAuthenticationEventPublisher eventPublisher = null) {
+            _events = eventPublisher;
             _userManager = userManager;
             _emailManager = emailManager;
             _verification = verification;
@@ -83,6 +89,9 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
                         return GenericResponse();
                     return new Result<RegistrationVerificationResponse>(ResultCode.BadRequest, createResult.Errors);
                 }
+                // Only a created account is a registration. A pending account that is reused, and the generic answer for a
+                // confirmed one, publish nothing here, so the events never reveal which addresses already exist.
+                await _events.PublishForAsync(new UserRegistered(), (object)user.Id);
             }
 
             user.EmailConfirmed = false;

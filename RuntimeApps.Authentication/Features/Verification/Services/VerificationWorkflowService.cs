@@ -1,6 +1,9 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -22,6 +25,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
         private readonly Dictionary<VerificationPurpose, IVerificationPurposeHandler<TUser, TKey>> _handlers;
         private readonly IVerificationPurposeHandler<TUser, TKey> _fallbackHandler;
         private readonly TimeProvider _timeProvider;
+        private readonly IAuthenticationEventPublisher _events;
 
         public VerificationWorkflowService(
             IVerificationRequestStore<TKey> store,
@@ -34,7 +38,9 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             IOptions<VerificationOptions> options,
             IOptions<ForgotPasswordOptions> forgotOptions,
             TimeProvider timeProvider = null,
-            IEnumerable<IVerificationPurposeHandler<TUser, TKey>> purposeHandlers = null) {
+            IEnumerable<IVerificationPurposeHandler<TUser, TKey>> purposeHandlers = null,
+            IAuthenticationEventPublisher eventPublisher = null) {
+            _events = eventPublisher;
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _generator = generator ?? throw new ArgumentNullException(nameof(generator));
             _verifier = verifier ?? throw new ArgumentNullException(nameof(verifier));
@@ -118,6 +124,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
 
             var context = CreateContext(user, request, handle, credential);
             await _sender.SendAsync(context, credential, request.ExpiresAt, CancellationToken.None);
+            await _events.PublishForAsync(new VerificationStarted(purpose, channel), (object)user.Id);
             return VerificationOperationResult.Success(handle, request.ExpiresAt);
         }
 
@@ -162,6 +169,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
 
             // The verifier/version update is committed; delivery is essential follow-through.
             await _sender.SendAsync(CreateContext(user, request, verificationHandle, credential), credential, expiresAt, CancellationToken.None);
+            await _events.PublishForAsync(new VerificationStarted(request.Purpose, request.Channel), (object)user.Id);
             return VerificationOperationResult.Success(verificationHandle, expiresAt);
         }
 
@@ -169,24 +177,25 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             string verificationHandle, string credential, VerificationPurpose expectedPurpose,
             VerificationChannel expectedChannel, CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || string.IsNullOrWhiteSpace(credential))
-                return Failure(VerificationErrorCodes.InvalidCode, "The verification credential is invalid.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.InvalidCode, null, "The verification credential is invalid.");
 
             var request = await _store.FindByHandleHashAsync(
                 VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
             if(!IsUsable(request, expectedPurpose, expectedChannel, now))
-                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.Unavailable, request, "The verification request is unavailable.");
 
             if(!_verifier.Verify(credential, request)) {
                 await _store.TryIncrementFailedAttemptsAsync(
                     request.Id, request.CodeVersion, _options.MaximumFailedAttempts, now, cancellationToken);
-                return Failure(VerificationErrorCodes.InvalidCode, "The verification credential is invalid.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.InvalidCode, request, "The verification credential is invalid.");
             }
 
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
             if(user == null || !HandlerFor(request.Purpose).IsRequestCurrent(user, request))
-                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.Unavailable, request, "The verification request is unavailable.");
 
+            // The credential is only checked here; nothing is consumed, so there is no success event until VerifyAsync.
             return new Result<TUser>(user);
         }
 
@@ -194,33 +203,49 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             string verificationHandle, string code, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel,
             CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || string.IsNullOrWhiteSpace(code))
-                return Failure(VerificationErrorCodes.InvalidCode, "The verification code is invalid.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.InvalidCode, null, "The verification code is invalid.");
 
             var request = await _store.FindByHandleHashAsync(VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
             if(!IsUsable(request, expectedPurpose, expectedChannel, now))
-                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.Unavailable, request, "The verification request is unavailable.");
 
             if(!_verifier.Verify(code, request)) {
                 await _store.TryIncrementFailedAttemptsAsync(request.Id, request.CodeVersion,
                     _options.MaximumFailedAttempts, now, cancellationToken);
-                return Failure(VerificationErrorCodes.InvalidCode, "The verification code is invalid.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.InvalidCode, request, "The verification code is invalid.");
             }
 
             var handler = HandlerFor(request.Purpose);
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
             if(user == null || !handler.IsRequestCurrent(user, request))
-                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.Unavailable, request, "The verification request is unavailable.");
 
             // The conditional update is the one-time guarantee: when requests race, exactly one consumes it.
             if(!await _store.TryConsumeAsync(request.Id, request.CodeVersion, now, cancellationToken))
-                return Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
+                return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.Unavailable, request, "The verification request is unavailable.");
 
             // The request is spent, so its outcome is applied even if the HTTP request is aborted from here on.
             var completion = await handler.CompleteAsync(user, request, CancellationToken.None);
             if(completion.Succeeded && handler.SupersedesOtherPendingRequests)
                 await _store.SupersedeOtherPendingAsync(request.UserId, request.Purpose, request.Channel, request.Id, CancellationToken.None);
+            // A handler's own error text is never copied into an event; the reason is the fixed code.
+            await _events.PublishForAsync(
+                completion.Succeeded
+                    ? new VerificationSucceeded(request.Purpose, request.Channel)
+                    : new VerificationFailed(request.Purpose, request.Channel, VerificationErrorCodes.Unavailable),
+                (object)request.UserId);
             return completion;
+        }
+
+        /// <summary>
+        /// Publishes the audit-only failure, then returns the unchanged client-facing failure. The subject is set only when the
+        /// handle matched a stored request.
+        /// </summary>
+        private async Task<Result<TUser>> FailedAsync(
+            VerificationPurpose purpose, VerificationChannel channel, string code, VerificationRequest<TKey> request, string description) {
+            await _events.PublishForAsync(new VerificationFailed(purpose, channel, code), request == null ? null : (object)request.UserId);
+            return Failure(code, description);
         }
 
         private static bool IsUsable(

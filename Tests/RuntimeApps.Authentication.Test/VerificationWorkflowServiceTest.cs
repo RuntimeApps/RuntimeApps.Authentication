@@ -450,6 +450,81 @@ public class VerificationWorkflowServiceTest {
             inner.SupersedeOtherPendingAsync(userId, purpose, channel, keepRequestId, cancellationToken);
     }
 
+    // ---- authentication events ----
+
+    [Fact]
+    public async Task Events_StartAndVerify_PublishStartedThenSucceeded_WithoutCodeHandleOrDestination() {
+        await using var h = await Harness.CreateAsync();
+        h.User.EmailConfirmed = false;
+        var events = new RecordingEventPublisher();
+        var workflow = h.CreateWorkflow(events: events);
+
+        var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
+        var code = h.Sender.LastCode;
+        var verified = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+
+        Assert.True(verified.Succeeded);
+        var started = Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationStarted>(events.Events[0]);
+        Assert.Equal(VerificationPurpose.Registration, started.Purpose);
+        Assert.Equal(VerificationChannel.Email, started.Channel);
+        Assert.Equal("1", started.SubjectUserId);
+        var succeeded = Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationSucceeded>(events.Events[1]);
+        Assert.Equal("1", succeeded.SubjectUserId);
+        Assert.Equal(2, events.Events.Count);
+        var serialized = events.Serialized();
+        Assert.DoesNotContain(code, serialized);
+        Assert.DoesNotContain(handle, serialized);
+        Assert.DoesNotContain(OldEmail, serialized);
+    }
+
+    [Fact]
+    public async Task Events_WrongCode_PublishesInvalidCodeWithTheSubject_AndNoCode() {
+        await using var h = await Harness.CreateAsync();
+        h.User.EmailConfirmed = false;
+        var events = new RecordingEventPublisher();
+        var workflow = h.CreateWorkflow(events: events);
+        var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
+        var realCode = h.Sender.LastCode;
+        var wrongCode = realCode == "000000" ? "111111" : "000000";
+
+        var result = await workflow.VerifyAsync(handle, wrongCode, VerificationPurpose.Registration, VerificationChannel.Email);
+
+        Assert.Equal(VerificationErrorCodes.InvalidCode, Assert.Single(result.Errors).Code);
+        var failed = Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationFailed>(events.Events[^1]);
+        Assert.Equal(VerificationErrorCodes.InvalidCode, failed.Reason);
+        Assert.Equal("1", failed.SubjectUserId);
+        Assert.DoesNotContain(wrongCode, events.Serialized());
+        Assert.DoesNotContain(realCode, events.Serialized());
+    }
+
+    [Fact]
+    public async Task Events_UnknownHandle_PublishesUnavailableWithoutSubject() {
+        await using var h = await Harness.CreateAsync();
+        var events = new RecordingEventPublisher();
+        var workflow = h.CreateWorkflow(events: events);
+
+        var result = await workflow.VerifyAsync("no-such-handle-VALUE", "123456", VerificationPurpose.Registration, VerificationChannel.Email);
+
+        Assert.False(result.Succeeded);
+        var failed = events.Only<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationFailed>();
+        Assert.Equal(VerificationErrorCodes.Unavailable, failed.Reason);
+        Assert.Null(failed.SubjectUserId);
+        Assert.DoesNotContain("no-such-handle-VALUE", events.Serialized());
+    }
+
+    [Fact]
+    public async Task Events_Check_PublishesNothingOnSuccess_BecauseNothingIsConsumed() {
+        await using var h = await Harness.CreateAsync();
+        var events = new RecordingEventPublisher();
+        var workflow = h.CreateWorkflow(events: events);
+        var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
+
+        var checkedResult = await workflow.CheckAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email);
+
+        Assert.True(checkedResult.Succeeded);
+        Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationStarted>(Assert.Single(events.Events));
+    }
+
     private sealed class Harness : IAsyncDisposable {
         public const string IdentityToken = "identity-change-email-token";
 
@@ -497,7 +572,8 @@ public class VerificationWorkflowServiceTest {
             return new Harness(connection, db);
         }
 
-        public Workflow CreateWorkflow(IVerificationRequestStore<int> store = null, IEnumerable<PurposeHandler> handlers = null) =>
+        public Workflow CreateWorkflow(IVerificationRequestStore<int> store = null, IEnumerable<PurposeHandler> handlers = null,
+            RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts.IAuthenticationEventPublisher events = null) =>
             new(store ?? Store,
                 new RandomVerificationCodeGenerator<TestUser, int>(),
                 new DataProtectionVerificationCodeVerifier<int>(_dataProtection),
@@ -508,7 +584,8 @@ public class VerificationWorkflowServiceTest {
                 Microsoft.Extensions.Options.Options.Create(VerificationOptions),
                 Microsoft.Extensions.Options.Options.Create(new ForgotPasswordOptions()),
                 Time,
-                handlers);
+                handlers,
+                events);
 
         public async Task<string> StartAsync(Workflow workflow, VerificationPurpose purpose, string destination, VerificationChannel channel = VerificationChannel.Email) {
             var result = await workflow.StartAsync(User, purpose, channel, destination);
