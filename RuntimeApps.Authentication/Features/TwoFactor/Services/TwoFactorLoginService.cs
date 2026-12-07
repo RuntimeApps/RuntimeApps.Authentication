@@ -4,6 +4,9 @@ using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
@@ -22,7 +25,9 @@ public class TwoFactorLoginService<TUser, TKey>(
     IAccountStatusPolicy<TUser> accountStatusPolicy,
     IAuthenticationSessionIssuer<TUser> sessionIssuer,
     IUserTwoFactorManager<TUser> twoFactorManager,
-    ITwoFactorCodeHasher codeHasher) : ITwoFactorLoginService<TUser>
+    ITwoFactorCodeHasher codeHasher,
+    IAuthenticationEventPublisher eventPublisher = null,
+    AuthenticationSessionContext sessionContext = null) : ITwoFactorLoginService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaxChallengeLength = 256;
@@ -80,30 +85,31 @@ public class TwoFactorLoginService<TUser, TKey>(
         if(string.IsNullOrWhiteSpace(challenge) || challenge.Length > MaxChallengeLength ||
            string.IsNullOrWhiteSpace(method) || method.Length > MaxMethodLength ||
            string.IsNullOrWhiteSpace(code) || code.Length > MaxCodeLength)
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidChallenge);
 
         var now = timeProvider.GetUtcNow();
         var stored = await challengeStore.FindByHandleHashAsync(VerificationHandle.ComputeHash(challenge), cancellationToken);
         if(stored == null || stored.Status != TwoFactorChallengeStatus.Pending || stored.ExpiresAt <= now)
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidChallenge, stored == null ? null : (object)stored.UserId);
         if(!await challengeStore.TryReserveAttemptAsync(stored.Id, _options.MaxAttemptsPerChallenge, now, cancellationToken))
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidChallenge, (object)stored.UserId);
 
         // The attempt is now spent, so every failure below also counts against the challenge.
         var user = await userManager.FindByIdAsync(Convert.ToString(stored.UserId, CultureInfo.InvariantCulture));
         if(!await IsEligibleAsync(user, cancellationToken))
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.AccountDenied, (object)stored.UserId);
 
+        // Only the name of a registered method is ever recorded, never the text the client sent.
         var selected = methods.FirstOrDefault(item => string.Equals(item.Name, method, StringComparison.OrdinalIgnoreCase));
         if(selected == null || !await selected.IsEnrolledAsync(user, cancellationToken))
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidSecondFactor, (object)user.Id, selected?.Name);
         var normalized = selected.NormalizeCode(code);
         if(normalized == null)
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidSecondFactor, (object)user.Id, selected.Name);
 
         if(!await selected.VerifyAsync(user, normalized, cancellationToken)) {
             await lockoutManager.AccessFailedAsync(user);
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidSecondFactor, (object)user.Id, selected.Name);
         }
 
         // Nothing is consumed yet, so honoring cancellation here cannot burn a valid code.
@@ -112,14 +118,25 @@ public class TwoFactorLoginService<TUser, TKey>(
         if(!await challengeStore.TryMarkCodeUsedAsync(user.Id, selected.Name, codeHash, now, now + _options.UsedCodeRetention, cancellationToken)) {
             // A correct code that was already accepted is a replay, so it counts like a wrong code.
             await lockoutManager.AccessFailedAsync(user);
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidSecondFactor, (object)user.Id, selected.Name);
         }
         if(!await challengeStore.TryConsumeAsync(stored.Id, now, cancellationToken))
-            return AuthenticationFailed();
+            return await RejectedAsync(LoginFailureReasons.InvalidChallenge, (object)user.Id, selected.Name);
 
         await lockoutManager.ResetAccessFailedCountAsync(user);
         var token = await sessionIssuer.IssueAsync(user, cancellationToken);
+        // The session exists now. The event names it, never the code or the challenge.
+        await eventPublisher.PublishForAsync(
+            new LoginSucceeded(AuthenticationMethod.TwoFactor, SecondFactorMethod: selected.Name,
+                SessionId: token?.SessionId ?? sessionContext?.SessionId), (object)user.Id);
         return new Result<TUser, Token>(user, token);
+    }
+
+    /// <summary>Publishes the audit-only reason, then returns the one generic answer every rejection gets.</summary>
+    private async Task<Result<TUser, Token>> RejectedAsync(string reason, object subjectId = null, string secondFactorMethod = null) {
+        await eventPublisher.PublishForAsync(
+            new LoginFailed(AuthenticationMethod.TwoFactor, reason, SecondFactorMethod: secondFactorMethod), subjectId);
+        return AuthenticationFailed();
     }
 
     /// <remarks>

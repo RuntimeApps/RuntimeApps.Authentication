@@ -6,6 +6,9 @@ using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
@@ -29,6 +32,9 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly IAuthenticationSessionIssuer<TUser> _sessionIssuer;
         private readonly ITwoFactorLoginService<TUser> _twoFactorLogin;
         private readonly IAccountStatusPolicy<TUser> _accountStatusPolicy;
+        private readonly IAuthenticationEventPublisher _events;
+        private readonly AuthenticationSessionContext _sessionContext;
+        private readonly IEnumerable<IExternalLoginProvider<TUser>> _externalLoginProviders;
 
         // Preserve the original public constructor for existing compiled consumers.
         public UserAccountService(IUserManager<TUser> userManager,
@@ -97,7 +103,12 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                                   IExternalLoginService<TUser> externalLoginService = null,
                                   ITwoFactorLoginService<TUser> twoFactorLogin = null,
                                   IAccountStatusPolicy<TUser> accountStatusPolicy = null,
-                                  ISessionRevocationService<TUser> sessionRevocation = null) {
+                                  ISessionRevocationService<TUser> sessionRevocation = null,
+                                  IAuthenticationEventPublisher eventPublisher = null,
+                                  AuthenticationSessionContext sessionContext = null) {
+            _events = eventPublisher;
+            _sessionContext = sessionContext;
+            _externalLoginProviders = externalLoginProviders;
             _twoFactorLogin = twoFactorLogin;
             _accountStatusPolicy = accountStatusPolicy;
             _userManager = userManager;
@@ -115,14 +126,19 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 signInManager,
                 externalLoginEmailTrustPolicy,
                 verificationOptions,
-                sessionRevocation);
+                sessionRevocation,
+                eventPublisher: eventPublisher);
         }
 
         public virtual async Task<Result<TUser, Token>> ExternalLoginAsync(string providerName, string token, CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
+            // Only a provider the application registered is ever named in an event, never the raw request value.
+            var provider = RegisteredProviderName(providerName);
             var resolved = await _externalLoginService.ResolveLoginAsync(providerName, token, cancellationToken);
-            if(!resolved.Succeeded || resolved.Data == null)
+            if(!resolved.Succeeded || resolved.Data == null) {
+                await LoginFailedAsync(AuthenticationMethod.ExternalProvider, LoginFailureReasons.ExternalLoginRejected, null, provider);
                 return ExternalAuthenticationFailed();
+            }
             var user = resolved.Data;
 
             // The non-cancellable Identity writes above are now consistent. Honor cancellation
@@ -133,18 +149,26 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             // confirmation rule is not applied for this purpose: a user who registered by email and never confirmed it
             // can still sign in through a provider, and the email gate below decides what an unconfirmed email may do.
             // A denial is indistinguishable from any other external login failure.
-            if(!await IsAccountAllowedAsync(user, AccountStatusPurpose.ExternalLogin, cancellationToken))
+            var status = await EvaluateAccountAsync(user, AccountStatusPurpose.ExternalLogin, cancellationToken);
+            if(!status.IsAllowed) {
+                await LoginFailedAsync(AuthenticationMethod.ExternalProvider, LoginFailureReasons.AccountDenied, user, provider, status.Reason);
                 return ExternalAuthenticationFailed();
+            }
 
             if(_verificationOptions.RequireEmailVerificationForExternalLogins && !user.EmailConfirmed) {
-                if(string.IsNullOrWhiteSpace(user.Email) || _verificationWorkflow == null)
+                if(string.IsNullOrWhiteSpace(user.Email) || _verificationWorkflow == null) {
+                    await LoginFailedAsync(AuthenticationMethod.ExternalProvider, LoginFailureReasons.ExternalLoginRejected, user, provider);
                     return ExternalAuthenticationFailed();
+                }
 
                 var verification = await _verificationWorkflow.StartAsync(
                     user, VerificationPurpose.Registration, VerificationChannel.Email, user.Email, cancellationToken: cancellationToken);
-                if(!verification.Succeeded)
+                if(!verification.Succeeded) {
+                    await LoginFailedAsync(AuthenticationMethod.ExternalProvider, LoginFailureReasons.ExternalLoginRejected, user, provider);
                     return ExternalAuthenticationFailed();
+                }
 
+                await LoginFailedAsync(AuthenticationMethod.ExternalProvider, LoginFailureReasons.VerificationRequired, user, provider);
                 return new Result<TUser, Token>(user, new Token {
                     VerificationRequired = true,
                     VerificationHandle = verification.VerificationHandle,
@@ -160,15 +184,33 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                     return CreateTwoFactorRequired(start);
             }
 
-            return await GenerateTokenAsync(user, cancellationToken);
+            var external = await GenerateTokenAsync(user, cancellationToken);
+            await LoginSucceededAsync(external, user, AuthenticationMethod.ExternalProvider, provider);
+            return external;
         }
 
         /// <summary>Without a registered policy (a hand-built service) no extra rule applies, as before the policy existed.</summary>
-        private async Task<bool> IsAccountAllowedAsync(TUser user, AccountStatusPurpose purpose, CancellationToken cancellationToken) {
+        private async Task<AccountStatusResult> EvaluateAccountAsync(TUser user, AccountStatusPurpose purpose, CancellationToken cancellationToken) {
             if(_accountStatusPolicy == null)
-                return true;
-            var status = await _accountStatusPolicy.EvaluateAsync(user, purpose, cancellationToken);
-            return status.IsAllowed;
+                return AccountStatusResult.Allowed;
+            return await _accountStatusPolicy.EvaluateAsync(user, purpose, cancellationToken);
+        }
+
+        /// <summary>The registered provider's own name for a requested one, or null. Keeps request input out of events.</summary>
+        private string RegisteredProviderName(string requested) =>
+            string.IsNullOrWhiteSpace(requested) || _externalLoginProviders == null ? null
+                : _externalLoginProviders.Select(provider => provider.Provider)
+                    .FirstOrDefault(name => string.Equals(name, requested, StringComparison.OrdinalIgnoreCase));
+
+        private Task LoginFailedAsync(AuthenticationMethod method, string reason, TUser user, string provider = null, string statusReason = null) =>
+            _events.PublishForAsync(new LoginFailed(method, reason, provider, StatusReason: statusReason), user == null ? null : (object)user.Id);
+
+        private async Task LoginSucceededAsync(Result<TUser, Token> result, TUser user, AuthenticationMethod method, string provider = null) {
+            if(_events == null || !result.Succeeded)
+                return;
+            // JWT mode returns the session id in the token; cookie mode returns no token, so the issuer reports it here.
+            var sessionId = result.Meta?.SessionId ?? _sessionContext?.SessionId;
+            await _events.PublishForAsync(new LoginSucceeded(method, provider, SessionId: sessionId), (object)user.Id);
         }
 
         private static Result<TUser, Token> ExternalAuthenticationFailed() =>
@@ -180,24 +222,38 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             cancellationToken.ThrowIfCancellationRequested();
             var userInfo = await _userManager.FindByNameAsync(userName);
             cancellationToken.ThrowIfCancellationRequested();
-            if(userInfo == null || !userInfo.EmailConfirmed)
+            if(userInfo == null || !userInfo.EmailConfirmed) {
+                // Audit-only distinction: the response below is identical for both.
+                await LoginFailedAsync(AuthenticationMethod.Password,
+                    userInfo == null ? LoginFailureReasons.UnknownUser : LoginFailureReasons.EmailNotConfirmed, userInfo);
                 return GetIdentityError(SignInResult.Failed);
+            }
 
             var signInResult = await _signInManager.PasswordSignInAsync(userInfo, password, false, true);
             cancellationToken.ThrowIfCancellationRequested();
 
             // The password is right, so the account policy decides before a session or a second step starts. A denied
             // account gets the same answer as a wrong password, so the response does not reveal that the password was right.
-            if((signInResult.Succeeded || signInResult.RequiresTwoFactor) &&
-               !await IsAccountAllowedAsync(userInfo, AccountStatusPurpose.PasswordLogin, cancellationToken))
-                return GetIdentityError(SignInResult.Failed);
+            if(signInResult.Succeeded || signInResult.RequiresTwoFactor) {
+                var status = await EvaluateAccountAsync(userInfo, AccountStatusPurpose.PasswordLogin, cancellationToken);
+                if(!status.IsAllowed) {
+                    await LoginFailedAsync(AuthenticationMethod.Password, LoginFailureReasons.AccountDenied, userInfo, statusReason: status.Reason);
+                    return GetIdentityError(SignInResult.Failed);
+                }
+            }
 
             if(signInResult.RequiresTwoFactor && _twoFactorLogin != null)
                 return await BeginTwoFactorAsync(userInfo, cancellationToken);
-            if(!signInResult.Succeeded)
+            if(!signInResult.Succeeded) {
+                if(!signInResult.RequiresTwoFactor)
+                    await LoginFailedAsync(AuthenticationMethod.Password,
+                        signInResult.IsLockedOut ? LoginFailureReasons.LockedOut : LoginFailureReasons.InvalidCredentials, userInfo);
                 return GetIdentityError(signInResult);
+            }
 
-            return await GenerateTokenAsync(userInfo, cancellationToken);
+            var result = await GenerateTokenAsync(userInfo, cancellationToken);
+            await LoginSucceededAsync(result, userInfo, AuthenticationMethod.Password);
+            return result;
         }
 
         /// <summary>
@@ -210,7 +266,9 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 // Identity does not reset the failed-access count while a second step is pending.
                 if(_userManager is IUserLockoutManager<TUser> lockout)
                     await lockout.ResetAccessFailedCountAsync(user);
-                return await GenerateTokenAsync(user, cancellationToken);
+                var allowed = await GenerateTokenAsync(user, cancellationToken);
+                await LoginSucceededAsync(allowed, user, AuthenticationMethod.Password);
+                return allowed;
             }
 
             return CreateTwoFactorRequired(start);
@@ -233,11 +291,16 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
 
             // A denied account gets the answer of a wrong verification code, so the response does not say that the code was
             // right or why the account was refused.
-            if(!await IsAccountAllowedAsync(user, AccountStatusPurpose.RegistrationCompletion, cancellationToken))
+            var status = await EvaluateAccountAsync(user, AccountStatusPurpose.RegistrationCompletion, cancellationToken);
+            if(!status.IsAllowed) {
+                await LoginFailedAsync(AuthenticationMethod.RegistrationVerification, LoginFailureReasons.AccountDenied, user, statusReason: status.Reason);
                 return new Result<TUser, Token>(ResultCode.BadRequest,
                     Result.CreateErrors("InvalidVerificationCode", "The verification credential is invalid."));
+            }
 
-            return await GenerateTokenAsync(user, cancellationToken);
+            var completed = await GenerateTokenAsync(user, cancellationToken);
+            await LoginSucceededAsync(completed, user, AuthenticationMethod.RegistrationVerification);
+            return completed;
         }
 
         protected virtual Result<TUser, Token> GetIdentityError(SignInResult signInResult) {

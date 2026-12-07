@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
@@ -33,6 +36,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
         private readonly bool _requireEmailVerification;
         private readonly ISessionRevocationService<TUser> _sessionRevocation;
         private readonly ILogger _logger;
+        private readonly IAuthenticationEventPublisher _events;
 
         public ExternalLoginService(IEnumerable<IExternalLoginProvider<TUser>> providers,
                                     IUserManager<TUser> userManager,
@@ -43,7 +47,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                                     IExternalLoginEmailTrustPolicy<TUser> trustPolicy = null,
                                     IOptions<VerificationOptions> verificationOptions = null,
                                     ISessionRevocationService<TUser> sessionRevocation = null,
-                                    ILogger<ExternalLoginService<TUser, TKey>> logger = null) {
+                                    ILogger<ExternalLoginService<TUser, TKey>> logger = null,
+                                    IAuthenticationEventPublisher eventPublisher = null) {
             _providers = providers;
             _userManager = userManager;
             _loginManager = loginManager;
@@ -54,6 +59,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             _requireEmailVerification = verificationOptions?.Value?.RequireEmailVerificationForExternalLogins ?? false;
             _sessionRevocation = sessionRevocation;
             _logger = logger;
+            _events = eventPublisher;
         }
 
         public virtual async Task<Result<TUser>> ResolveLoginAsync(string providerName, string token, CancellationToken cancellationToken = default) {
@@ -239,6 +245,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 return ResolveFailed();
             }
 
+            // The account exists and has its login. A failure to publish never undoes it (the publisher does not throw).
+            await _events.PublishForAsync(new UserRegistered(providerName), (object)user.Id);
             return new Result<TUser>(user);
         }
 

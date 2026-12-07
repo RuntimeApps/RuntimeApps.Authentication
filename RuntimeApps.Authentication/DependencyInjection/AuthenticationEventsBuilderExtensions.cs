@@ -60,5 +60,7 @@ public static class AuthenticationEventsBuilderExtensions {
         services.TryAddSingleton(TimeProvider.System);
         // Scoped: sinks commonly depend on scoped services (a DbContext), and a request's events share its scope.
         services.TryAddScoped<IAuthenticationEventPublisher, AuthenticationEventPublisher>();
+        // Lets the session issuers tell a login event which session they issued (cookie mode returns no token).
+        services.TryAddScoped<AuthenticationSessionContext>();
     }
 }

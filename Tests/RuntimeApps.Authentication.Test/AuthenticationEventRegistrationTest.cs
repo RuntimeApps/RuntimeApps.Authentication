@@ -46,6 +46,21 @@ public class AuthenticationEventRegistrationTest {
     }
 
     [Fact]
+    public void AddAuthenticationEvents_RegistersTheSessionContextOncePerScope() {
+        var services = Services();
+        Builder(services).AddAuthenticationEvents();
+        using var provider = services.BuildServiceProvider();
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+
+        var inFirst = first.ServiceProvider.GetRequiredService<AuthenticationSessionContext>();
+
+        Assert.Same(inFirst, first.ServiceProvider.GetRequiredService<AuthenticationSessionContext>());
+        Assert.NotSame(inFirst, second.ServiceProvider.GetRequiredService<AuthenticationSessionContext>());
+        Assert.Null(inFirst.SessionId);
+    }
+
+    [Fact]
     public async Task AddAuthenticationEvents_RegistersAPublisherThatDoesNothingWithoutSinks() {
         var services = Services();
         Builder(services).AddAuthenticationEvents();
