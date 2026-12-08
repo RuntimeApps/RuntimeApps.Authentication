@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Users;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 
@@ -28,6 +30,7 @@ public sealed class SessionInvalidationEndpointTest {
         public Mock<IUserRoleManager<IdentityUser<int>>> Roles { get; } = new();
         public Mock<IUserClaimManager<IdentityUser<int>>> Claims { get; } = new();
         public Mock<ISessionRevocationService<IdentityUser<int>>> Revocation { get; } = new();
+        public RecordingEventPublisher Events { get; } = new();
         public ServiceProvider Provider { get; }
         public RouteBuilder Routes { get; }
 
@@ -36,12 +39,17 @@ public sealed class SessionInvalidationEndpointTest {
             Roles.Setup(r => r.AddToRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Success);
             Roles.Setup(r => r.RemoveFromRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Success);
             Claims.Setup(c => c.AddClaimAsync(User, It.IsAny<System.Security.Claims.Claim>())).ReturnsAsync(IdentityResult.Success);
+            Claims.Setup(c => c.RemoveClaimAsync(User, It.IsAny<System.Security.Claims.Claim>())).ReturnsAsync(IdentityResult.Success);
+            Claims.Setup(c => c.AddClaimsAsync(User, It.IsAny<IEnumerable<System.Security.Claims.Claim>>())).ReturnsAsync(IdentityResult.Success);
+            Roles.Setup(r => r.AddToRolesAsync(User, It.IsAny<IEnumerable<string>>())).ReturnsAsync(IdentityResult.Success);
+            Roles.Setup(r => r.RemoveFromRolesAsync(User, It.IsAny<IEnumerable<string>>())).ReturnsAsync(IdentityResult.Success);
 
             var services = new ServiceCollection();
             services.AddLogging().AddProblemDetails();
             services.AddSingleton(Users.Object);
             services.AddSingleton(Roles.Object);
             services.AddSingleton(Claims.Object);
+            services.AddSingleton<IAuthenticationEventPublisher>(Events);
             services.AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, AdminDto>>());
             if(registerRevocation)
                 services.AddSingleton(Revocation.Object);
@@ -211,6 +219,73 @@ public sealed class SessionInvalidationEndpointTest {
 
         Assert.Equal(StatusCodes.Status404NotFound, status);
         f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RoleChanges_PublishRoleAssignedAndRoleRemoved_ForTheTargetUser() {
+        var f = new Fixture();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+
+        await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
+        await f.InvokeAsync(f.Find("DELETE", "{userId}/Role/{roleName}"), "DELETE", "7", "Editor", cancellationToken: Token);
+
+        Assert.Collection(f.Events.Events,
+            first => Assert.Equal("Editor", Assert.IsType<RoleAssigned>(first).Role),
+            second => Assert.Equal("Editor", Assert.IsType<RoleRemoved>(second).Role));
+        Assert.All(f.Events.Events, item => Assert.Equal("7", item.SubjectUserId));
+    }
+
+    [Fact]
+    public async Task BulkRoleChanges_PublishOneEventPerDistinctRole() {
+        var f = new Fixture();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+
+        await f.InvokeAsync(f.Find("POST", "{userId}/Role"), "POST", "7", json: "{\"roles\":[\"Editor\",\"Editor\",\"Auditor\"]}", cancellationToken: Token);
+
+        Assert.Equal(new[] { "Editor", "Auditor" }, f.Events.Events.Select(item => Assert.IsType<RoleAssigned>(item).Role));
+    }
+
+    [Fact]
+    public async Task RoleChange_ThatFailsOrTargetsAnUnknownUser_PublishesNothing() {
+        var f = new Fixture();
+        f.Roles.Setup(r => r.AddToRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "Nope" }));
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+
+        await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
+        await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "999", "Editor", cancellationToken: Token);
+
+        Assert.Empty(f.Events.Events);
+    }
+
+    [Fact]
+    public async Task ClaimChanges_PublishTheClaimTypeOnly_NeverTheValue() {
+        var f = new Fixture();
+        f.Routes.MapUserClaimManageApi<IdentityUser<int>>();
+        const string body = "{\"type\":\"department\",\"value\":\"secret-VALUE\"}";
+
+        await f.InvokeAsync(f.Find("POST", "{userId}/claim"), "POST", "7", json: body, cancellationToken: Token);
+        await f.InvokeAsync(f.Find("DELETE", "{userId}/claim"), "DELETE", "7", json: body, cancellationToken: Token);
+
+        Assert.Collection(f.Events.Events,
+            first => Assert.Equal("department", Assert.IsType<ClaimAdded>(first).ClaimType),
+            second => Assert.Equal("department", Assert.IsType<ClaimRemoved>(second).ClaimType));
+        Assert.All(f.Events.Events, item => Assert.Equal("7", item.SubjectUserId));
+        Assert.DoesNotContain("secret-VALUE", f.Events.Serialized());
+    }
+
+    [Fact]
+    public async Task BulkClaimChange_PublishesOneEventPerDistinctType_AndNoneWhenTheUserIsUnknown() {
+        var f = new Fixture();
+        f.Routes.MapUserClaimManageApi<IdentityUser<int>>();
+        const string body = "{\"claims\":[{\"type\":\"a\",\"value\":\"v1-VALUE\"},{\"type\":\"a\",\"value\":\"v2-VALUE\"},{\"type\":\"b\",\"value\":\"v3-VALUE\"}]}";
+
+        await f.InvokeAsync(f.Find("POST", "{userId}/claim/bulk"), "POST", "999", json: body, cancellationToken: Token);
+        Assert.Empty(f.Events.Events);
+
+        await f.InvokeAsync(f.Find("POST", "{userId}/claim/bulk"), "POST", "7", json: body, cancellationToken: Token);
+
+        Assert.Equal(new[] { "a", "b" }, f.Events.Events.Select(item => Assert.IsType<ClaimAdded>(item).ClaimType));
+        Assert.DoesNotContain("-VALUE", f.Events.Serialized());
     }
 
     [Fact]

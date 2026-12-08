@@ -1,6 +1,8 @@
 using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
@@ -36,7 +38,8 @@ public sealed class EmailChangeService<TUser, TKey>(
     IVerificationRequestStore<TKey> requestStore = null,
     IEmailChangeNotifier<TUser> notifier = null,
     ILogger<EmailChangeService<TUser, TKey>> logger = null,
-    IOptions<EmailChangeOptions> emailChangeOptions = null) : IEmailChangeService<TUser>
+    IOptions<EmailChangeOptions> emailChangeOptions = null,
+    IAuthenticationEventPublisher eventPublisher = null) : IEmailChangeService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaximumEmailLength = 256;
@@ -105,6 +108,8 @@ public sealed class EmailChangeService<TUser, TKey>(
         if(!verified.Succeeded)
             return IsWorkflowRejection(verified) ? InvalidChange() : new Result(verified.Code, verified.Errors);
 
+        // The event holds neither address. It is published before the cleanup, so the record exists even if that fails.
+        await eventPublisher.PublishForAsync(new EmailChanged(EmailChangeInitiator.User), (object)verified.Data.Id);
         // The address has changed; finish ending the sessions even if the client disconnects now.
         if(sessionRevocation != null)
             await sessionRevocation.RevokeAllSessionsAsync(verified.Data, SessionRevocationReasons.EmailChanged, CancellationToken.None);
@@ -135,6 +140,7 @@ public sealed class EmailChangeService<TUser, TKey>(
 
         // The address has changed: whatever the client does now, finish the cleanup. A change the owner had pending can
         // no longer be completed against the new state.
+        await eventPublisher.PublishForAsync(new EmailChanged(EmailChangeInitiator.Administrator), (object)user.Id);
         if(requestStore != null)
             await requestStore.SupersedeOtherPendingAsync(user.Id, VerificationPurpose.EmailChange, VerificationChannel.Email, default, CancellationToken.None);
         if(sessionRevocation != null)

@@ -136,6 +136,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 return Fail(ResultCode.Conflict, "ExternalLoginConflict", "The external login could not be linked.");
             }
 
+            await _events.PublishForAsync(new ExternalLoginLinked(provider.Provider, LinkedDuringLogin: false, UnconfirmedAccountNeutralized: false), (object)user.Id);
             return new Result();
         }
 
@@ -172,6 +173,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                     "The last authentication method of the account cannot be removed.");
             }
 
+            await _events.PublishForAsync(new ExternalLoginUnlinked(RegisteredProviderName(target.LoginProvider)), (object)user.Id);
             await RevokeSessionsAsync(user, SessionRevocationReasons.ExternalLoginUnlinked);
             return new Result();
         }
@@ -213,6 +215,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 }
             }
 
+            await _events.PublishForAsync(
+                new ExternalLoginLinked(RegisteredProviderName(loginInfo.LoginProvider), LinkedDuringLogin: true, UnconfirmedAccountNeutralized: !wasConfirmed),
+                (object)existing.Id);
             return new Result<TUser>(existing);
         }
 
@@ -303,6 +308,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             if(_sessionRevocation != null)
                 await _sessionRevocation.RevokeAllSessionsAsync(user, reason, CancellationToken.None);
         }
+
+        /// <summary>The registered provider's own name, so events never carry a spelling or value the request chose.</summary>
+        private string RegisteredProviderName(string name) => FindProvider(name)?.Provider;
 
         private IExternalLoginProvider<TUser> FindProvider(string providerName) =>
             _providers.FirstOrDefault(provider => SameProvider(provider.Provider, providerName));

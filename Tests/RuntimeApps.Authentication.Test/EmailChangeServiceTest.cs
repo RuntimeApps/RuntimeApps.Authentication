@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
@@ -26,6 +27,7 @@ public class EmailChangeServiceTest {
     private readonly Mock<IUserLockoutManager<TestUser>> _lockout = new();
     private readonly Mock<Reauthenticator<TestUser>> _reauthenticator;
     private readonly Mock<ISessionRevocationService<TestUser>> _sessions = new();
+    private readonly RecordingEventPublisher _events = new();
 
     public EmailChangeServiceTest() {
         _reauthenticator = new Mock<Reauthenticator<TestUser>>(
@@ -41,7 +43,7 @@ public class EmailChangeServiceTest {
     private EmailChangeService<TestUser, int> Sut(bool withSessionRevocation = true, bool requireReauthentication = true) =>
         new(_workflow.Object, _emails.Object, _lockout.Object, _reauthenticator.Object, new UpperInvariantLookupNormalizer(),
             Options.Create(new VerificationOptions()), new FixedTime(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)),
-            withSessionRevocation ? _sessions.Object : null, emailChangeOptions: Options.Create(new EmailChangeOptions { RequireReauthentication = requireReauthentication }));
+            withSessionRevocation ? _sessions.Object : null, emailChangeOptions: Options.Create(new EmailChangeOptions { RequireReauthentication = requireReauthentication }), eventPublisher: _events);
 
     private void StartWillNotBeCalled() =>
         _workflow.Verify(w => w.StartAsync(It.IsAny<TestUser>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -252,6 +254,35 @@ public class EmailChangeServiceTest {
         _workflow.Verify(w => w.VerifyAsync("handle", "123456", VerificationPurpose.EmailChange, VerificationChannel.Email, It.IsAny<CancellationToken>()), Times.Once);
         // The sessions are ended with a token that cannot cancel: the address has already changed.
         _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<string>(), CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
+    public async Task Verify_TheRightCode_PublishesEmailChanged_WithoutEitherAddress_BeforeSessionsEnd() {
+        SetupCheck(new Result<TestUser>(_user));
+        SetupVerify(new Result<TestUser>(_user));
+        var publishedBeforeRevocation = false;
+        _sessions.Setup(s => s.RevokeAllSessionsAsync(_user, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback(() => publishedBeforeRevocation = _events.Events.Count == 1)
+            .Returns(Task.CompletedTask);
+
+        Assert.True((await Sut().VerifyAsync(_user, "handle", "123456", TestContext.Current.CancellationToken)).Succeeded);
+
+        var published = _events.Only<EmailChanged>();
+        Assert.Equal(EmailChangeInitiator.User, published.Initiator);
+        Assert.Equal("1", published.SubjectUserId);
+        Assert.True(publishedBeforeRevocation);
+        Assert.DoesNotContain("example.com", _events.Serialized());
+        Assert.DoesNotContain("123456", _events.Serialized());
+    }
+
+    [Fact]
+    public async Task Verify_WhenTheWorkflowRejectsTheRequest_PublishesNothing() {
+        SetupCheck(new Result<TestUser>(_user));
+        SetupVerify(Fail(VerificationErrorCodes.DestinationChanged));
+
+        await Sut().VerifyAsync(_user, "handle", "123456", TestContext.Current.CancellationToken);
+
+        Assert.Empty(_events.Events);
     }
 
     [Fact]

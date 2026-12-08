@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
@@ -24,6 +25,7 @@ namespace RuntimeApps.Authentication.Test {
         private readonly Mock<ISessionRevocationService<IdentityUser>> _refreshTokens = new();
         private readonly IdentityUser _user = new() { Id = "user-1", Email = "owner@example.com", EmailConfirmed = true };
         private readonly List<UserLoginInfo> _logins = new();
+        private readonly RecordingEventPublisher _events = new();
 
         public ExternalLoginLinkingTest() {
             _google.SetupGet(p => p.Provider).Returns(Google);
@@ -42,7 +44,8 @@ namespace RuntimeApps.Authentication.Test {
                 _signInManager.Object,
                 Mock.Of<IExternalLoginEmailTrustPolicy<IdentityUser>>(),
                 Options.Create(new VerificationOptions()),
-                _refreshTokens.Object);
+                _refreshTokens.Object,
+                eventPublisher: _events);
 
         private void Validates(Mock<IExternalLoginProvider<IdentityUser>> provider, string token, string providerName, string subject, string email = null) =>
             provider.Setup(p => p.ValidateAsync(token, It.IsAny<CancellationToken>()))
@@ -284,6 +287,61 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         // ---------- Unlink ----------
+
+        [Fact]
+        public async Task Link_Success_PublishesExternalLoginLinked_WithTheRegisteredProvider_AndNoIdentityOrSecret() {
+            Validates(_microsoft, "new-token-VALUE", Microsoft, "tenant:oid-VALUE");
+            PasswordIs("correct-VALUE", correct: true);
+
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(token: "new-token-VALUE", password: "correct-VALUE"));
+
+            Assert.True(result.Succeeded);
+            var published = _events.Only<ExternalLoginLinked>();
+            Assert.Equal(Microsoft, published.Provider);
+            Assert.False(published.LinkedDuringLogin);
+            Assert.False(published.UnconfirmedAccountNeutralized);
+            Assert.Equal("user-1", published.SubjectUserId);
+            var serialized = _events.Serialized();
+            Assert.DoesNotContain("tenant:oid-VALUE", serialized);
+            Assert.DoesNotContain("new-token-VALUE", serialized);
+            Assert.DoesNotContain("correct-VALUE", serialized);
+        }
+
+        [Fact]
+        public async Task Link_WrongPassword_PublishesNothing() {
+            Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
+            PasswordIs("wrong", correct: false);
+
+            await CreateService().LinkAsync(_user, LinkWithPassword(password: "wrong"));
+
+            Assert.Empty(_events.Events);
+        }
+
+        [Fact]
+        public async Task Unlink_Success_PublishesExternalLoginUnlinked_WithTheRegisteredProvider() {
+            _logins.Add(new UserLoginInfo(Google, "google-sub-VALUE", Google));
+            _loginManager.Setup(m => m.RemoveLoginAsync(_user, Google, "google-sub-VALUE")).Returns(() => {
+                _logins.Clear();
+                return Task.FromResult(IdentityResult.Success);
+            });
+
+            Assert.True((await CreateService().UnlinkAsync(_user, "google")).Succeeded);
+
+            var published = _events.Only<ExternalLoginUnlinked>();
+            Assert.Equal(Google, published.Provider);
+            Assert.Equal("user-1", published.SubjectUserId);
+            Assert.DoesNotContain("google-sub-VALUE", _events.Serialized());
+        }
+
+        [Fact]
+        public async Task Unlink_LastAuthenticationMethod_PublishesNothing() {
+            _passwordManager.Setup(m => m.HasPasswordAsync(_user)).ReturnsAsync(false);
+            _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
+
+            await CreateService().UnlinkAsync(_user, Google);
+
+            Assert.Empty(_events.Events);
+        }
 
         [Fact]
         public async Task Unlink_BlankProvider_IsBadRequest() {

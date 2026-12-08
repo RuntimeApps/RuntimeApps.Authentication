@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
@@ -19,7 +21,8 @@ public class TwoFactorManagementService<TUser, TKey>(
     IOptions<TwoFactorOptions> options,
     TimeProvider timeProvider,
     ITwoFactorCodeHasher codeHasher,
-    ISessionRevocationService<TUser> sessionRevocation = null) : ITwoFactorManagementService<TUser>
+    ISessionRevocationService<TUser> sessionRevocation = null,
+    IAuthenticationEventPublisher eventPublisher = null) : ITwoFactorManagementService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     public virtual async Task<TwoFactorStatus> GetStatusAsync(TUser user, CancellationToken cancellationToken = default) {
@@ -95,8 +98,10 @@ public class TwoFactorManagementService<TUser, TKey>(
             return Failure<TwoFactorStatus>(ResultCode.BadRequest, "InvalidCode", "The code is incorrect or has already been used.");
 
         // The flag is already on and the other methods are in use, so only the new method's enrollment was recorded.
-        if(enabled)
+        if(enabled) {
+            await eventPublisher.PublishForAsync(new TwoFactorMethodEnrolled(selected.Name), (object)user.Id);
             return new Result<TwoFactorStatus>(await GetStatusAsync(user, cancellationToken));
+        }
 
         // Two-factor was off, so no other method is enrolled and anything they stored is an unconfirmed leftover.
         foreach(var other in methods.Where(item => !ReferenceEquals(item, selected)))
@@ -104,6 +109,7 @@ public class TwoFactorManagementService<TUser, TKey>(
         var turnedOn = await twoFactorManager.SetTwoFactorEnabledAsync(user, true);
         if(!turnedOn.Succeeded)
             throw new InvalidOperationException("Two-factor authentication could not be enabled.");
+        await eventPublisher.PublishForAsync(new TwoFactorEnabled(selected.Name), (object)user.Id);
         return new Result<TwoFactorStatus>(await GetStatusAsync(user, cancellationToken));
     }
 
@@ -136,6 +142,7 @@ public class TwoFactorManagementService<TUser, TKey>(
             throw new InvalidOperationException("Two-factor authentication could not be disabled.");
         foreach(var method in methods)
             await method.ClearEnrollmentAsync(user, cancellationToken);
+        await eventPublisher.PublishForAsync(new TwoFactorDisabled(selected.Name), (object)user.Id);
         return new Result<TwoFactorStatus>(await GetStatusAsync(user, cancellationToken));
     }
 
@@ -207,6 +214,8 @@ public class TwoFactorManagementService<TUser, TKey>(
             await method.ClearEnrollmentAsync(user, cancellationToken);
         }
 
+        // Published before the revocation, so the record exists even if ending the sessions fails.
+        await eventPublisher.PublishForAsync(new TwoFactorReset(), (object)user.Id);
         // The reset has already happened, so revocation must not be skipped because the request was aborted.
         if(sessionRevocation != null)
             await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.TwoFactorReset, CancellationToken.None);

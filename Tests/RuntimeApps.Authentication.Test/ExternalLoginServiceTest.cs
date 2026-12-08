@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
@@ -23,6 +24,7 @@ namespace RuntimeApps.Authentication.Test {
         private readonly Mock<IExternalLoginEmailTrustPolicy<IdentityUser>> _trustPolicy = new();
         private readonly Mock<ISessionRevocationService<IdentityUser>> _refreshTokens = new();
         private readonly UserLoginInfo _loginInfo = new(Provider, Subject, Provider);
+        private readonly RecordingEventPublisher _events = new();
         private bool _requireVerification;
 
         public ExternalLoginServiceTest() {
@@ -46,7 +48,8 @@ namespace RuntimeApps.Authentication.Test {
                 Mock.Of<ISignInManager<IdentityUser>>(),
                 _trustPolicy.Object,
                 Options.Create(new VerificationOptions { RequireEmailVerificationForExternalLogins = _requireVerification }),
-                withRefreshTokens ? _refreshTokens.Object : null);
+                withRefreshTokens ? _refreshTokens.Object : null,
+                eventPublisher: _events);
 
         private IdentityUser SetupProvider(string email, bool trusted, IdentityUser mapped = null) {
             var user = mapped ?? new IdentityUser { Email = email, UserName = email };
@@ -173,6 +176,48 @@ namespace RuntimeApps.Authentication.Test {
             Assert.True(existing.EmailConfirmed);
             Assert.Equal(new[] { "remove-password", "revoke-sessions", "add-login", "confirm-email" }, order);
             _userManager.Verify(m => m.CreateAsync(It.IsAny<IdentityUser>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task TrustedEmail_ConfirmedExistingAccount_PublishesExternalLoginLinked_NotNeutralized() {
+            SetupProvider(TrustedEmail, trusted: true);
+            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = true };
+            _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
+
+            Assert.True((await CreateService().ResolveLoginAsync(Provider, "token")).Succeeded);
+
+            var linked = _events.Events.OfType<ExternalLoginLinked>().Single();
+            Assert.Equal(Provider, linked.Provider);
+            Assert.True(linked.LinkedDuringLogin);
+            Assert.False(linked.UnconfirmedAccountNeutralized);
+            Assert.Equal("existing", linked.SubjectUserId);
+            Assert.DoesNotContain(Subject, _events.Serialized());
+            Assert.DoesNotContain(TrustedEmail, _events.Serialized());
+        }
+
+        [Fact]
+        public async Task TrustedEmail_UnconfirmedExistingAccount_PublishesExternalLoginLinked_AsNeutralized() {
+            SetupProvider(TrustedEmail, trusted: true);
+            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
+
+            Assert.True((await CreateService().ResolveLoginAsync(Provider, "token")).Succeeded);
+
+            var linked = _events.Events.OfType<ExternalLoginLinked>().Single();
+            Assert.True(linked.LinkedDuringLogin);
+            Assert.True(linked.UnconfirmedAccountNeutralized);
+        }
+
+        [Fact]
+        public async Task UnconfirmedExistingAccount_LinkFails_PublishesNoLinkedEvent() {
+            SetupProvider(TrustedEmail, trusted: true);
+            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
+            _loginManager.Setup(m => m.AddLoginAsync(existing, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
+
+            await CreateService().ResolveLoginAsync(Provider, "token");
+
+            Assert.DoesNotContain(_events.Events, item => item is ExternalLoginLinked);
         }
 
         [Fact]
