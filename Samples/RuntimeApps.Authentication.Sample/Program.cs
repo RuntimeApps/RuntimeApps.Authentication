@@ -69,6 +69,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         option.RequireHttpsMetadata = false;
         option.TokenValidationParameters.IssuerSigningKey = signingKey;
     })
+    // Optional: publish authentication events (logins, session revocation, password and role changes, ...).
+    // Without these two calls the library publishes nothing. IncludeClientAddress is off by default because an
+    // address is personal data; turn it on only with a retention rule for the log.
+    .AddAuthenticationEvents(builder.Configuration, options => options.IncludeClientAddress = false)
+    // Any number of sinks can be added; each receives every event. This one writes structured log entries.
+    .AddAuthenticationEventSink<StructuredLoggingEventSink>(ServiceLifetime.Singleton)
     //Add basic validations which is implemeted by ASP.Net core identity
     .AddValidators()
     // Optional: count attempts per client address and per account. Limits are configurable under
