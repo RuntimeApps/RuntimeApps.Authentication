@@ -62,7 +62,7 @@ public sealed class JwtSessionValidationTest {
         }
 
         public Task RotateStampAsync() => WithUserAsync((services, _, user) =>
-            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token));
+            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token));
 
         /// <summary>A token signed with the real key that the library would never issue.</summary>
         public string Mint(params Claim[] claims) {

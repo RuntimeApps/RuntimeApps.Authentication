@@ -32,21 +32,21 @@ public class SessionRevocationServiceTest {
 
     [Fact]
     public async Task RevokeAllSessions_RevokesRefreshTokens_ThenRotatesTheStamp() {
-        await Create().RevokeAllSessionsAsync(_user, Token);
+        await Create().RevokeAllSessionsAsync(_user, "test", Token);
 
         Assert.Equal(["refresh", "stamp"], _calls);
     }
 
     [Fact]
     public async Task RevokeAllSessions_WithoutRefreshTokens_StillRotatesTheStamp() {
-        await Create(withRefresh: false).RevokeAllSessionsAsync(_user, Token);
+        await Create(withRefresh: false).RevokeAllSessionsAsync(_user, "test", Token);
 
         Assert.Equal(["stamp"], _calls);
     }
 
     [Fact]
     public async Task InvalidateAccessTokens_RotatesTheStampAndKeepsRefreshSessions() {
-        await Create().InvalidateAccessTokensAsync(_user, Token);
+        await Create().InvalidateAccessTokensAsync(_user, "test", Token);
 
         Assert.Equal(["stamp"], _calls);
         _refresh.Verify(r => r.RevokeAllAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -54,7 +54,7 @@ public class SessionRevocationServiceTest {
 
     [Fact]
     public async Task RevokeAllSessions_KeepsRevokingWhenTheCallerTokenIsNotCancelled_AndCompletesWithNone() {
-        await Create().RevokeAllSessionsAsync(_user, CancellationToken.None);
+        await Create().RevokeAllSessionsAsync(_user, "test", CancellationToken.None);
 
         _refresh.Verify(r => r.RevokeAllAsync("user-1", CancellationToken.None), Times.Once);
     }
@@ -64,7 +64,7 @@ public class SessionRevocationServiceTest {
         _stamp.Setup(s => s.UpdateSecurityStampAsync(_user))
             .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure", Description = "secret-detail" }));
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Create().RevokeAllSessionsAsync(_user, Token));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Create().RevokeAllSessionsAsync(_user, "test", Token));
 
         Assert.DoesNotContain("secret-detail", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("ConcurrencyFailure", error.Message, StringComparison.Ordinal);
@@ -75,16 +75,16 @@ public class SessionRevocationServiceTest {
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create().RevokeAllSessionsAsync(_user, cts.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create().InvalidateAccessTokensAsync(_user, cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create().RevokeAllSessionsAsync(_user, "test", cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create().InvalidateAccessTokensAsync(_user, "test", cts.Token));
 
         Assert.Empty(_calls);
     }
 
     [Fact]
     public async Task ANullUser_Throws() {
-        await Assert.ThrowsAsync<ArgumentNullException>(() => Create().RevokeAllSessionsAsync(null, Token));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => Create().InvalidateAccessTokensAsync(null, Token));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Create().RevokeAllSessionsAsync(null, "test", Token));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Create().InvalidateAccessTokensAsync(null, "test", Token));
     }
 
     // The tests below use the real Identity manager and EF stores. They pin which operations rotate the stamp,
@@ -153,7 +153,7 @@ public class SessionRevocationServiceTest {
         Assert.True((await users.CreateAsync(user, Password)).Succeeded);
         var initial = await users.GetSecurityStampAsync(user);
 
-        await provider.GetRequiredService<ISessionRevocationService<IdentityUser>>().RevokeAllSessionsAsync(user, Token);
+        await provider.GetRequiredService<ISessionRevocationService<IdentityUser>>().RevokeAllSessionsAsync(user, "test", Token);
 
         Assert.NotEqual(initial, await users.GetSecurityStampAsync(user));
         Assert.NotEqual(initial, (await users.FindByIdAsync(user.Id)).SecurityStamp);
@@ -168,7 +168,7 @@ public class SessionRevocationServiceTest {
         Assert.True((await users.CreateAsync(user, Password)).Succeeded);
         var initial = await users.GetSecurityStampAsync(user);
 
-        await provider.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token);
+        await provider.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token);
 
         Assert.NotEqual(initial, await users.GetSecurityStampAsync(user));
     }

@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -20,6 +23,7 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
         private readonly IEnumerable<IPasswordValidator<TUser>> _passwordValidators;
         private readonly ILogger<ForgotPasswordService<TUser, TKey>> _logger;
         private readonly ForgotPasswordOptions _options;
+        private readonly IAuthenticationEventPublisher _events;
 
         public ForgotPasswordService(
             IUserEmailManager<TUser> emailManager,
@@ -29,7 +33,9 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             IEnumerable<IPasswordValidator<TUser>> passwordValidators,
             ILogger<ForgotPasswordService<TUser, TKey>> logger,
             IOptions<ForgotPasswordOptions> options,
-            ISessionRevocationService<TUser> sessionRevocation = null) {
+            ISessionRevocationService<TUser> sessionRevocation = null,
+            IAuthenticationEventPublisher eventPublisher = null) {
+            _events = eventPublisher;
             _emailManager = emailManager ?? throw new ArgumentNullException(nameof(emailManager));
             _passwordManager = passwordManager ?? throw new ArgumentNullException(nameof(passwordManager));
             _identityUserManager = identityUserManager ?? throw new ArgumentNullException(nameof(identityUserManager));
@@ -116,10 +122,13 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             if(!resetResult.Succeeded)
                 return new Result(ResultCode.BadRequest, resetResult.Errors);
 
+            // The password has changed. Published before the cleanup below, so the record exists even if that step fails.
+            await _events.PublishForAsync(new PasswordReset(), (object)verification.Data.Id);
+
             if(_sessionRevocation != null)
                 // The password has already changed; finish session invalidation even if the
                 // client disconnects during this cleanup step.
-                await _sessionRevocation.RevokeAllSessionsAsync(verification.Data, CancellationToken.None);
+                await _sessionRevocation.RevokeAllSessionsAsync(verification.Data, SessionRevocationReasons.PasswordReset, CancellationToken.None);
 
             return new Result();
         }

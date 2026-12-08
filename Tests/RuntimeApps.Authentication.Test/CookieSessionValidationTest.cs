@@ -122,7 +122,7 @@ public sealed class CookieSessionValidationTest {
         await using var env = await StartAsync(EveryRequest);
         var cookie = await env.SignInAsync();
         await env.WithUserAsync((services, _, user) =>
-            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token));
+            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token));
 
         var response = await env.GetMeAsync(cookie);
 
@@ -174,7 +174,7 @@ public sealed class CookieSessionValidationTest {
         await using var env = await StartAsync();
         var cookie = await env.SignInAsync();
         await env.WithUserAsync((services, _, user) =>
-            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token));
+            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token));
 
         Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(cookie)).StatusCode);
     }
@@ -184,7 +184,7 @@ public sealed class CookieSessionValidationTest {
         await using var env = await StartAsync(options => { options.ValidateSession = false; options.ValidationInterval = TimeSpan.Zero; });
         var cookie = await env.SignInAsync();
         await env.WithUserAsync((services, _, user) =>
-            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token));
+            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token));
 
         Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(cookie)).StatusCode);
     }
@@ -199,7 +199,7 @@ public sealed class CookieSessionValidationTest {
         Assert.Equal(1, calls);
 
         await env.WithUserAsync((services, _, user) =>
-            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token));
+            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token));
         Assert.Equal(HttpStatusCode.Unauthorized, (await env.GetMeAsync(cookie)).StatusCode);
         Assert.Equal(1, calls);
     }
@@ -211,7 +211,7 @@ public sealed class CookieSessionValidationTest {
         Assert.Equal(HttpStatusCode.OK, (await env.GetMeAsync(cookie)).StatusCode);
 
         await env.WithUserAsync((services, _, user) =>
-            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, Token));
+            services.GetRequiredService<ISessionRevocationService<IdentityUser>>().InvalidateAccessTokensAsync(user, "test", Token));
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await env.GetMeAsync(cookie)).StatusCode);
     }

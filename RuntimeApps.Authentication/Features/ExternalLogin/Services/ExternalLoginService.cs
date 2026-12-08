@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
@@ -33,6 +36,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
         private readonly bool _requireEmailVerification;
         private readonly ISessionRevocationService<TUser> _sessionRevocation;
         private readonly ILogger _logger;
+        private readonly IAuthenticationEventPublisher _events;
 
         public ExternalLoginService(IEnumerable<IExternalLoginProvider<TUser>> providers,
                                     IUserManager<TUser> userManager,
@@ -43,7 +47,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                                     IExternalLoginEmailTrustPolicy<TUser> trustPolicy = null,
                                     IOptions<VerificationOptions> verificationOptions = null,
                                     ISessionRevocationService<TUser> sessionRevocation = null,
-                                    ILogger<ExternalLoginService<TUser, TKey>> logger = null) {
+                                    ILogger<ExternalLoginService<TUser, TKey>> logger = null,
+                                    IAuthenticationEventPublisher eventPublisher = null) {
             _providers = providers;
             _userManager = userManager;
             _loginManager = loginManager;
@@ -54,6 +59,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             _requireEmailVerification = verificationOptions?.Value?.RequireEmailVerificationForExternalLogins ?? false;
             _sessionRevocation = sessionRevocation;
             _logger = logger;
+            _events = eventPublisher;
         }
 
         public virtual async Task<Result<TUser>> ResolveLoginAsync(string providerName, string token, CancellationToken cancellationToken = default) {
@@ -130,6 +136,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 return Fail(ResultCode.Conflict, "ExternalLoginConflict", "The external login could not be linked.");
             }
 
+            await _events.PublishForAsync(new ExternalLoginLinked(provider.Provider, LinkedDuringLogin: false, UnconfirmedAccountNeutralized: false), (object)user.Id);
             return new Result();
         }
 
@@ -166,7 +173,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                     "The last authentication method of the account cannot be removed.");
             }
 
-            await RevokeSessionsAsync(user);
+            await _events.PublishForAsync(new ExternalLoginUnlinked(RegisteredProviderName(target.LoginProvider)), (object)user.Id);
+            await RevokeSessionsAsync(user, SessionRevocationReasons.ExternalLoginUnlinked);
             return new Result();
         }
 
@@ -189,7 +197,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 var removed = await _passwordManager.RemovePasswordAsync(existing);
                 if(removed?.Succeeded != true)
                     return ResolveFailed();
-                await RevokeSessionsAsync(existing);
+                await RevokeSessionsAsync(existing, SessionRevocationReasons.AccountNeutralized);
             }
 
             var added = await _loginManager.AddLoginAsync(existing, loginInfo);
@@ -207,6 +215,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 }
             }
 
+            await _events.PublishForAsync(
+                new ExternalLoginLinked(RegisteredProviderName(loginInfo.LoginProvider), LinkedDuringLogin: true, UnconfirmedAccountNeutralized: !wasConfirmed),
+                (object)existing.Id);
             return new Result<TUser>(existing);
         }
 
@@ -239,6 +250,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 return ResolveFailed();
             }
 
+            // The account exists and has its login. A failure to publish never undoes it (the publisher does not throw).
+            await _events.PublishForAsync(new UserRegistered(providerName), (object)user.Id);
             return new Result<TUser>(user);
         }
 
@@ -291,10 +304,13 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             return logins.Any(login => _providers.Any(provider => SameProvider(provider.Provider, login.LoginProvider)));
         }
 
-        private async Task RevokeSessionsAsync(TUser user) {
+        private async Task RevokeSessionsAsync(TUser user, string reason) {
             if(_sessionRevocation != null)
-                await _sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+                await _sessionRevocation.RevokeAllSessionsAsync(user, reason, CancellationToken.None);
         }
+
+        /// <summary>The registered provider's own name, so events never carry a spelling or value the request chose.</summary>
+        private string RegisteredProviderName(string name) => FindProvider(name)?.Provider;
 
         private IExternalLoginProvider<TUser> FindProvider(string providerName) =>
             _providers.FirstOrDefault(provider => SameProvider(provider.Provider, providerName));

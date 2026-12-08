@@ -9,6 +9,7 @@ File | Usage
 --- | ---
 [ApplicationDbContext](./ApplicationDbContext.cs) | The Entity Framework core Db Context in the application. It inharients `IdentityDbContext` which is default implemetation of ASP.net core identity in Entity framework core. You could costomize the tables and add your tables in this file.
 [Program](./Program.cs) | The main configuration of asp.net core application. You should add commented codes to your project.
+[StructuredLoggingEventSink](./Services/StructuredLoggingEventSink.cs) | Sample sink for authentication events: writes each event as one structured log entry (warning for failed outcomes). Registered in `Program.cs` with `AddAuthenticationEvents` and `AddAuthenticationEventSink`.
 
 
 ## User mapping

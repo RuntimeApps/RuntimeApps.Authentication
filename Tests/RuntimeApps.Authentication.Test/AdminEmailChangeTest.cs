@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Endpoints.EmailChange;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Services;
@@ -33,6 +34,7 @@ public class AdminEmailChangeTest {
     private readonly Mock<ISessionRevocationService<TestUser>> _sessions = new();
     private readonly Mock<IVerificationRequestStore<int>> _store = new();
     private readonly Mock<IEmailChangeNotifier<TestUser>> _notifier = new();
+    private readonly RecordingEventPublisher _events = new();
 
     public AdminEmailChangeTest() {
         _emails.Setup(e => e.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync((TestUser)null);
@@ -48,7 +50,7 @@ public class AdminEmailChangeTest {
             Mock.Of<ISignInManager<TestUser>>(), Mock.Of<IUserLoginManager<TestUser>>(), Array.Empty<IExternalLoginProvider<TestUser>>());
         return new(_workflow.Object, _emails.Object, lockout, reauthenticator.Object, new UpperInvariantLookupNormalizer(),
             Options.Create(new VerificationOptions()), null, sessions ? _sessions.Object : null,
-            store ? _store.Object : null, notifier ? _notifier.Object : null, NullLogger<EmailChangeService<TestUser, int>>.Instance);
+            store ? _store.Object : null, notifier ? _notifier.Object : null, NullLogger<EmailChangeService<TestUser, int>>.Instance, eventPublisher: _events);
     }
 
     [Fact]
@@ -60,9 +62,27 @@ public class AdminEmailChangeTest {
         Assert.True(_user.EmailConfirmed);
         // The user name followed the address because it was the old address.
         _emails.Verify(e => e.ChangeEmailAsync(_user, NewEmail, "token"), Times.Once);
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, CancellationToken.None), Times.Once);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(_user, It.IsAny<string>(), CancellationToken.None), Times.Once);
         _store.Verify(s => s.SupersedeOtherPendingAsync(1, VerificationPurpose.EmailChange, VerificationChannel.Email, default, CancellationToken.None), Times.Once);
         _notifier.Verify(n => n.NotifyEmailChangedAsync(_user, "old@example.com", NewEmail, EmailChangeInitiator.Administrator, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
+    public async Task TheAdministratorChange_PublishesEmailChanged_WithoutEitherAddress() {
+        Assert.True((await Sut().SetEmailAsAdministratorAsync(_user, NewEmail, TestContext.Current.CancellationToken)).Succeeded);
+
+        var published = _events.Only<EmailChanged>();
+        Assert.Equal(EmailChangeInitiator.Administrator, published.Initiator);
+        Assert.Equal("1", published.SubjectUserId);
+        Assert.DoesNotContain("example.com", _events.Serialized());
+    }
+
+    [Fact]
+    public async Task ARejectedAdministratorChange_PublishesNothing() {
+        var result = await Sut().SetEmailAsAdministratorAsync(_user, "not-an-email", TestContext.Current.CancellationToken);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(_events.Events);
     }
 
     [Fact]
@@ -257,7 +277,7 @@ public class AdminEmailChangeTest {
     }
 
     private void NothingChanged() {
-        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _store.Verify(s => s.SupersedeOtherPendingAsync(It.IsAny<int>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         _notifier.Verify(n => n.NotifyEmailChangedAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<EmailChangeInitiator>(), It.IsAny<CancellationToken>()), Times.Never);
     }

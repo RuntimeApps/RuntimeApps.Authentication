@@ -40,9 +40,10 @@ public sealed class TwoFactorManagementHarness : IAsyncDisposable {
 
         Service = new TwoFactorManagementService<IdentityUser<int>, int>(
             [Authenticator, Other], TwoFactor.Object, Lockout.Object, Reauthenticator.Object, Store,
-            Microsoft.Extensions.Options.Options.Create(Options), Clock, new TwoFactorCodeHasher());
+            Microsoft.Extensions.Options.Options.Create(Options), Clock, new TwoFactorCodeHasher(), eventPublisher: Events);
     }
 
+    public RecordingEventPublisher Events { get; } = new();
     public IdentityUser<int> User { get; } = new() { Id = 7, UserName = "alice" };
     public bool Enabled { get; set; }
     public bool LockedOut { get; set; }

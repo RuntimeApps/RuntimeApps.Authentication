@@ -15,6 +15,9 @@ using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Models;
@@ -334,7 +337,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .Produces(StatusCodes.Status401Unauthorized)
               .Produces(StatusCodes.Status403Forbidden);
 
-            authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null) => {
+            authorizedRouteGroup.MapPost("password/change", async Task<IResult> ([FromBody] ChangePasswordModel input, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 // A wrong current password does not count toward Identity lockout, so a stolen session could guess it
                 // without limit. Count attempts per account (taken from the token, no lookup) and client address.
                 var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ChangePassword, httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
@@ -352,8 +355,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
+                await events.PublishForAsync(new PasswordChanged(), (object)user.Id);
                 if(sessionRevocation != null)
-                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+                    await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.PasswordChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_ChangePassword").WithTags("Account management").WithSummary("Change the current password")
@@ -364,7 +368,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
               .ProducesProblem(StatusCodes.Status429TooManyRequests)
               .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.ChangePassword);
 
-            authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null) => {
+            authorizedRouteGroup.MapPost("password", async Task<IResult> ([FromBody] AddPasswordRequest request, IUserManager<TUser> userManager, IUserPasswordManager<TUser> passwordManager, HttpContext httpContext, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocation = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 var user = await userManager.GetUserAsync(httpContext.User);
                 if(user == null)
@@ -377,8 +381,9 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
 
+                await events.PublishForAsync(new PasswordAdded(), (object)user.Id);
                 if(sessionRevocation != null)
-                    await sessionRevocation.RevokeAllSessionsAsync(user, CancellationToken.None);
+                    await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.PasswordAdded, CancellationToken.None);
 
                 return TypedResults.Ok();
             }).WithName("AccountManagement_AddPassword").WithTags("Account management").WithSummary("Add a password to the current account")

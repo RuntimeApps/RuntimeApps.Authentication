@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
@@ -122,7 +123,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                     var token = isCookie
                         ? context.Request.Cookies[options.Value.CookieName]
                         : request?.RefreshToken;
-                    await refreshTokenService.RevokeAsync(token, context.RequestAborted);
+                    await refreshTokenService.RevokeSessionAsync(token, context.RequestAborted);
                     if(isCookie)
                         await context.SignOutAsync(cookieOptions.Value.Scheme);
                     if(isCookie)
@@ -151,7 +152,7 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                         return Results.Unauthorized();
 
                     // Ends every refresh session and rotates the security stamp, so access tokens already issued stop working too.
-                    await sessionRevocation.RevokeAllSessionsAsync(user, context.RequestAborted);
+                    await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.LogoutAll, context.RequestAborted);
                     if(isCookie)
                         await context.SignOutAsync(cookieOptions.Value.Scheme);
                     if(isCookie)
