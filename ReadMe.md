@@ -24,6 +24,7 @@ Sample | Description
 [Custom claim](./Samples/RuntimeApps.Authentication.Sample.CustomClaim/) | Sample of add custom claim to jwt token and describe default implementation of claim factory.
 Email Verification | Verify user email by sending an email to user for validation
 [Verified email change](./Samples/RuntimeApps.Authentication.Sample/) | The basic sample maps the optional self-service and administrator email change, with a notifier for the previous address.
+[Authentication events](./Samples/RuntimeApps.Authentication.Sample/) | The basic sample registers a sink that writes every authentication event as a structured log entry.
 [Two-factor authentication](./Samples/RuntimeApps.Authentication.Sample.TwoFactor/) | Authenticator app and email codes as a second login step, with the administrator reset.
 Protect personal data | Protect personal user data in database by encrypt user data
 
@@ -1280,3 +1281,100 @@ Purposes are completed by `IVerificationPurposeHandler<TUser, TKey>` implementat
 - `VerificationWorkflowService` now has a single constructor, which also takes `IOptions<ForgotPasswordOptions>` and an optional list of purpose handlers. The shorter constructor without `ForgotPasswordOptions` is removed; applications that construct the service by hand must pass the options (dependency injection needs no change). Built-in handlers are used when no list is passed.
 - `TwoFactorReauthenticator` now derives from the shared `Reauthenticator<TUser>`, and `TwoFactorReauthenticationModel` derives from `ReauthenticationModel`. Existing two-factor registrations, models and mocks keep working.
 - If your `IVerificationSender` switches on the purpose, add wording for `EmailChange`.
+
+## Authentication events and security observability
+
+The library can tell your application what happened: a login succeeded or was refused, a refresh token was reused, sessions were ended, a password, email, role or two-factor setting changed. Events are **optional**. Without the two calls below the library publishes nothing and does no extra work.
+
+```cs
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    // Optional options; AddAuthenticationEventSink registers the publisher too.
+    .AddAuthenticationEvents(builder.Configuration, options => options.IncludeClientAddress = false)
+    .AddAuthenticationEventSink<StructuredLoggingEventSink>(ServiceLifetime.Singleton);
+```
+
+A sink is one small class. Register as many as you need; each receives every event.
+
+```cs
+public sealed class AuditSink(ILogger<AuditSink> logger) : IAuthenticationEventSink {
+    public Task PublishAsync(AuthenticationEvent e, CancellationToken cancellationToken) {
+        logger.LogInformation("{Event} {Outcome} subject={Subject} correlation={Correlation}",
+            e.Name, e.Outcome, e.SubjectUserId, e.CorrelationId);
+        return Task.CompletedTask;
+    }
+}
+```
+
+The [basic sample](./Samples/RuntimeApps.Authentication.Sample/Services/StructuredLoggingEventSink.cs) has a complete structured-logging sink. The library does not ship a logging sink of its own.
+
+### What an event contains
+
+Every event has `Name`, `Outcome` (`Success` or `Failure`), `EventId`, `OccurredAt` (UTC), `CorrelationId`, `SubjectUserId` (the account the event is about, as a string whatever the key type; null when no account is involved), `ActorUserId` (the signed-in account when it is not the subject, for example an administrator) and `ClientAddress` (only when `IncludeClientAddress` is on). `CorrelationId` is the trace id of the current activity, otherwise the HTTP trace identifier, so the events of one request share it.
+
+| Event name | Published when | Event-specific fields |
+| --- | --- | --- |
+| `login.succeeded` | A login completes (password, external provider or second step) | `Method`, `Provider`, `SecondFactorMethod`, `SessionId` |
+| `login.failed` | A login is refused | `Method`, `Reason`, `Provider`, `SecondFactorMethod`, `StatusReason` |
+| `user.registered` | An account is created | `Provider` |
+| `verification.started` / `.succeeded` / `.failed` | A verification code is sent, accepted or refused | `Purpose`, `Channel`, `Reason` (failed) |
+| `password.changed` / `.added` / `.reset` | A password is changed, added or reset | none |
+| `email.changed` | The account email changed | `Initiator` (`User` or `Administrator`) |
+| `two_factor.enabled` / `.disabled` / `.method_enrolled` / `.reset` | Two-factor settings changed (reset is by an administrator) | `Method` (not for reset) |
+| `external_login.linked` / `.unlinked` | An external identity was attached or removed | `Provider`, and for linked `LinkedDuringLogin`, `UnconfirmedAccountNeutralized` |
+| `refresh_token.reuse_detected` | A used refresh token was presented again | `SessionId`, `FamilyRevoked` |
+| `sessions.revoked` | Sessions were ended | `Scope`, `Reason`, `SessionId` |
+| `account.locked_out` | A failed attempt locked the account | `LockoutEnd` |
+| `account.status_denied` | The account status policy refused a refresh | `Purpose`, `Status`, `StatusReason` |
+| `role.assigned` / `.removed` | A role was granted or removed | `Role` |
+| `claim.added` / `.removed` | A claim was granted or removed | `ClaimType` |
+
+The names are in `AuthenticationEventNames`, the failure reasons in `LoginFailureReasons` and the revocation reasons in `SessionRevocationReasons`. They are stable constants, so alerts and dashboards can rely on them.
+
+### What an event never contains
+
+An event never holds a password, token, verification code or handle, authenticator secret, recovery code, email address, user name or any other text a client sent. It holds ids, enums, fixed reason constants and names the server already knows (a registered provider, a role, a claim *type*). A claim's value is never published. A login for a user name that does not exist reports `unknown_user` with no subject and without the name that was typed. Do not add secrets in your own sink or in events you derive yourself.
+
+An event also does not reveal more than the response did. The failure reason separates a wrong password from a locked account for **your** logs; the HTTP response to the client is unchanged and still generic.
+
+### Delivery is best-effort
+
+- Events are published **after** the change is saved. A refused or failed operation publishes its failure event, not a success.
+- Every sink runs at the same time for each event, inside one time limit (`SinkTimeout`, default 2 seconds, at most 1 minute). A sink that throws, or does not finish in time, is logged and counted, and the response to the caller does not change. The sink's cancellation token is cancelled when the limit passes.
+- The library cannot guarantee that an event was recorded: a crash after the change and before delivery loses it. If you must never lose a record, write it in the same database transaction as the change you audit (an outbox). Events are for observability and investigation, not for that guarantee.
+- Because sinks run at the same time, two sinks must not share one non-thread-safe scoped object such as a single `DbContext`. Give a sink that writes to a database its own context (for example from `IDbContextFactory`) and register it with the default scoped lifetime or as a singleton.
+
+### Metrics
+
+The meter `RuntimeApps.Authentication` has two counters, so a failing sink shows on a dashboard and not only in a log:
+
+- `runtimeapps.authentication.events.published` (tag `event`)
+- `runtimeapps.authentication.events.sink_failures` (tags `event`, `sink`, `reason` = `exception` or `timeout`)
+
+With OpenTelemetry, add `.AddMeter("RuntimeApps.Authentication")`.
+
+### Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `SinkTimeout` | 2 seconds | How long to wait for the sinks of one event |
+| `IncludeClientAddress` | `false` | Add the client IP address to every event. An address is personal data, so turn it on only with a retention rule for audit data |
+
+Options bind from `Authentication:Events` and are checked at startup.
+
+### Your own events
+
+Derive a sealed record from `AuthenticationEvent`, give it a stable lower-case name and publish it through `IAuthenticationEventPublisher`, which is scoped and never throws because of a sink. Keep to the rule above: no secrets and no free-form input.
+
+### Custom code that issues sessions
+
+The library tells a login event which session it issued through the scoped `AuthenticationSessionContext`. If you replace a session issuer, set `SessionId` there so `login.succeeded` can carry it. Cookie mode returns no token, so this is the only way to report the session.
+
+### Upgrade notes
+
+- Without `AddAuthenticationEvents` or `AddAuthenticationEventSink` nothing changes: no new services run and nothing is published.
+- **No database change.**
+- `ISessionRevocationService<TUser>` now requires a `reason` on its revoke and invalidate methods. Use a constant from `SessionRevocationReasons`, or your own stable string. Custom implementations and mocks of this interface must add the parameter.
+- `IRefreshTokenService` has a new default interface method, `RevokeSessionAsync`, which logout uses so the event can carry the session id. Existing implementations keep compiling; override it to publish the same event.
+- Several services (login, registration, verification, password reset, two-factor, email change, external login, refresh tokens) take a new optional `IAuthenticationEventPublisher` as the last constructor parameter. Dependency injection needs no change; code that constructs them by hand keeps compiling and publishes nothing.
+- `RuntimeAppsUserManager.AccessFailedAsync` publishes `account.locked_out` when an attempt locks the account. A custom user manager that overrides it must call the base method to keep that event.
