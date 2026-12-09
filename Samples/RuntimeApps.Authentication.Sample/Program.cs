@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Sample.Services;
-using RuntimeApps.Authentication.Sample.Model;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.PasswordRecovery;
@@ -33,6 +32,10 @@ using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 var builder = WebApplication.CreateBuilder(args);
+
+// The console senders print codes and reset links in clear text, so this sample must never run outside Development.
+if(!builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("This sample prints verification codes to the console and only runs in the Development environment.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Authentication") ?? "Data Source=authentication.db"));
@@ -91,12 +94,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddVerificationRequestStore<ApplicationDbContext, int>();
-builder.Services.AddOptions<SmtpVerificationOptions>()
-    .BindConfiguration(SmtpVerificationOptions.SectionName)
-    .Validate(options => options.IsValid(), "SMTP verification options are invalid.")
-    .ValidateOnStart();
 builder.Services.AddScoped<IVerificationSender<IdentityUser<int>, int>,
-    MailKitVerificationSender<IdentityUser<int>, int>>();
+    ConsoleVerificationSender<IdentityUser<int>, int>>();
 
 builder.Services.AddAuthorization(options => options.AddPolicy("Admin", policy => policy.RequireRole("Administrator")));
 

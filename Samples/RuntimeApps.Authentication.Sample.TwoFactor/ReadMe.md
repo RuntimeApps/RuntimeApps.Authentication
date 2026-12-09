@@ -1,6 +1,6 @@
 # Two-factor authentication sample
 Shows API-based two-factor authentication (2FA) with `RuntimeApps.Authentication`: an authenticator app (built in)
-and email codes (added by this sample). The sample uses `int` user keys, JWT, SQLite and a local SMTP server.
+and email codes (added by this sample). The sample uses `int` user keys, JWT, SQLite and console output instead of email.
 
 ## File descriptions
 
@@ -8,15 +8,16 @@ File | Usage
 --- | ---
 [Program](./Program.cs) | `AddTwoFactor`, the email token provider and method, the challenge store, the cleanup worker and the endpoint mapping.
 [ApplicationDbContext](./ApplicationDbContext.cs) | Adds the two-factor challenge tables with `AddTwoFactorChallengeEntity<int>()`.
-[Services/EmailTwoFactorMethod](./Services/EmailTwoFactorMethod.cs) | The email second factor. Derives from `CodeDeliveryTwoFactorMethod` and only says how to send the code.
+[Services/EmailTwoFactorMethod](./Services/EmailTwoFactorMethod.cs) | The email second factor. Derives from `CodeDeliveryTwoFactorMethod` and only says how to deliver the code (it prints it to the console).
 [TwoFactorCleanupWorker](./TwoFactorCleanupWorker.cs) | Example scheduler for `ITwoFactorCleanupService`. The library never runs cleanup by itself.
 
 ## Run it
 
 1. Set the JWT signing key (a long random value; 32 or more characters is recommended) in user secrets or an environment variable:
    `dotnet user-secrets set "Authentication:Jwt:SigningKey" "<a long random value>"`
-2. Start an SMTP server that accepts mail on `localhost:1025` (for example MailHog or smtp4dev). The sample sends
-   registration codes and email second-factor codes through it. Change `Authentication:Verification:Smtp` to use another server.
+2. No mail server is needed. The sample prints registration codes and email second-factor codes to the console window
+   instead of sending them (it only runs in `Development`, because the console shows codes in clear text). For real email with
+   MailKit see the [email verification sample](../RuntimeApps.Authentication.Sample.EmailVerification/).
 3. Run the project. In Development it creates the SQLite database with `EnsureCreated`. Real applications should use EF Core migrations.
 
 The commands below use `https://localhost:7034`; add `-k` to curl if your development certificate is not trusted.
@@ -31,11 +32,11 @@ curl -k -X POST https://localhost:7034/api/register -H "Content-Type: applicatio
   -d '{"userInfo":{"userName":"alice","email":"alice@example.com"},"password":"Passw0rd!x"}'
 ```
 
-The response contains a `verificationHandle`; the code arrives by email. Confirm it:
+The response contains a `verificationHandle`; the code is printed in the console. Confirm it:
 
 ```sh
 curl -k -X POST https://localhost:7034/api/register/verify -H "Content-Type: application/json" \
-  -d '{"verificationHandle":"<handle>","code":"<code from the email>"}'
+  -d '{"verificationHandle":"<handle>","code":"<code from the console>"}'
 ```
 
 The result contains the user and a token (`meta.authenticationToken`). Use it as `<token>` below. A confirmed email
@@ -97,7 +98,7 @@ curl -k -X POST https://localhost:7034/api/account/two-factor/methods/email/setu
   -d '{"currentPassword":"Passw0rd!x","currentMethod":"authenticator","currentCode":"123456"}'
 ```
 
-A code is emailed. Confirm it with `POST /api/account/two-factor/methods/email/confirm` and `{"code":"<code>"}`.
+A code is printed in the console. Confirm it with `POST /api/account/two-factor/methods/email/confirm` and `{"code":"<code>"}`.
 
 ### 5. Log in with email
 
@@ -108,7 +109,7 @@ curl -k -X POST https://localhost:7034/api/login/two-factor/send -H "Content-Typ
   -d '{"challenge":"<handle>","method":"email"}'
 # 204 No Content; 429 with Retry-After when asking again too soon
 curl -k -X POST https://localhost:7034/api/login/two-factor -H "Content-Type: application/json" \
-  -d '{"challenge":"<handle>","method":"email","code":"<code from the email>"}'
+  -d '{"challenge":"<handle>","method":"email","code":"<code from the console>"}'
 ```
 
 ### 6. Turn 2FA off
