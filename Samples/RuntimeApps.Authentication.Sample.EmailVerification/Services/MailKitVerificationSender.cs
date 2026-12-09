@@ -8,7 +8,7 @@ using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Sample.TwoFactor.Model;
+using RuntimeApps.Authentication.Sample.EmailVerification.Model;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
@@ -17,7 +17,7 @@ using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Models;
 using RuntimeApps.Authentication.Shared.Models;
-namespace RuntimeApps.Authentication.Sample.TwoFactor.Services {
+namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
     public sealed class MailKitVerificationSender<TUser, TKey> : IVerificationSender<TUser, TKey>
         where TKey : IEquatable<TKey> {
         private readonly SmtpVerificationOptions _options;
@@ -43,14 +43,17 @@ namespace RuntimeApps.Authentication.Sample.TwoFactor.Services {
             var isPasswordReset = context.Purpose == VerificationPurpose.PasswordReset;
             var isPasswordResetLink = isPasswordReset &&
                                       context.TokenGeneratorType == VerificationTokenGeneratorType.Link;
+            var isEmailChange = context.Purpose == VerificationPurpose.EmailChange;
             message.Subject = isPasswordReset
                 ? $"{_options.ApplicationName} password reset"
-                : $"{_options.ApplicationName} verification code";
+                : isEmailChange
+                    ? $"{_options.ApplicationName} confirm your new email address"
+                    : $"{_options.ApplicationName} verification code";
             message.Body = new TextPart("plain") {
                 Text = isPasswordResetLink
                     ? $"Use this link to reset your password: {context.CreateVerificationUrl(code)}\n\n" +
                       $"This link expires at {expiresAt:O}. If you did not request a password reset, you can ignore this message."
-                    : $"{(isPasswordReset ? "Your password reset code" : "Your verification code")} is: {code}\n" +
+                    : $"{(isPasswordReset ? "Your password reset code" : isEmailChange ? "Your code to confirm this new email address" : "Your verification code")} is: {code}\n" +
                       $"This code expires at {expiresAt:O}. If you did not request this code, you can ignore this message."
             };
 

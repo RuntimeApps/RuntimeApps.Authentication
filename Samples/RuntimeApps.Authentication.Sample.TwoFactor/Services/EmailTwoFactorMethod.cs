@@ -1,24 +1,17 @@
-using MailKit.Net.Smtp;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
-using MimeKit;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Sample.TwoFactor.Model;
 
 namespace RuntimeApps.Authentication.Sample.TwoFactor.Services;
 
 /// <summary>
 /// Email as a second factor. The base class owns enrollment, code checking, attempt counting, replay protection and
 /// send throttling; this class only says where codes come from, whether the user has a confirmed email address, and
-/// how to send the message. Codes are produced by Identity's stock Email token provider, so they are never stored.
+/// how to deliver the code (here: print it to the console). Codes are produced by Identity's stock Email token provider, so they are never stored.
 /// </summary>
 public sealed class EmailTwoFactorMethod(
     IUserTwoFactorManager<IdentityUser<int>> twoFactorManager,
-    IUserTokenManager<IdentityUser<int>> tokenManager,
-    IOptions<SmtpVerificationOptions> smtpOptions) : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
-    private readonly SmtpVerificationOptions _smtp = smtpOptions.Value;
-
+    IUserTokenManager<IdentityUser<int>> tokenManager) : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
     public override string Name => "email";
 
     // Must match the provider name passed to AddTwoFactorMethod<TMethod, TProvider>; startup fails otherwise.
@@ -28,21 +21,16 @@ public sealed class EmailTwoFactorMethod(
     protected override Task<bool> IsDestinationConfirmedAsync(IdentityUser<int> user, CancellationToken cancellationToken) =>
         Task.FromResult(user.EmailConfirmed && !string.IsNullOrWhiteSpace(user.Email));
 
-    protected override async Task DeliverAsync(IdentityUser<int> user, string code, CancellationToken cancellationToken) {
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_smtp.FromName, _smtp.FromAddress));
-        message.To.Add(MailboxAddress.Parse(user.Email));
-        message.Subject = $"{_smtp.ApplicationName} sign-in code";
-        // Never log the code. The base class's codes stay valid for several minutes.
-        message.Body = new TextPart("plain") {
-            Text = $"Your sign-in code is: {code}\nIf you did not try to sign in, change your password."
-        };
-
-        using var client = new SmtpClient();
-        await client.ConnectAsync(_smtp.Host, _smtp.Port, _smtp.SocketOptions, cancellationToken);
-        if(!string.IsNullOrWhiteSpace(_smtp.UserName))
-            await client.AuthenticateAsync(_smtp.UserName, _smtp.Password, cancellationToken);
-        await client.SendAsync(message, cancellationToken);
-        await client.DisconnectAsync(true, cancellationToken);
+    // Prints the code to the console so the sample runs without a mail server. A real method sends it by email or SMS and
+    // must never log it; see the EmailVerification sample for a MailKit implementation. Program.cs stops this sample
+    // outside Development.
+    protected override Task DeliverAsync(IdentityUser<int> user, string code, CancellationToken cancellationToken) {
+        Console.WriteLine();
+        Console.WriteLine("=== Email (printed to the console, nothing is sent) ===");
+        Console.WriteLine($"To:      {user.Email}");
+        Console.WriteLine("Subject: Sign-in code");
+        Console.WriteLine($"Code:    {code}");
+        Console.WriteLine("=======================================================");
+        return Task.CompletedTask;
     }
 }

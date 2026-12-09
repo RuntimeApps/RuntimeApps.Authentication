@@ -188,6 +188,7 @@ ClientBindist
 Samples/RuntimeApps.Authentication.Sample/authentication.db
 Samples/RuntimeApps.Authentication.Sample/authentication.db-shm
 Samples/RuntimeApps.Authentication.Sample/authentication.db-wal
+Samples/RuntimeApps.Authentication.Sample.EmailVerification/authentication-emailverification.db*
 *.dbproj.schemaview
 *.pfx
 *.publishsettings

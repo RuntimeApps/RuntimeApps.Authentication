@@ -13,11 +13,14 @@ using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Models;
 using RuntimeApps.Authentication.Sample.TwoFactor;
-using RuntimeApps.Authentication.Sample.TwoFactor.Model;
 using RuntimeApps.Authentication.Sample.TwoFactor.Services;
 using RuntimeApps.Authentication.Shared.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The console senders print codes and reset links in clear text, so this sample must never run outside Development.
+if(!builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("This sample prints verification codes to the console and only runs in the Development environment.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Authentication") ?? "Data Source=authentication-twofactor.db"));
@@ -62,12 +65,8 @@ builder.Services.AddTwoFactorChallengeStore<ApplicationDbContext, int>();
 // Cleanup is scheduled by the application, never by the library.
 builder.Services.AddHostedService<TwoFactorCleanupWorker>();
 
-builder.Services.AddOptions<SmtpVerificationOptions>()
-    .BindConfiguration(SmtpVerificationOptions.SectionName)
-    .Validate(options => options.IsValid(), "SMTP verification options are invalid.")
-    .ValidateOnStart();
 builder.Services.AddScoped<IVerificationSender<IdentityUser<int>, int>,
-    MailKitVerificationSender<IdentityUser<int>, int>>();
+    ConsoleVerificationSender<IdentityUser<int>, int>>();
 
 builder.Services.AddAuthorization(options => options.AddPolicy("Admin", policy => policy.RequireRole("Administrator")));
 

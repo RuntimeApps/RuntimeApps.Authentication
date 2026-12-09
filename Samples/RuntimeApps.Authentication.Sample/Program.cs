@@ -4,10 +4,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Sample.Services;
-using RuntimeApps.Authentication.Sample.Model;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Endpoints.Account;
-using RuntimeApps.Authentication.Endpoints.EmailChange;
 using RuntimeApps.Authentication.Endpoints.PasswordRecovery;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Endpoints.Roles;
@@ -19,7 +17,6 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.Registration.Models;
@@ -36,6 +33,10 @@ using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 var builder = WebApplication.CreateBuilder(args);
 
+// The console senders print codes and reset links in clear text, so this sample must never run outside Development.
+if(!builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("This sample prints verification codes to the console and only runs in the Development environment.");
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Authentication") ?? "Data Source=authentication.db"));
 
@@ -51,10 +52,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // Choose Link and configure FrontendResetUrl to enable frontend-hosted reset links.
         options.Method = ForgotPasswordMethod.VerificationCode;
     })
-    // Optional: verified email change (needs the verification services above, a store and a sender).
-    // RequireReauthentication (default true) makes the user send the current password to start a change;
-    // set it to false to accept a valid token alone.
-    .AddEmailChange(options => options.RequireReauthentication = true)
     //Add implemetation of entity framework core user stores.
     .AddEfStores<ApplicationDbContext, IdentityUser<int>, IdentityRole<int>, int>()
     // Add default mapper between IdentityUser and IdentityUserDto
@@ -97,14 +94,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddVerificationRequestStore<ApplicationDbContext, int>();
-builder.Services.AddOptions<SmtpVerificationOptions>()
-    .BindConfiguration(SmtpVerificationOptions.SectionName)
-    .Validate(options => options.IsValid(), "SMTP verification options are invalid.")
-    .ValidateOnStart();
 builder.Services.AddScoped<IVerificationSender<IdentityUser<int>, int>,
-    MailKitVerificationSender<IdentityUser<int>, int>>();
-// Optional: tells the previous address when an email change happens.
-builder.Services.AddScoped<IEmailChangeNotifier<IdentityUser<int>>, MailKitEmailChangeNotifier<IdentityUser<int>>>();
+    ConsoleVerificationSender<IdentityUser<int>, int>>();
 
 builder.Services.AddAuthorization(options => options.AddPolicy("Admin", policy => policy.RequireRole("Administrator")));
 
@@ -150,15 +141,7 @@ app.MapGroup("api")
 
 app.MapGroup("api")
     .WithTags("Administrator APIs")
-    .MapAdminUserApi<IdentityUser<int>, IdentityUserDto<int>, int>("Admin")
-    // Optional: PUT api/admin/users/{userId}/email. Anyone who passes this policy can move any account to an address
-    // they control, so use a dedicated policy in a real application.
-    .MapUpdateUserEmailApi<IdentityUser<int>>("Admin");
-
-// Optional: the signed-in user changes their own email (POST email/change, email/change/verify, email/change/resend).
-app.MapGroup("api/account")
-    .WithTags("Account APIs")
-    .MapUpdateEmailApi<IdentityUser<int>, int>();
+    .MapAdminUserApi<IdentityUser<int>, IdentityUserDto<int>, int>("Admin");
 
 app.MapGroup("api/account")
     .WithTags("Account APIs")

@@ -114,7 +114,7 @@ are not trusted by default. See the repository ReadMe, "External login policy", 
 
 ## Email verification
 
-The basic sample uses SQLite (a relational provider is required by the atomic verification store) and demonstrates an SMTP sender implemented with MailKit. MailKit is referenced only by this sample; the authentication library itself does not provide or require an email-delivery implementation. The sample defaults to a local SMTP development server at `localhost:1025` without TLS. Run Mailpit or configure SMTP through environment variables/user secrets before testing registration.
+The basic sample uses SQLite (a relational provider is required by the atomic verification store) and prints every verification message (registration and password reset) to the console, so you can run it and copy the code from the console window without a mail server. The authentication library itself does not provide or require an email-delivery implementation. The sample only runs in the `Development` environment and stops at startup otherwise, because the console shows codes in clear text. For a sample that sends real email with MailKit, see the [email verification sample](../RuntimeApps.Authentication.Sample.EmailVerification/).
 
 The sample's DbContext includes the verification entities:
 
@@ -125,7 +125,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder) {
 }
 ```
 
-The service setup calls `AddVerificationServices()`, registers `AddVerificationRequestStore<ApplicationDbContext, int>()`, and registers the sample's `IVerificationSender<IdentityUser<int>, int>` implementation. In your own application, implement `IVerificationSender<TUser, TKey>` for your delivery provider (SMTP, email API, SMS, etc.) and register it in dependency injection. The MailKit implementation in this sample is an example, not a library integration.
+The service setup calls `AddVerificationServices()`, registers `AddVerificationRequestStore<ApplicationDbContext, int>()`, and registers the sample's `IVerificationSender<IdentityUser<int>, int>` implementation. In your own application, implement `IVerificationSender<TUser, TKey>` for your delivery provider (SMTP, email API, SMS, etc.) and register it in dependency injection. The console implementation in this sample is for local testing only; the [email verification sample](../RuntimeApps.Authentication.Sample.EmailVerification/) has a MailKit one.
 
 The registration flow is:
 
@@ -137,7 +137,7 @@ The sample uses SQLite because the verification store requires a relational prov
 
 The sample also maps `POST /api/admin/users` under the named `Admin` policy. The policy requires the `Administrator` role. The endpoint creates an already-confirmed account and returns the user DTO without issuing a token.
 
-Do not use the sample SMTP defaults in production. Configure TLS, secrets, persistent Data Protection keys, database migrations, and operational cleanup for expired verification records and send-history rows.
+Do not use the console sender in production. Implement a real sender, and configure TLS, secrets, persistent Data Protection keys, database migrations, and operational cleanup for expired verification records and send-history rows.
 
 
 ## Forgot password
