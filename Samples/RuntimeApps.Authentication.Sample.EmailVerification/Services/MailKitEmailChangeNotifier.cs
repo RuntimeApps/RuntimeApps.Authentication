@@ -3,9 +3,9 @@ using Microsoft.Extensions.Options;
 using MimeKit;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
-using RuntimeApps.Authentication.Sample.Model;
+using RuntimeApps.Authentication.Sample.EmailVerification.Model;
 
-namespace RuntimeApps.Authentication.Sample.Services {
+namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
     /// <summary>
     /// Tells the previous address that the account's email was changed, so a hijacked change does not go unnoticed. The
     /// library calls it after the change is saved and ignores (and logs) a failure. It reuses the SMTP options of the

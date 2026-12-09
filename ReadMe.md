@@ -23,7 +23,7 @@ Sample | Description
 [Cookie Authentication](./Samples/RuntimeApps.Authentication.Sample.CookieAuthentication/) | Sample of use cookie authentication for handling authentication and authorization.
 [Custom claim](./Samples/RuntimeApps.Authentication.Sample.CustomClaim/) | Sample of add custom claim to jwt token and describe default implementation of claim factory.
 Email Verification | Verify user email by sending an email to user for validation
-[Verified email change](./Samples/RuntimeApps.Authentication.Sample/) | The basic sample maps the optional self-service and administrator email change, with a notifier for the previous address.
+[Email verification](./Samples/RuntimeApps.Authentication.Sample.EmailVerification/) | Registration, forgot password, verified email change (user and administrator, with a notifier for the previous address) and email second-factor codes, all sent through MailKit.
 [Authentication events](./Samples/RuntimeApps.Authentication.Sample/) | The basic sample registers a sink that writes every authentication event as a structured log entry.
 [Two-factor authentication](./Samples/RuntimeApps.Authentication.Sample.TwoFactor/) | Authenticator app and email codes as a second login step, with the administrator reset.
 Protect personal data | Protect personal user data in database by encrypt user data
@@ -1259,7 +1259,7 @@ It ends every session of the user and cancels their pending changes, and never r
 
 ### Telling the previous address
 
-Register `IEmailChangeNotifier<TUser>` to send a message to the previous address after a change (by the user or an administrator). It is optional, the library ships no implementation (the basic sample has a MailKit one), and it is best-effort: a failure is logged and never fails or undoes the change. Do not put a code or link in that message.
+Register `IEmailChangeNotifier<TUser>` to send a message to the previous address after a change (by the user or an administrator). It is optional, the library ships no implementation (the [email verification sample](./Samples/RuntimeApps.Authentication.Sample.EmailVerification/) has a MailKit one), and it is best-effort: a failure is logged and never fails or undoes the change. Do not put a code or link in that message.
 
 ### Verification rules for every purpose
 
