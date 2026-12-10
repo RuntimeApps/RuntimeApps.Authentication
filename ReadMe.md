@@ -145,7 +145,7 @@ using(var scope = app.Services.CreateScope()) {
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
     var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
     if(await users.FindByNameAsync("demo") == null)
-        await users.CreateAsync(new IdentityUser { UserName = "demo", Email = "demo@example.com" }, "Demo-Passw0rd!");
+        await users.CreateAsync(new IdentityUser { UserName = "demo", Email = "demo@example.com", EmailConfirmed = true }, "Demo-Passw0rd!");
 }
 ```
 
