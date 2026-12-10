@@ -134,13 +134,13 @@ Content-Type: application/problem+json
 
 ## Cross-site requests (403 `forbidden_origin`)
 
-When the cookie session issuer is registered, every state-changing request (any method except `GET`, `HEAD`, `OPTIONS` and `TRACE`) must carry an `Origin` header that is the API's own origin or one of the `TrustedOrigins` you configured. Otherwise the endpoint does nothing and answers:
+When the cookie session issuer is registered, every state-changing request (any method except `GET`, `HEAD`, `OPTIONS` and `TRACE`) to the login, session, account, email-change, administration, user and role endpoints must carry an `Origin` header that is the API's own origin or one of the `TrustedOrigins` you configured. Otherwise the endpoint does nothing and answers:
 
 ```json
 { "status": 403, "title": "Forbidden", "detail": "The request origin is not allowed.", "code": "forbidden_origin" }
 ```
 
-Browsers send `Origin` automatically on cross-origin and `POST` requests. JWT-only applications are not affected, because the credential is sent explicitly. See [Cookie sessions](cookie-sessions.md).
+The anonymous registration, registration verification and password-recovery endpoints (`register`, `register/verify`, `register/resend`, `forgot-password`, `reset-password`) do not perform this check. Browsers send `Origin` automatically on cross-origin and `POST` requests. JWT-only applications are not affected, because the credential is sent explicitly. See [Cookie sessions](cookie-sessions.md).
 
 ## Who can call what
 

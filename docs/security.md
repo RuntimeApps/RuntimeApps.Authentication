@@ -78,7 +78,7 @@ Lockout alone lets an attacker lock real users out by guessing wrongly on purpos
 
 ## Cross-site request forgery and CORS
 
-When you use cookie sessions, the browser attaches the cookie to any request to your API, including one started by another site. The library covers its own endpoints by requiring a trusted `Origin` header on state-changing requests, and gives you `RequireTrustedOrigin` for yours. `SameSite=Lax` and `Strict` cookies add a second layer.
+When you use cookie sessions, the browser attaches the cookie to any request to your API, including one started by another site. The library covers its login, session, account, email-change, administration, user and role endpoints by requiring a trusted `Origin` header on state-changing requests, and gives you `RequireTrustedOrigin` for yours. The anonymous registration, verification and password-recovery endpoints are not covered; `register/verify` signs the user in, so see its note in [Registration](registration.md#security-notes). `SameSite=Lax` and `Strict` cookies add a second layer.
 
 **CORS is not CSRF protection.** CORS controls what a page may read from a response; it does not stop the server from acting on a request. Configure both: `CookieSessionOptions.TrustedOrigins` for who may change state, and your CORS policy for who may read. Allowing an origin in one does not trust it in the other. JWT applications that send the token in an `Authorization` header are not exposed to CSRF. See [Cookie sessions](cookie-sessions.md).
 

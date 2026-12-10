@@ -104,7 +104,7 @@ A browser attaches cookies to **any** request to your API, including one started
 - the origin of the request itself (scheme, host and port the server sees), or
 - an entry in `CookieSessionOptions.TrustedOrigins`.
 
-Otherwise the server answers `403` with `code: "forbidden_origin"` and does no work. This covers login, registration completion, refresh and logout, and the other endpoints the library maps when a cookie issuer is registered.
+Otherwise the server answers `403` with `code: "forbidden_origin"` and does no work. This covers login, refresh and logout, the account, email-change, administration, user and role endpoints. It does **not** cover the anonymous registration, registration verification and password-recovery endpoints.
 
 **What it means in practice**
 
