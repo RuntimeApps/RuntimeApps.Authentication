@@ -125,7 +125,7 @@ A JWT is signed, not encrypted. Do not add secrets or private data through claim
 
 ### Access token lifetime
 
-The lifetime of an access token is `JwtBearerOptions.RefreshInterval`. The name comes from ASP.NET Core, where the property controls metadata refresh; the library reuses it as the token lifetime so the setting binds from the same configuration section. Set it explicitly. If you do not, the default inherited from ASP.NET Core is long (12 hours in current releases). Values above one hour are allowed but logged as a warning, and zero or negative values are refused at startup.
+The lifetime of an access token is `JwtBearerOptions.RefreshInterval`. The name comes from ASP.NET Core, where the property controls metadata refresh; the library reuses it as the token lifetime so the setting binds from the same configuration section. Set it explicitly. If you do not, the value inherited from ASP.NET Core applies; at the time of writing that is `ConfigurationManager.DefaultRefreshInterval` of Microsoft.IdentityModel, 5 minutes. Relying on an inherited value ties your token lifetime to a Microsoft.IdentityModel constant, so state it in configuration. Values above one hour are allowed but logged as a warning, and zero or negative values are refused at startup.
 
 A signed token cannot be recalled before it expires. Keep the lifetime short (5 to 15 minutes) and use [refresh tokens](refresh-tokens.md) to renew it.
 
