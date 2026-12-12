@@ -11,6 +11,7 @@ Planned as **3.0.0**. This release is a large step and contains breaking changes
 ### Added
 
 - Feature-oriented layout: `Features`, `Identity`, `Endpoints`, `DependencyInjection` and `Shared` namespaces. See [Identity integration](docs/identity-integration.md).
+- `MapAccountManagementApi` can leave out the password endpoints: `mapChangePassword: false` removes `POST password/change` and `mapAddPassword: false` removes `POST password`. Both default to `true`, so nothing changes unless you opt out.
 - Target frameworks `net10.0` and `net11.0` for the `RuntimeApps.Authentication` and `RuntimeApps.Authentication.EF` packages.
 - [Session issuers](docs/authentication-sessions.md): JWT and cookie sessions behind one abstraction, with [JWT options validation](docs/jwt.md) at startup and [cookie sessions](docs/cookie-sessions.md) with a request origin check for cookie-authenticated endpoints.
 - [Refresh tokens](docs/refresh-tokens.md) with rotation, reuse detection, and an EF Core store (`RuntimeApps.Authentication.EF`).

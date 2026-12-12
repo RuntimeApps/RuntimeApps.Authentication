@@ -265,6 +265,43 @@ public sealed class FeatureEndpointMappingTest {
         if(method != null) context.Request.RouteValues["method"] = method;
     };
 
+    private static RouteEndpoint[] PasswordEndpoints(TestHost host) => Endpoints(host).OfType<RouteEndpoint>()
+        .Where(e => e.RoutePattern.RawText is "password" or "password/change").ToArray();
+
+    [Fact]
+    public void AccountManagement_MapsBothPasswordEndpoints_ByDefault() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
+        host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>();
+
+        Assert.Equal(["password", "password/change"], PasswordEndpoints(host).Select(e => e.RoutePattern.RawText).Order().ToArray());
+    }
+
+    [Fact]
+    public void AccountManagement_CanLeaveOutChangePassword() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
+        host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>(mapChangePassword: false);
+
+        Assert.Equal("password", Assert.Single(PasswordEndpoints(host)).RoutePattern.RawText);
+        Assert.NotEmpty(Endpoints(host)); // the rest of the group is still mapped
+    }
+
+    [Fact]
+    public void AccountManagement_CanLeaveOutAddPassword() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
+        host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>(mapAddPassword: false);
+
+        Assert.Equal("password/change", Assert.Single(PasswordEndpoints(host)).RoutePattern.RawText);
+    }
+
+    [Fact]
+    public void AccountManagement_CanLeaveOutBothPasswordEndpoints_AndStillMapsTheAccount() {
+        using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
+        host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>(mapChangePassword: false, mapAddPassword: false);
+
+        Assert.Empty(PasswordEndpoints(host));
+        Assert.Contains(Endpoints(host).OfType<RouteEndpoint>(), e => e.RoutePattern.RawText == "/");
+    }
+
     [Fact]
     public void TwoFactorManagement_IsNotMappedWithoutTheFeature() {
         using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
