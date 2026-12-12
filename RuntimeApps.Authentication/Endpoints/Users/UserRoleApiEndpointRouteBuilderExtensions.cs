@@ -1,15 +1,15 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using RuntimeApps.Authentication.Endpoints.Common;
+using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
 using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Shared.Extensions;
 namespace RuntimeApps.Authentication.Endpoints.Users {
     public static class UserRoleApiEndpointRouteBuilderExtensions {
@@ -48,10 +48,24 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
         /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
         /// Authorization on a parent group still applies in addition.
         /// </param>
+        /// <remarks>Call one of <c>MapAddUserRolesApi</c>, <c>MapRemoveUserRolesApi</c>, <c>MapAddUserRoleApi</c> or <c>MapRemoveUserRoleApi</c> instead to expose only some of these endpoints.</remarks>
         public static IEndpointRouteBuilder MapUserRoleManageApi<TUser, TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TUser : class
             where TRole : class {
-            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
+            endpoints.MapAddUserRolesApi<TUser, TRole>(authorizationPolicy);
+            endpoints.MapRemoveUserRolesApi<TUser>(authorizationPolicy);
+            endpoints.MapAddUserRoleApi<TUser, TRole>(authorizationPolicy);
+            endpoints.MapRemoveUserRoleApi<TUser>(authorizationPolicy);
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST {userId}/Role</c>, which adds roles to a user. Every role must exist.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAddUserRolesApi<TUser, TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class
+            where TRole : class {
+            endpoints.RequireServices("User role", typeof(IUserManager<TUser>), typeof(IUserRoleManager<TUser>), typeof(IRoleManager<TRole>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapPost("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, IRoleManager<TRole> roleStore, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!HasValidRoles(request?.Roles))
@@ -80,6 +94,16 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>DELETE {userId}/Role</c>, which removes roles from a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapRemoveUserRolesApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("User role", typeof(IUserManager<TUser>), typeof(IUserRoleManager<TUser>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
+
             routeGroup.MapDelete("{userId}/Role", async Task<IResult> ([FromRoute] string userId, [FromBody] UserRolesRequest request, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!HasValidRoles(request?.Roles))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidRoles", "Provide at least one non-empty role name.");
@@ -103,6 +127,17 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST {userId}/Role/{roleName}</c>, which adds one existing role to a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAddUserRoleApi<TUser, TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class
+            where TRole : class {
+            endpoints.RequireServices("User role", typeof(IUserManager<TUser>), typeof(IUserRoleManager<TUser>), typeof(IRoleManager<TRole>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
+
             routeGroup.MapPost("{userId}/Role/{roleName}", async Task<IResult> ([FromRoute] string userId, [FromRoute] string roleName, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, IRoleManager<TRole> roleStore, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 var user = await userManager.FindByIdAsync(userId);
@@ -125,6 +160,16 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
+
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>DELETE {userId}/Role/{roleName}</c>, which removes one role from a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapRemoveUserRoleApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("User role", typeof(IUserManager<TUser>), typeof(IUserRoleManager<TUser>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapDelete("{userId}/Role/{roleName}", async Task<IResult> ([FromRoute] string userId, [FromRoute] string roleName, IUserManager<TUser> userManager, IUserRoleManager<TUser> roleManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -165,6 +210,5 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
 
         private static bool HasValidRoles(IReadOnlyCollection<string> roles) =>
             roles is { Count: > 0 } && roles.All(role => !string.IsNullOrWhiteSpace(role));
-
     }
 }

@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using RuntimeApps.Authentication.Identity.Contracts;
+using RuntimeApps.Authentication.Endpoints.Common;
 using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Endpoints.Roles {
@@ -38,9 +38,20 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
         /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
         /// Authorization on a parent group still applies in addition.
         /// </param>
+        /// <remarks>Call <c>MapAddRoleClaimApi</c> or <c>MapRemoveRoleClaimApi</c> instead to expose only some of these endpoints.</remarks>
         public static IEndpointRouteBuilder MapRoleClaimManageApi<TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TRole : class {
-            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
+            endpoints.MapAddRoleClaimApi<TRole>(authorizationPolicy);
+            endpoints.MapRemoveRoleClaimApi<TRole>(authorizationPolicy);
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST {roleId}/Claim</c>, which adds a claim to a role.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAddRoleClaimApi<TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TRole : class {
+            endpoints.RequireServices("Role claim", typeof(IRoleManager<TRole>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapPost("{roleId}/Claim", async Task<IResult> ([FromRoute] string roleId, [FromBody] ClaimDto claim, IRoleManager<TRole> roleManager, CancellationToken cancellationToken) => {
                 if(!IsValidClaim(claim))
@@ -58,6 +69,16 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
+
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>DELETE {roleId}/Claim</c>, which removes a claim from a role.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapRemoveRoleClaimApi<TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TRole : class {
+            endpoints.RequireServices("Role claim", typeof(IRoleManager<TRole>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapDelete("{roleId}/Claim", async Task<IResult> ([FromRoute] string roleId, [FromBody] ClaimDto claim, IRoleManager<TRole> roleManager, CancellationToken cancellationToken) => {
                 if(!IsValidClaim(claim))
@@ -83,6 +104,5 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
 
         private static bool IsValidClaim(ClaimDto claim) =>
             claim != null && !string.IsNullOrWhiteSpace(claim.Type) && claim.Value != null;
-
     }
 }

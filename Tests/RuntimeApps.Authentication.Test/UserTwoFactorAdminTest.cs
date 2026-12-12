@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
-using RuntimeApps.Authentication.Endpoints.Account;
+using RuntimeApps.Authentication.Endpoints.TwoFactor;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;

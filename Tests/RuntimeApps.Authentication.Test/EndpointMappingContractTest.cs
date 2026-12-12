@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -193,7 +194,27 @@ public sealed class EndpointMappingContractTest {
         { "logout-all", "session", "POST logout/all |" },
         { "start-email-change", "email-change", "POST email/change |" },
         { "verify-email-change", "email-change", "POST email/change/verify |" },
-        { "resend-email-change", "email-change", "POST email/change/resend |" }
+        { "resend-email-change", "email-change", "POST email/change/resend |" },
+        { "admin-create-user", "admin-user", "POST admin/users |" },
+        { "admin-session", "admin-user", "DELETE admin/users/{userId}/sessions |" },
+        { "user-by-id", "user-get", "GET {userId} |" },
+        { "user-by-name", "user-get", "GET / |" },
+        { "add-user-claim", "user-claim-manage", "POST {userId}/claim |" },
+        { "remove-user-claim", "user-claim-manage", "DELETE {userId}/claim |" },
+        { "add-user-claims", "user-claim-manage", "POST {userId}/claim/bulk |" },
+        { "remove-user-claims", "user-claim-manage", "DELETE {userId}/claim/bulk |" },
+        { "add-user-roles", "user-role-manage", "POST {userId}/Role |" },
+        { "remove-user-roles", "user-role-manage", "DELETE {userId}/Role |" },
+        { "add-user-role", "user-role-manage", "POST {userId}/Role/{roleName} |" },
+        { "remove-user-role", "user-role-manage", "DELETE {userId}/Role/{roleName} |" },
+        { "role-by-id", "role-get", "GET {roleId} |" },
+        { "role-by-name", "role-get", "GET name/{roleName} |" },
+        { "role-list", "role-get", "GET / |" },
+        { "create-role", "role-manage", "POST / |" },
+        { "update-role", "role-manage", "PUT / |" },
+        { "delete-role", "role-manage", "DELETE {roleId} |" },
+        { "add-role-claim", "role-claim-manage", "POST {roleId}/Claim |" },
+        { "remove-role-claim", "role-claim-manage", "DELETE {roleId}/Claim |" }
     };
 
     [Theory]
@@ -237,12 +258,138 @@ public sealed class EndpointMappingContractTest {
     [InlineData("start-email-change")]
     [InlineData("verify-email-change")]
     [InlineData("resend-email-change")]
+    [InlineData("admin-create-user")]
+    [InlineData("admin-session")]
+    [InlineData("user-by-id")]
+    [InlineData("user-by-name")]
+    [InlineData("add-user-claim")]
+    [InlineData("remove-user-claim")]
+    [InlineData("add-user-claims")]
+    [InlineData("remove-user-claims")]
+    [InlineData("add-user-roles")]
+    [InlineData("remove-user-roles")]
+    [InlineData("add-user-role")]
+    [InlineData("remove-user-role")]
+    [InlineData("role-by-id")]
+    [InlineData("role-by-name")]
+    [InlineData("role-list")]
+    [InlineData("create-role")]
+    [InlineData("update-role")]
+    [InlineData("delete-role")]
+    [InlineData("add-role-claim")]
+    [InlineData("remove-role-claim")]
     public void SingleMapFunction_WithoutItsServices_FailsWhenMapping(string map) {
         using var services = new ServiceCollection().BuildServiceProvider();
         var routes = new RouteBuilder(services);
 
         Assert.Throws<InvalidOperationException>(() => Map(routes, map));
         Assert.Empty(routes.DataSources.SelectMany(source => source.Endpoints));
+    }
+
+    public static TheoryData<string> AdministratorMaps => new(new[] {
+        "admin-create-user",
+        "admin-session",
+        "user-by-id",
+        "user-by-name",
+        "add-user-claim",
+        "remove-user-claim",
+        "add-user-claims",
+        "remove-user-claims",
+        "add-user-roles",
+        "remove-user-roles",
+        "add-user-role",
+        "remove-user-role",
+        "role-by-id",
+        "role-by-name",
+        "role-list",
+        "create-role",
+        "update-role",
+        "delete-role",
+        "add-role-claim",
+        "remove-role-claim",
+        "admin-two-factor",
+        "admin-email",
+        "user-claim-get",
+        "user-role-get",
+        "role-claim-get"
+    });
+
+    [Theory]
+    [MemberData(nameof(AdministratorMaps))]
+    public async Task AdministratorMapFunction_RejectsAnonymousAndNonAdministratorCallers(string map) {
+        var (anonymous, user, administrator) = await Authorize(map, null, Caller("Administrator"));
+
+        Assert.False(anonymous);
+        Assert.False(user);
+        Assert.True(administrator);
+    }
+
+    [Theory]
+    [MemberData(nameof(AdministratorMaps))]
+    public async Task AdministratorMapFunction_WithAPolicy_AllowsOnlyCallersWhoPassIt(string map) {
+        var (anonymous, user, support) = await Authorize(map, "Support", Caller("SupportRole"));
+        var (_, _, administrator) = await Authorize(map, "Support", Caller("Administrator"));
+
+        Assert.False(anonymous);
+        Assert.False(user);
+        Assert.True(support);
+        Assert.False(administrator);
+    }
+
+    private static async Task<(bool Anonymous, bool User, bool Allowed)> Authorize(
+        string map,
+        string policy,
+        ClaimsPrincipal allowedCaller) {
+        using var services = CreateServices(new RecordingLimiter());
+        var routes = new RouteBuilder(services);
+        MapAdministrator(routes, map, policy);
+        var endpoint = Assert.Single(routes.DataSources.SelectMany(source => source.Endpoints));
+        Assert.True(endpoint.Metadata.GetMetadata<IAllowAnonymous>() == null);
+
+        var combined = await AuthorizationPolicy.CombineAsync(
+            services.GetRequiredService<IAuthorizationPolicyProvider>(),
+            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
+        var authorization = services.GetRequiredService<IAuthorizationService>();
+        async Task<bool> Allows(ClaimsPrincipal caller) => (await authorization.AuthorizeAsync(caller, null, combined)).Succeeded;
+
+        return (await Allows(new ClaimsPrincipal(new ClaimsIdentity())), await Allows(Caller("User")), await Allows(allowedCaller));
+    }
+
+    private static ClaimsPrincipal Caller(string role) =>
+        new(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "test"));
+
+    private static void MapAdministrator(
+        IEndpointRouteBuilder routes,
+        string map,
+        string policy) {
+        switch(map) {
+            case "admin-create-user": routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>(policy); break;
+            case "admin-session": routes.MapAdminSessionApi<IdentityUser<int>>(policy); break;
+            case "user-by-id": routes.MapUserByIdApi<IdentityUser<int>, UserDto>(policy); break;
+            case "user-by-name": routes.MapUserByNameApi<IdentityUser<int>, UserDto>(policy); break;
+            case "add-user-claim": routes.MapAddUserClaimApi<IdentityUser<int>>(policy); break;
+            case "remove-user-claim": routes.MapRemoveUserClaimApi<IdentityUser<int>>(policy); break;
+            case "add-user-claims": routes.MapAddUserClaimsApi<IdentityUser<int>>(policy); break;
+            case "remove-user-claims": routes.MapRemoveUserClaimsApi<IdentityUser<int>>(policy); break;
+            case "add-user-roles": routes.MapAddUserRolesApi<IdentityUser<int>, IdentityRole<int>>(policy); break;
+            case "remove-user-roles": routes.MapRemoveUserRolesApi<IdentityUser<int>>(policy); break;
+            case "add-user-role": routes.MapAddUserRoleApi<IdentityUser<int>, IdentityRole<int>>(policy); break;
+            case "remove-user-role": routes.MapRemoveUserRoleApi<IdentityUser<int>>(policy); break;
+            case "role-by-id": routes.MapRoleByIdApi<IdentityRole<int>>(policy); break;
+            case "role-by-name": routes.MapRoleByNameApi<IdentityRole<int>>(policy); break;
+            case "role-list": routes.MapRoleListApi<IdentityRole<int>>(policy); break;
+            case "create-role": routes.MapCreateRoleApi<IdentityRole<int>>(policy); break;
+            case "update-role": routes.MapUpdateRoleApi<IdentityRole<int>>(policy); break;
+            case "delete-role": routes.MapDeleteRoleApi<IdentityRole<int>>(policy); break;
+            case "add-role-claim": routes.MapAddRoleClaimApi<IdentityRole<int>>(policy); break;
+            case "remove-role-claim": routes.MapRemoveRoleClaimApi<IdentityRole<int>>(policy); break;
+            case "admin-two-factor": routes.MapAdminTwoFactorApi<IdentityUser<int>>(policy); break;
+            case "admin-email": routes.MapUpdateUserEmailApi<IdentityUser<int>>(policy); break;
+            case "user-claim-get": routes.MapUserClaimGetApi<IdentityUser<int>>(policy); break;
+            case "user-role-get": routes.MapUserRoleGetApi<IdentityUser<int>>(policy); break;
+            case "role-claim-get": routes.MapRoleClaimGetApi<IdentityRole<int>>(policy); break;
+            default: throw new ArgumentOutOfRangeException(nameof(map));
+        }
     }
 
     private static string Join(IEnumerable<string> lines) => string.Join("\n", lines.Order(StringComparer.Ordinal));
@@ -294,6 +441,26 @@ public sealed class EndpointMappingContractTest {
             case "start-email-change": routes.MapStartEmailChangeApi<IdentityUser<int>, int>(); break;
             case "verify-email-change": routes.MapVerifyEmailChangeApi<IdentityUser<int>, int>(); break;
             case "resend-email-change": routes.MapResendEmailChangeApi<IdentityUser<int>, int>(); break;
+            case "admin-create-user": routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>(); break;
+            case "admin-session": routes.MapAdminSessionApi<IdentityUser<int>>(); break;
+            case "user-by-id": routes.MapUserByIdApi<IdentityUser<int>, UserDto>(); break;
+            case "user-by-name": routes.MapUserByNameApi<IdentityUser<int>, UserDto>(); break;
+            case "add-user-claim": routes.MapAddUserClaimApi<IdentityUser<int>>(); break;
+            case "remove-user-claim": routes.MapRemoveUserClaimApi<IdentityUser<int>>(); break;
+            case "add-user-claims": routes.MapAddUserClaimsApi<IdentityUser<int>>(); break;
+            case "remove-user-claims": routes.MapRemoveUserClaimsApi<IdentityUser<int>>(); break;
+            case "add-user-roles": routes.MapAddUserRolesApi<IdentityUser<int>, IdentityRole<int>>(); break;
+            case "remove-user-roles": routes.MapRemoveUserRolesApi<IdentityUser<int>>(); break;
+            case "add-user-role": routes.MapAddUserRoleApi<IdentityUser<int>, IdentityRole<int>>(); break;
+            case "remove-user-role": routes.MapRemoveUserRoleApi<IdentityUser<int>>(); break;
+            case "role-by-id": routes.MapRoleByIdApi<IdentityRole<int>>(); break;
+            case "role-by-name": routes.MapRoleByNameApi<IdentityRole<int>>(); break;
+            case "role-list": routes.MapRoleListApi<IdentityRole<int>>(); break;
+            case "create-role": routes.MapCreateRoleApi<IdentityRole<int>>(); break;
+            case "update-role": routes.MapUpdateRoleApi<IdentityRole<int>>(); break;
+            case "delete-role": routes.MapDeleteRoleApi<IdentityRole<int>>(); break;
+            case "add-role-claim": routes.MapAddRoleClaimApi<IdentityRole<int>>(); break;
+            case "remove-role-claim": routes.MapRemoveRoleClaimApi<IdentityRole<int>>(); break;
             default: throw new ArgumentOutOfRangeException(nameof(map));
         }
     }
@@ -357,6 +524,7 @@ public sealed class EndpointMappingContractTest {
     private static ServiceProvider CreateServices(IAuthenticationRateLimiter limiter) {
         var services = new ServiceCollection();
         services.AddLogging().AddProblemDetails();
+        services.AddAuthorization(options => options.AddPolicy("Support", policy => policy.RequireRole("SupportRole")));
         new RuntimeAppsAuthenticationBuilder<IdentityUser<int>, IdentityRole<int>, int>(new AuthenticationBuilder(services))
             .AddCookieAuthenticationSessionIssuer()
             .UseAspNetCoreRateLimiting();

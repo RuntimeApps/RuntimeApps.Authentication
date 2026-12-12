@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Endpoints.Common;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Features.Account.Contracts;
@@ -192,6 +194,36 @@ namespace RuntimeApps.Authentication.Endpoints.Session {
                   .Produces(StatusCodes.Status204NoContent)
                   .Produces(StatusCodes.Status401Unauthorized)
                   .ProducesProblem(StatusCodes.Status403Forbidden);
+
+            return endpoints;
+        }
+
+        /// <summary>
+        /// Maps the administrator-only <c>DELETE admin/users/{userId}/sessions</c>. It ends every session of the user: refresh
+        /// tokens are revoked and the security stamp is rotated, so issued access tokens and cookie sessions stop working as
+        /// well. It returns 204 on success (also when the user had no session) and 404 for an unknown user, and never returns a
+        /// token. <c>MapAdminUserApi</c> already maps it, so do not call both for the same route group.
+        /// </summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAdminSessionApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("Admin session", typeof(IUserManager<TUser>), typeof(ISessionRevocationService<TUser>));
+            var routeGroup = endpoints.MapAdminUsersGroup(authorizationPolicy);
+
+            routeGroup.MapDelete("{userId}/sessions", async Task<IResult> ([FromRoute] string userId, IUserManager<TUser> userManager, ISessionRevocationService<TUser> sessionRevocation, CancellationToken cancellationToken) => {
+                cancellationToken.ThrowIfCancellationRequested();
+                var user = await userManager.FindByIdAsync(userId);
+                if(user == null)
+                    return TypedResults.NotFound();
+
+                cancellationToken.ThrowIfCancellationRequested();
+                await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.AdministratorRevoked, cancellationToken);
+                return TypedResults.NoContent();
+            }).WithName("AdminUserSessions_Revoke").WithTags("Administrator APIs").WithSummary("End every session of a user (administrators only)")
+              .Produces(StatusCodes.Status204NoContent)
+              .Produces(StatusCodes.Status401Unauthorized)
+              .Produces(StatusCodes.Status403Forbidden)
+              .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
         }

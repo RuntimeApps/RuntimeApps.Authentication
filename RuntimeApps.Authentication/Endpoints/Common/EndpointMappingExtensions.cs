@@ -23,5 +23,17 @@ namespace RuntimeApps.Authentication.Endpoints.Common {
         /// <summary>Endpoints of the signed-in account.</summary>
         internal static RouteGroupBuilder MapSignedInGroup(this IEndpointRouteBuilder endpoints) =>
             endpoints.MapGroup("").RequireAuthorization().RequireTrustedOriginInCookieMode(endpoints);
+
+        /// <summary>Endpoints that read users or roles: closed to everyone but administrators unless a policy is named.</summary>
+        internal static RouteGroupBuilder MapAdministratorGroup(this IEndpointRouteBuilder endpoints, string authorizationPolicy) =>
+            endpoints.MapGroup("").RequireAdministratorOrPolicy(authorizationPolicy);
+
+        /// <summary>Like <see cref="MapAdministratorGroup"/>, for endpoints that change data.</summary>
+        internal static RouteGroupBuilder MapAdministratorChangeGroup(this IEndpointRouteBuilder endpoints, string authorizationPolicy) =>
+            endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
+
+        /// <summary>The administrator's <c>admin/users</c> endpoints.</summary>
+        internal static RouteGroupBuilder MapAdminUsersGroup(this IEndpointRouteBuilder endpoints, string authorizationPolicy) =>
+            endpoints.MapGroup("admin/users").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
     }
 }
