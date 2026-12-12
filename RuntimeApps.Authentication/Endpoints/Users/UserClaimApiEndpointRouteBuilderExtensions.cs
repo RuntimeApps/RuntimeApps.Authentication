@@ -14,9 +14,14 @@ using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Endpoints.Users {
     public static class UserClaimApiEndpointRouteBuilderExtensions {
-        public static IEndpointRouteBuilder MapUserClaimGetApi<TUser>(this IEndpointRouteBuilder endpoints)
+        /// <summary>Maps the endpoint that lists a user's claims.</summary>
+        /// <param name="authorizationPolicy">
+        /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
+        /// Authorization on a parent group still applies in addition.
+        /// </param>
+        public static IEndpointRouteBuilder MapUserClaimGetApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TUser : class {
-            var routeGroup = endpoints.MapGroup("");
+            var routeGroup = endpoints.MapGroup("").RequireAdministratorOrPolicy(authorizationPolicy);
 
             routeGroup.MapGet("{userId}/claim", async Task<IResult> ([FromRoute] string userId, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken) => {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -34,9 +39,14 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             return endpoints;
         }
         
-        public static IEndpointRouteBuilder MapUserClaimManageApi<TUser>(this IEndpointRouteBuilder endpoints)
+        /// <summary>Maps the endpoints that add and remove a user's claims.</summary>
+        /// <param name="authorizationPolicy">
+        /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
+        /// Authorization on a parent group still applies in addition.
+        /// </param>
+        public static IEndpointRouteBuilder MapUserClaimManageApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TUser : class {
-            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
 
             routeGroup.MapPost("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!IsValidClaim(claim))

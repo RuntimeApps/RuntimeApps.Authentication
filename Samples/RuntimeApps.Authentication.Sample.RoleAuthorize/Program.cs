@@ -62,7 +62,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     })
     .AddValidators();
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => {
+    options.AddPolicy(RoleConsts.ViewUsersPolicy, policy => policy.RequireRole(RoleConsts.UserViewRole, RoleConsts.UserManagerRole));
+    options.AddPolicy(RoleConsts.ManageUsersPolicy, policy => policy.RequireRole(RoleConsts.UserManagerRole));
+});
 
 builder.Services.AddControllers()
     .AddJsonOptions(option => {
@@ -108,19 +111,16 @@ app.MapGroup("api/account")
 
 app.MapGroup("api/user")
     .WithTags("User View")
-    .RequireAuthorization(config => config.RequireRole(RoleConsts.UserViewRole, RoleConsts.UserManagerRole))
-    .MapUserGetApi<IdentityUser<int>, IdentityUserDto<int>>();
+    .MapUserGetApi<IdentityUser<int>, IdentityUserDto<int>>(RoleConsts.ViewUsersPolicy);
 
 app.MapGroup("api/role")
     .WithTags("Role View")
-    .RequireAuthorization(config => config.RequireRole(RoleConsts.UserViewRole, RoleConsts.UserManagerRole))
-    .MapRoleGetApi<IdentityRole<int>>();
+    .MapRoleGetApi<IdentityRole<int>>(RoleConsts.ViewUsersPolicy);
 
 app.MapGroup("api/user")
     .WithTags("User Manage")
-    .RequireAuthorization(config => config.RequireRole(RoleConsts.UserManagerRole))
-    .MapUserRoleGetApi<IdentityUser<int>>()
-    .MapUserRoleManageApi<IdentityUser<int>>();
+    .MapUserRoleGetApi<IdentityUser<int>>(RoleConsts.ManageUsersPolicy)
+    .MapUserRoleManageApi<IdentityUser<int>>(RoleConsts.ManageUsersPolicy);
 
 app.MapControllerRoute(
     name: "default",
