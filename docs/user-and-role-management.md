@@ -29,7 +29,7 @@ The feature is a set of independent `Map*` extension methods. Map only the ones 
 | `MapRoleClaimGetApi<TRole>` | Read a role's claims. | Role `Administrator` or your named policy |
 | `MapRoleClaimManageApi<TRole>` | Add and remove role claims. | Role `Administrator` or your named policy |
 | `MapUserRoleGetApi<TUser>` | Read a user's roles. | Role `Administrator` or your named policy |
-| `MapUserRoleManageApi<TUser>` | Add and remove a user's roles. | Role `Administrator` or your named policy |
+| `MapUserRoleManageApi<TUser, TRole>` | Add and remove a user's roles. | Role `Administrator` or your named policy |
 | `MapUserClaimGetApi<TUser>` | Read a user's claims. | Role `Administrator` or your named policy |
 | `MapUserClaimManageApi<TUser>` | Add and remove a user's claims, singly or in bulk. | Role `Administrator` or your named policy |
 | `MapAdminUserApi<TUser, TUserDto, TKey>` | Create a user without sign-in; reset two-factor; end all sessions. | Role `Administrator` or your named policy |
@@ -65,7 +65,7 @@ app.MapGroup("api/role")
 
 app.MapGroup("api/user")
     .MapUserRoleGetApi<IdentityUser<int>>("UserManager")
-    .MapUserRoleManageApi<IdentityUser<int>>("UserManager");
+    .MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>("UserManager");
 ```
 
 A claim-based variant is in the `ClaimAuthorize` sample, which builds policies with `policy.RequireClaim(type, values)` and maps the user, role, role-claim and user-claim endpoints each behind its own policy.
@@ -126,12 +126,12 @@ The role endpoints read and write the **role entity** (`TRole`) itself, not a DT
 | Endpoint | Description | Responses |
 | --- | --- | --- |
 | `GET {userId}/Role` | List a user's role names. | 200 `string[]`; 404 |
-| `POST {userId}/Role` | Add several roles. Body `{ "roles": ["A", "B"] }`. | 200; 400 `InvalidRoles`; 404 |
+| `POST {userId}/Role` | Add several roles. Body `{ "roles": ["A", "B"] }`. Every role must exist; nothing is assigned otherwise. | 200; 400 `InvalidRoles`; 404 |
 | `DELETE {userId}/Role` | Remove several roles. Same body. | 200; 400 `InvalidRoles`; 404 |
-| `POST {userId}/Role/{roleName}` | Add one role. | 200; 400; 404 |
+| `POST {userId}/Role/{roleName}` | Add one role. The role must exist. | 200; 400 `InvalidRoles`; 404 |
 | `DELETE {userId}/Role/{roleName}` | Remove one role. | 200; 400; 404 |
 
-The bulk body needs at least one role and every name must be non-blank. 400 also covers Identity refusing the change, such as removing a role the user does not have. Adding a role that does not exist in the role store is not checked by the endpoint; what happens depends on the Identity store behind `IUserRoleManager`. Create roles first, and validate names in your own client or a custom manager if you need a guaranteed 400.
+The bulk body needs at least one role and every name must be non-blank. 400 also covers Identity refusing the change, such as removing a role the user does not have. Both add endpoints first check, through `IRoleManager<TRole>`, that every named role exists (`RoleExistsAsync`, which uses Identity's name normalization). If one does not, the answer is `400` `InvalidRoles` with the generic message "One or more of the roles do not exist.", and nothing is assigned, so a typo in a bulk request cannot cause a partial assignment or an Identity store exception. The check comes after the `404` for an unknown user. A role deleted between the check and the write still fails in the store. Create roles first (see the role endpoints).
 
 ### User claims (`MapUserClaimGetApi`, `MapUserClaimManageApi`)
 

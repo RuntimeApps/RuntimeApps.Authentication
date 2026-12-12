@@ -120,7 +120,7 @@ app.MapGroup("api/role")
 app.MapGroup("api/user")
     .WithTags("User Manage")
     .MapUserRoleGetApi<IdentityUser<int>>(RoleConsts.ManageUsersPolicy)
-    .MapUserRoleManageApi<IdentityUser<int>>(RoleConsts.ManageUsersPolicy);
+    .MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(RoleConsts.ManageUsersPolicy);
 
 app.MapControllerRoute(
     name: "default",

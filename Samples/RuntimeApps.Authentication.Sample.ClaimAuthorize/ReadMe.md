@@ -35,7 +35,7 @@ app.MapGroup("api/user")
     .MapUserClaimGetApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy)
     .MapUserClaimManageApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy)
     .MapUserRoleGetApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy)
-    .MapUserRoleManageApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy);
+    .MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(PolicyConsts.ManageUserRolePolicy);
 
 app.MapGroup("api/role")
     .WithTags("Role Claim")

@@ -32,7 +32,7 @@ public sealed class UserAndRoleEndpointAuthorizationTest {
             case "user-claim-get": builder.MapUserClaimGetApi<IdentityUser<int>>(policy); break;
             case "user-claim-manage": builder.MapUserClaimManageApi<IdentityUser<int>>(policy); break;
             case "user-role-get": builder.MapUserRoleGetApi<IdentityUser<int>>(policy); break;
-            case "user-role-manage": builder.MapUserRoleManageApi<IdentityUser<int>>(policy); break;
+            case "user-role-manage": builder.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(policy); break;
             case "role-get": builder.MapRoleGetApi<IdentityRole<int>>(policy); break;
             case "role-manage": builder.MapRoleManageApi<IdentityRole<int>>(policy); break;
             case "role-claim-get": builder.MapRoleClaimGetApi<IdentityRole<int>>(policy); break;
