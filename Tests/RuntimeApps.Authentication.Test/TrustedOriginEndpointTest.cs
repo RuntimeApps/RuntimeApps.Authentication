@@ -133,6 +133,7 @@ public sealed class TrustedOriginEndpointTest {
         services.AddSingleton(account.Object);
         services.AddSingleton(users.Object);
         services.AddSingleton(Mock.Of<IUserRoleManager<IdentityUser<int>>>());
+        services.AddSingleton(Mock.Of<IRoleManager<IdentityRole<int>>>());
         services.AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, TestUserDto>>());
         if(cookieMode)
             new RuntimeAppsAuthenticationBuilder<IdentityUser<int>, IdentityRole<int>, int>(new AuthenticationBuilder(services))
@@ -141,7 +142,7 @@ public sealed class TrustedOriginEndpointTest {
         var host = new Host(services.BuildServiceProvider(), account, users);
         host.Routes.MapAuthenticationApi<IdentityUser<int>, TestUserDto, int>();
         host.Routes.MapUserRoleGetApi<IdentityUser<int>>();
-        host.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        host.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
         return host;
     }
 

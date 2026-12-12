@@ -92,9 +92,9 @@ A runnable version is in the [basic sample](../Samples/RuntimeApps.Authenticatio
 2. If `ValidatePasswordBeforeAccountLookup` is on (default), runs the password validators **first**. Otherwise a weak password would be rejected for a new address but accepted for a registered one, which would reveal which addresses exist.
 3. Looks up the email.
    - **A confirmed account exists:** nothing is created or sent. The caller gets the standard `202` with a random handle that will never verify.
-   - **An unconfirmed account exists:** it is reused as is (see the [security note](#security-notes)). A new code is started for it.
+   - **An unconfirmed account exists:** it is reused. A new code is started for it, which invalidates the earlier ones. Only after the new request exists, the account takes **this** submission's password hash and security stamp, user name and phone number (see the [security note](#security-notes)). If the hourly send limit is hit, the account is left exactly as it was.
    - **No account:** a user is created with `EmailConfirmed = false` and the `UserRegistered` event is published (for created accounts only, so the events do not reveal existing addresses).
-4. Starts a `Registration` verification to the email address. If the hourly send limit is hit, the standard `202` is returned and nothing is sent.
+4. Starts a `Registration` verification to the email address. If the hourly send limit is hit, the standard `202` is returned and nothing is sent. If the account is changed or confirmed by someone else while this call runs, or the sender fails, the caller also gets the standard `202` with a handle that never verifies.
 5. Returns `202` with `RegistrationVerificationResponse` (`message`, `verificationHandle`, `expiresAt`).
 
 A duplicate-email or duplicate-user-name error from Identity (a race with another registration) is also answered with the standard `202`.
@@ -112,7 +112,7 @@ All three are anonymous.
 
 | Method and path | Mapped by | Purpose |
 | --- | --- | --- |
-| `POST register` | `MapRegistrationApi` | Create (or reuse) the pending account and send a code. |
+| `POST register` | `MapRegistrationApi` | Create (or reuse and refresh) the pending account and send a code. |
 | `POST register/verify` | `MapVerificationApi` | Confirm the email with the code and sign the user in. |
 | `POST register/resend` | `MapVerificationApi` | Send a fresh code. |
 
@@ -197,10 +197,10 @@ Register replacements before the library's `Add*` call. See [Extensibility](exte
 
 ## Security notes
 
-- **Pre-registration of an address (read this).** If an address has an account that is **not yet confirmed**, `register` reuses it and **does not change its password or data**. Consider an attacker who registers `victim@example.com` with a password the attacker chose and never confirms. Later the real owner registers with the same address, receives the code, and confirms. The account is now confirmed, **and the attacker's password still works**. The attacker can sign in to an account that the victim believes is theirs. Mitigations you can apply today: keep the accounts' contents empty until confirmation, and delete unconfirmed accounts after a short time (the library has no cleanup for them). This is a known issue and is tracked in the project's issue list. Do not treat the behavior as final.
+- **Pre-registration of an address.** An address can have an account that is **not yet confirmed**, created by someone who does not own the mailbox. Each `register` for that address starts a new verification, which invalidates the codes sent before it, and then replaces the account's password hash and security stamp, user name and phone number with the latest submission. Whoever confirms the address therefore holds the password they submitted last, and a password that an earlier caller chose no longer works. The write that replaces the data is conditional on the account being unchanged (Identity's concurrency stamp, which the EF store enforces), so two overlapping registrations cannot both write; the loser receives the standard `202` with a handle that never verifies. **A custom user store must enforce the concurrency stamp** for this guarantee to hold. Unconfirmed accounts that an earlier version created keep their old password until someone registers the address again, so delete such accounts when you upgrade. The library still has no cleanup for accounts that never confirm.
 - **No cross-site check on `register/verify`.** The origin check that protects `login` in cookie mode does not run on the anonymous registration endpoints. In cookie mode, `register/verify` establishes a session, so a page on another site could submit a handle and code that the attacker holds and sign the visitor in to the attacker's account. The attacker needs a code for an address they control, which they can obtain. This is a known issue and is tracked. Until it is changed, prefer a bearer-token client for registration, or require the verify call to come from your own origin at the proxy. See [Cookie sessions](cookie-sessions.md) and [Security](security.md).
 - **No enumeration.** Status, body shape and handle format of the confirmed and unknown cases are made alike (with the password-first validation). The new-address path does more work (it creates an account and sends mail), so response **time** can differ. Rate limiting reduces what a caller can learn from it. Sends to a confirmed address are not made at all.
-- **A failing sender is visible.** The service does not catch exceptions from your sender. If your mail provider is down, a new address produces a server error while a confirmed address still gets `202`. Catch and log in your own sender if that matters, and monitor it.
+- **A failing sender is not visible to the caller.** If starting the verification or sending the message throws (other than a cancelled request), the service logs the error (without the code or the address) and answers the standard `202` with a handle that never verifies, the same as for a confirmed address. The caller never learns that delivery failed, so **monitor the error log** for `Registration verification could not be started or delivered.` and alert on it. A pending account keeps its data when this happens, because no code was delivered for the failed request.
 - **Brute force.** One request locks after `MaximumFailedAttempts` wrong codes. Add [rate limiting](rate-limiting.md) for `register` (it hashes a password and sends mail) and for the verify and resend endpoints.
 - **Unconfirmed accounts accumulate.** Nothing removes accounts that never confirm. Schedule your own cleanup, and treat unconfirmed addresses as unowned.
 - **Never put codes in logs.** See [Verification](verification.md#security-notes).

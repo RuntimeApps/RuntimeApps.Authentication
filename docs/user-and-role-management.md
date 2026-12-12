@@ -2,7 +2,7 @@
 
 Endpoints for administrators and back-office tools: look up users, manage roles, assign roles and claims to users, manage role claims, and create users on someone's behalf.
 
-> **These endpoints are not protected by the library.** Apart from `MapAdminUserApi`, none of the user and role endpoints requires authentication or authorization on its own. You must put every group behind `RequireAuthorization(...)`. Mapped without it, anyone on the internet can read users and roles and grant themselves any role or claim. See [Security notes](#security-notes).
+> **These endpoints require the `Administrator` role by default.** Every `Map*` method here protects its endpoints with the role `Administrator`, or with the policy whose name you pass as `authorizationPolicy`. Authorization on a parent group is applied in addition, so a group that requires another policy needs that policy passed to the method instead. See [Security notes](#security-notes).
 
 ## Contents
 
@@ -19,19 +19,19 @@ Endpoints for administrators and back-office tools: look up users, manage roles,
 
 ## Overview
 
-The feature is a set of independent `Map*` extension methods. Map only the ones you need, each on its own route group, each with its own authorization.
+The feature is a set of independent `Map*` extension methods. Map only the ones you need, each on its own route group. Each method takes an optional `authorizationPolicy`; without it the caller must be in the role `Administrator`.
 
 | Method | Purpose | Built-in authorization |
 | --- | --- | --- |
-| `MapUserGetApi<TUser, TUserDto>` | Find a user by id or user name. | None |
-| `MapRoleGetApi<TRole>` | List roles; find a role by id or name. | None |
-| `MapRoleManageApi<TRole>` | Create, update and delete roles. | None |
-| `MapRoleClaimGetApi<TRole>` | Read a role's claims. | None |
-| `MapRoleClaimManageApi<TRole>` | Add and remove role claims. | None |
-| `MapUserRoleGetApi<TUser>` | Read a user's roles. | None |
-| `MapUserRoleManageApi<TUser>` | Add and remove a user's roles. | None |
-| `MapUserClaimGetApi<TUser>` | Read a user's claims. | None |
-| `MapUserClaimManageApi<TUser>` | Add and remove a user's claims, singly or in bulk. | None |
+| `MapUserGetApi<TUser, TUserDto>` | Find a user by id or user name. | Role `Administrator` or your named policy |
+| `MapRoleGetApi<TRole>` | List roles; find a role by id or name. | Role `Administrator` or your named policy |
+| `MapRoleManageApi<TRole>` | Create, update and delete roles. | Role `Administrator` or your named policy |
+| `MapRoleClaimGetApi<TRole>` | Read a role's claims. | Role `Administrator` or your named policy |
+| `MapRoleClaimManageApi<TRole>` | Add and remove role claims. | Role `Administrator` or your named policy |
+| `MapUserRoleGetApi<TUser>` | Read a user's roles. | Role `Administrator` or your named policy |
+| `MapUserRoleManageApi<TUser, TRole>` | Add and remove a user's roles. | Role `Administrator` or your named policy |
+| `MapUserClaimGetApi<TUser>` | Read a user's claims. | Role `Administrator` or your named policy |
+| `MapUserClaimManageApi<TUser>` | Add and remove a user's claims, singly or in bulk. | Role `Administrator` or your named policy |
 | `MapAdminUserApi<TUser, TUserDto, TKey>` | Create a user without sign-in; reset two-factor; end all sessions. | Role `Administrator` or your named policy |
 
 The `Get` and `Manage` split lets you give read-only staff a view policy and keep changes behind a stricter one.
@@ -47,7 +47,7 @@ The `Get` and `Manage` split lets you give read-only staff a view policy and kee
 
 ## Quick start
 
-Define the authorization you want and map each group behind it. This follows the role-based sample:
+With no further setup, the endpoints accept callers in the role `Administrator`. To let other roles or claims use them, define a named policy and pass it to the method. This follows the role-based sample:
 
 ```csharp
 builder.Services.AddAuthorization(options => {
@@ -58,17 +58,14 @@ builder.Services.AddAuthorization(options => {
 // ...
 
 app.MapGroup("api/user")
-    .RequireAuthorization("UserViewer")
-    .MapUserGetApi<IdentityUser<int>, IdentityUserDto<int>>();
+    .MapUserGetApi<IdentityUser<int>, IdentityUserDto<int>>("UserViewer");
 
 app.MapGroup("api/role")
-    .RequireAuthorization("UserViewer")
-    .MapRoleGetApi<IdentityRole<int>>();
+    .MapRoleGetApi<IdentityRole<int>>("UserViewer");
 
 app.MapGroup("api/user")
-    .RequireAuthorization("UserManager")
-    .MapUserRoleGetApi<IdentityUser<int>>()
-    .MapUserRoleManageApi<IdentityUser<int>>();
+    .MapUserRoleGetApi<IdentityUser<int>>("UserManager")
+    .MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>("UserManager");
 ```
 
 A claim-based variant is in the `ClaimAuthorize` sample, which builds policies with `policy.RequireClaim(type, values)` and maps the user, role, role-claim and user-claim endpoints each behind its own policy.
@@ -129,12 +126,12 @@ The role endpoints read and write the **role entity** (`TRole`) itself, not a DT
 | Endpoint | Description | Responses |
 | --- | --- | --- |
 | `GET {userId}/Role` | List a user's role names. | 200 `string[]`; 404 |
-| `POST {userId}/Role` | Add several roles. Body `{ "roles": ["A", "B"] }`. | 200; 400 `InvalidRoles`; 404 |
+| `POST {userId}/Role` | Add several roles. Body `{ "roles": ["A", "B"] }`. Every role must exist; nothing is assigned otherwise. | 200; 400 `InvalidRoles`; 404 |
 | `DELETE {userId}/Role` | Remove several roles. Same body. | 200; 400 `InvalidRoles`; 404 |
-| `POST {userId}/Role/{roleName}` | Add one role. | 200; 400; 404 |
+| `POST {userId}/Role/{roleName}` | Add one role. The role must exist. | 200; 400 `InvalidRoles`; 404 |
 | `DELETE {userId}/Role/{roleName}` | Remove one role. | 200; 400; 404 |
 
-The bulk body needs at least one role and every name must be non-blank. 400 also covers Identity refusing the change, such as removing a role the user does not have. Adding a role that does not exist in the role store is not checked by the endpoint; what happens depends on the Identity store behind `IUserRoleManager`. Create roles first, and validate names in your own client or a custom manager if you need a guaranteed 400.
+The bulk body needs at least one role and every name must be non-blank. 400 also covers Identity refusing the change, such as removing a role the user does not have. Both add endpoints first check, through `IRoleManager<TRole>`, that every named role exists (`RoleExistsAsync`, which uses Identity's name normalization). If one does not, the answer is `400` `InvalidRoles` with the generic message "One or more of the roles do not exist.", and nothing is assigned, so a typo in a bulk request cannot cause a partial assignment or an Identity store exception. The check comes after the `404` for an unknown user. A role deleted between the check and the write still fails in the store. Create roles first (see the role endpoints).
 
 ### User claims (`MapUserClaimGetApi`, `MapUserClaimManageApi`)
 
@@ -169,7 +166,7 @@ Creating a user:
 ## Notes for frontend developers
 
 - A change to a user's roles or claims ends that user's current **access tokens**. Their next call fails with 401; the client should refresh (refresh tokens are not revoked by a role or claim change) and the new token carries the new roles and claims. Whether the change takes effect immediately depends on `ISessionRevocationService` being registered; see [Security notes](#security-notes).
-- Role-claim changes and role create, update and delete do **not** invalidate tokens. Users holding the role keep their old role claims until their access token expires.
+- Role-claim changes and role create, update and delete do **not** invalidate tokens. Users holding the role keep their old role and role-claim data until their access token expires, so a removed permission can keep working for up to one access token lifetime, and an added one appears only after the token is reissued. See [session revocation](account-status-and-session-revocation.md#session-revocation).
 - `404` on a `{userId}` route means the user does not exist. Do not use it to probe for accounts from a public client; these endpoints are for administrative tools only.
 - In cookie mode, send the `Origin` header on every `POST`, `PUT` and `DELETE`; a missing or untrusted origin returns 403 `forbidden_origin`. Browsers do this automatically for cross-origin and form requests; other HTTP clients must add it. See [cookie sessions](cookie-sessions.md).
 - The role endpoints speak in role entities. Treat `normalizedName` and `concurrencyStamp` as server-owned: send what you received from a `GET` when you `PUT`.
@@ -180,8 +177,8 @@ This feature has no options class. Its behavior is controlled where you map it:
 
 | Setting | Effect |
 | --- | --- |
-| `RequireAuthorization(...)` on each group | **Required for safety.** Decides who may call the group. |
-| `authorizationPolicy` of `MapAdminUserApi` | Named policy instead of the role `Administrator`. |
+| `authorizationPolicy` of each `Map*` method | Named policy instead of the role `Administrator`. |
+| `RequireAuthorization(...)` on a parent group | Applies **in addition** to the method's own rule. |
 | `mapTwoFactorReset: false` | Leaves out the administrator two-factor reset. |
 | `mapSessionRevocation: false` | Leaves out the administrator session endpoint. |
 | Registering `ISessionRevocationService<TUser>` | Role and user-claim changes invalidate the target's access tokens. |
@@ -206,10 +203,10 @@ All of them resolve to the same scoped instances as described in [identity integ
 
 ## Security notes
 
-1. **No built-in authorization (high).** `MapUserGetApi`, `MapRoleGetApi`, `MapRoleManageApi`, `MapRoleClaimGetApi/ManageApi`, `MapUserRoleGetApi/ManageApi` and `MapUserClaimGetApi/ManageApi` map plain endpoints. Without `RequireAuthorization` an anonymous caller can read every user and role, and can grant any role or claim to any user, including themselves: a full privilege escalation. Always map them on a group that requires authorization, and prefer one group per policy as in the samples. Only `MapAdminUserApi` and the admin sub-endpoints are protected by default.
+1. **Protected by default (changed from earlier builds).** All of these methods require the role `Administrator` unless you pass a policy name. Earlier builds mapped plain endpoints and relied on you to add `RequireAuthorization`; a group that did so with another role or policy now needs that policy passed to the method, because the group's authorization and the method's both apply. A group that had no authorization at all is now closed to everyone but administrators. Whatever you pass decides who can read every user and role and who can grant any role or claim, including to themselves, so keep it as narrow as the role it protects.
 2. **Prefer a separate, narrow policy for manage groups.** Anyone who may assign roles or claims can give themselves `Administrator`. Treat the right to call a manage endpoint as equivalent to full administrator rights, and keep the policy as small as the role it protects.
 3. **Roles and claims are authorization data.** If your policies read a claim such as `permission=users.write`, then `POST {userId}/claim` is an authorization-bypass tool for whoever can call it.
-4. **Role-claim and role changes do not end sessions.** Only user role and user claim changes invalidate access tokens. After changing a role's claims, deleting a role, or updating a role, existing tokens keep the old authorization until they expire. Keep access token lifetimes short, or revoke affected users with `DELETE admin/users/{userId}/sessions`.
+4. **Role-claim and role changes do not end sessions (documented limitation).** Only user role and user claim changes invalidate access tokens. After changing a role's claims, deleting a role, or updating a role, existing tokens keep the old authorization until they expire, so revoking a permission from a role is not immediate. Keep access token lifetimes short. For a change that must take effect at once, invalidate the affected users yourself with `InvalidateAccessTokensAsync`, or end their sessions with `DELETE admin/users/{userId}/sessions`. See [Account status and session revocation](account-status-and-session-revocation.md).
 5. **Revocation is optional.** Without `ISessionRevocationService<TUser>`, role and user-claim changes apply to new tokens only. In cookie mode the stamp validation described in [cookie sessions](cookie-sessions.md) still applies only where you registered it.
 6. **Role entities are exposed directly.** `GET` role and `POST`/`PUT /` use `TRole` itself. With a custom role type, every public property is both readable and writable through these endpoints (over-posting). Wrap the endpoints in your own DTO-based endpoints, or use only the claim and user-role endpoints, if your role type carries anything you do not want clients to set.
 7. **Lookups reveal existence.** 200 versus 404 on user lookups tells the caller whether a user exists. That is acceptable for authorized staff, and a reason never to map these endpoints on a public group. The data returned is whatever your `IUserMapper` produces; review it so that it carries no secrets.

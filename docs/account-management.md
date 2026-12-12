@@ -19,7 +19,7 @@ Endpoints for the signed-in user to read and maintain their own account: view th
 
 ## Overview
 
-`MapAccountManagementApi` maps one group of endpoints for the current user. The core set is always mapped:
+`MapAccountManagementApi` maps one group of endpoints for the current user. The core set is mapped by default; the two password endpoints can be left out (see [Configuration](#configuration)):
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -145,16 +145,18 @@ The two-factor endpoints share the rate limit policy `TwoFactorManagement`.
 - A `400` on `password/change` does not say whether the current or the new password was the problem in a way you should rely on. Show the returned error messages. Wrong current passwords are rate limited, so do not retry automatically.
 - Read the password rules from the `400` errors. The server is authoritative.
 - Use `GET /` to build the account screen and to decide which sections to show. Use `GET logins` (external logins) and `GET two-factor` (two-factor) for those sections. A `404` on those routes means the feature is not registered on this server, so hide the section.
-- An account with no password (provider-only) must see "Set a password" (`POST password`) instead of "Change password".
+- An account with no password (provider-only) must see "Set a password" (`POST password`) instead of "Change password". If the server was mapped with `mapAddPassword: false` or `mapChangePassword: false`, the matching endpoint answers `404`; hide that action in your UI.
 - Sensitive actions (linking a login, setting up or turning off two-factor, changing the email) ask for [re-authentication](#re-authentication). Show a password prompt, or a provider sign-in for users without a password.
 - In cookie mode the browser sends the cookie automatically. Make these calls from your own site's origin so the [origin check](cookie-sessions.md) passes.
 
 ## Configuration
 
-Account management has no options of its own. These affect it:
+Account management has no options class. Two parameters of the mapping method decide which password endpoints exist, and these other settings affect it:
 
 | Setting | Effect |
 | --- | --- |
+| `mapChangePassword` (default `true`) | `false` leaves out `POST password/change`. The endpoint is then absent and answers `404`. |
+| `mapAddPassword` (default `true`) | `false` leaves out `POST password`. Use it when accounts must sign in only through an external provider, or when you want your own check in front of it (see the security notes). The endpoint is then absent and answers `404`. |
 | Identity password options (`AddValidators(options => options.Password...)`) | Rules for the new password. See [Identity integration](identity-integration.md). |
 | [Rate limiting](rate-limiting.md) policies `ChangePassword`, `LinkExternalLogin`, `TwoFactorManagement` | Limits for the sensitive actions. |
 | A registered `ISessionRevocationService` | Whether and how sessions end. See [Account status and session revocation](account-status-and-session-revocation.md). |
@@ -189,7 +191,7 @@ Replace a service by registering it before the library's call. See [Extensibilit
 
 ## Security notes
 
-- **Adding a password needs no re-authentication, by design.** `POST password` requires only a signed-in session, the same as the other endpoints of this group that do not change a credential someone already has. A holder of a valid session of a provider-only account can therefore give the account a password. Keep this in mind when you decide how long sessions live and who can hold one: a stolen session of such an account can be turned into a lasting password login. Adding a password ends every session, so the original owner is signed out and will notice. If your application needs a stricter rule, put your own check in front of the endpoint or do not map this group for provider-only users. Changing a password with `POST password/change` is different: it needs the current password.
+- **Adding a password needs no re-authentication, by design.** `POST password` requires only a signed-in session, the same as the other endpoints of this group that do not change a credential someone already has. A holder of a valid session of a provider-only account can therefore give the account a password. Keep this in mind when you decide how long sessions live and who can hold one: a stolen session of such an account can be turned into a lasting password login. Adding a password ends every session, so the original owner is signed out and will notice. If your application needs a stricter rule, map the group with `mapAddPassword: false` and provide your own endpoint with the check you need. Changing a password with `POST password/change` is different: it needs the current password.
 - **Password change ends all sessions,** which is the right default after a credential change, and it also helps when a session was stolen.
 - **`403` versus `401`.** A signed-in user who is not allowed gets `403`. An unknown user in a valid token gets `401`.
 - **Rate limits matter.** The change endpoint's wrong-password count is **not** part of Identity lockout, so keep the `ChangePassword` limit enabled. Without [rate limiting](rate-limiting.md) a stolen session can guess the current password without a bound.

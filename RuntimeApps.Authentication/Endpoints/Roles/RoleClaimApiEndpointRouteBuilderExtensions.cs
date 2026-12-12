@@ -9,9 +9,14 @@ using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Endpoints.Roles {
     public static class RoleClaimApiEndpointRouteBuilderExtensions {
-        public static IEndpointRouteBuilder MapRoleClaimGetApi<TRole>(this IEndpointRouteBuilder endpoints)
+        /// <summary>Maps the endpoint that lists a role's claims.</summary>
+        /// <param name="authorizationPolicy">
+        /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
+        /// Authorization on a parent group still applies in addition.
+        /// </param>
+        public static IEndpointRouteBuilder MapRoleClaimGetApi<TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TRole : class {
-            var routeGroup = endpoints.MapGroup("");
+            var routeGroup = endpoints.MapGroup("").RequireAdministratorOrPolicy(authorizationPolicy);
 
             routeGroup.MapGet("{roleId}/Claim", async Task<IResult> ([FromRoute] string roleId, IRoleManager<TRole> roleManager, CancellationToken cancellationToken) => {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -28,9 +33,14 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
             return endpoints;
         }
 
-        public static IEndpointRouteBuilder MapRoleClaimManageApi<TRole>(this IEndpointRouteBuilder endpoints)
+        /// <summary>Maps the endpoints that add and remove a role's claims.</summary>
+        /// <param name="authorizationPolicy">
+        /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
+        /// Authorization on a parent group still applies in addition.
+        /// </param>
+        public static IEndpointRouteBuilder MapRoleClaimManageApi<TRole>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TRole : class {
-            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
 
             routeGroup.MapPost("{roleId}/Claim", async Task<IResult> ([FromRoute] string roleId, [FromBody] ClaimDto claim, IRoleManager<TRole> roleManager, CancellationToken cancellationToken) => {
                 if(!IsValidClaim(claim))

@@ -81,7 +81,7 @@ The older samples were written for earlier versions of the library. They are kep
 - **Secrets.** Samples read the signing key and passwords from configuration. Keep real values in a secret store, not in `appsettings.json`.
 - **Database creation.** `EnsureCreated` is for demos. Use EF Core migrations in a real application. See [Entity Framework Core](entity-framework.md).
 - **Seeded users.** Samples create demo users and roles (for example an administrator). Do not seed fixed credentials in production.
-- **Authorization.** The user and role endpoints are not protected by the library. The role and claim samples show the pattern; always apply `RequireAuthorization` to those groups. See [User and role management](user-and-role-management.md#security-notes).
+- **Authorization.** The user and role endpoints require the `Administrator` role unless you pass a policy name. The role and claim samples register named policies and pass them to the endpoints. See [User and role management](user-and-role-management.md#security-notes).
 - **Email.** Console output replaces email in most samples. Verification codes are secrets; do not log them in production.
 - **Rate limiting, events and trusted origins** are off or minimal in some samples. Turn on what your deployment needs: [Rate limiting](rate-limiting.md), [Authentication events](authentication-events.md), [Cookie sessions](cookie-sessions.md).
 

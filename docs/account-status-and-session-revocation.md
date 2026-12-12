@@ -166,6 +166,12 @@ Both throw `InvalidOperationException` if the stamp cannot be rotated, so a sile
 
 Roles and claims changed **outside** the library's endpoints (directly through `UserManager`, SQL, an import) do not invalidate tokens. Call `InvalidateAccessTokensAsync` yourself.
 
+Changes to **roles themselves** are not tied to a user, so the library does not end any session for them: creating, updating or deleting a role, and adding or removing a **role claim** through the role and role-claim endpoints. Users who hold the role keep the old role and role-claim data in their access tokens until those tokens expire (or until the user's stamp changes for another reason). This is a documented limitation, not a bug. To close the gap:
+
+- keep access token lifetimes short ([JWT](jwt.md));
+- for a change that must apply at once (removing a sensitive permission, deleting a role), find the users who hold the role and call `InvalidateAccessTokensAsync(user, reason, ct)` for each, or `DELETE admin/users/{userId}/sessions` to end all of a user's sessions;
+- treat role and role-claim endpoints as administrator-only, since a permission that is *added* to a role takes effect for existing tokens only after they are reissued.
+
 ## Endpoints
 
 | Method and path | Who | Purpose |

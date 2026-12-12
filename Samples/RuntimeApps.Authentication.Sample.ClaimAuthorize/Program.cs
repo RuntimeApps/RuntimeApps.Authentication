@@ -114,28 +114,24 @@ app.MapGroup("api/account")
 
 app.MapGroup("api/user")
     .WithTags("User View")
-    .RequireAuthorization(PolicyConsts.ViewUserPolicy)
-    .MapUserGetApi<IdentityUser<int>, IdentityUserDto<int>>();
+    .MapUserGetApi<IdentityUser<int>, IdentityUserDto<int>>(PolicyConsts.ViewUserPolicy);
 
 app.MapGroup("api/user")
     .WithTags("User Manage")
-    .RequireAuthorization(PolicyConsts.ManageUserRolePolicy)
-    .MapUserClaimGetApi<IdentityUser<int>>()
-    .MapUserClaimManageApi<IdentityUser<int>>()
-    .MapUserRoleGetApi<IdentityUser<int>>()
-    .MapUserRoleManageApi<IdentityUser<int>>();
+    .MapUserClaimGetApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy)
+    .MapUserClaimManageApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy)
+    .MapUserRoleGetApi<IdentityUser<int>>(PolicyConsts.ManageUserRolePolicy)
+    .MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(PolicyConsts.ManageUserRolePolicy);
 
 app.MapGroup("api/role")
     .WithTags("Role Claim")
-    .RequireAuthorization(PolicyConsts.ManageRoleClaimPolicy)
-    .MapRoleClaimGetApi<IdentityRole<int>>()
-    .MapRoleClaimManageApi<IdentityRole<int>>();
+    .MapRoleClaimGetApi<IdentityRole<int>>(PolicyConsts.ManageRoleClaimPolicy)
+    .MapRoleClaimManageApi<IdentityRole<int>>(PolicyConsts.ManageRoleClaimPolicy);
 
 app.MapGroup("api/role")
     .WithTags("Role")
-    .RequireAuthorization(PolicyConsts.ManageRolePolicy)
-    .MapRoleGetApi<IdentityRole<int>>()
-    .MapRoleManageApi<IdentityRole<int>>();
+    .MapRoleGetApi<IdentityRole<int>>(PolicyConsts.ManageRolePolicy)
+    .MapRoleManageApi<IdentityRole<int>>(PolicyConsts.ManageRolePolicy);
 
 app.MapGet("api/claim", () => ClaimConsts.GetAllClaimData());
 

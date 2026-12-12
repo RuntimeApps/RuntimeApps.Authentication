@@ -29,6 +29,7 @@ public sealed class SessionInvalidationEndpointTest {
         public Mock<IUserManager<IdentityUser<int>>> Users { get; } = new();
         public Mock<IUserRoleManager<IdentityUser<int>>> Roles { get; } = new();
         public Mock<IUserClaimManager<IdentityUser<int>>> Claims { get; } = new();
+        public Mock<IRoleManager<IdentityRole<int>>> RoleStore { get; } = new();
         public Mock<ISessionRevocationService<IdentityUser<int>>> Revocation { get; } = new();
         public RecordingEventPublisher Events { get; } = new();
         public ServiceProvider Provider { get; }
@@ -36,6 +37,7 @@ public sealed class SessionInvalidationEndpointTest {
 
         public Fixture(bool registerRevocation = true) {
             Users.Setup(u => u.FindByIdAsync("7")).ReturnsAsync(User);
+            RoleStore.Setup(r => r.RoleExistsAsync(It.IsAny<string>())).ReturnsAsync(true);
             Roles.Setup(r => r.AddToRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Success);
             Roles.Setup(r => r.RemoveFromRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Success);
             Claims.Setup(c => c.AddClaimAsync(User, It.IsAny<System.Security.Claims.Claim>())).ReturnsAsync(IdentityResult.Success);
@@ -49,6 +51,7 @@ public sealed class SessionInvalidationEndpointTest {
             services.AddSingleton(Users.Object);
             services.AddSingleton(Roles.Object);
             services.AddSingleton(Claims.Object);
+            services.AddSingleton(RoleStore.Object);
             services.AddSingleton<IAuthenticationEventPublisher>(Events);
             services.AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, AdminDto>>());
             if(registerRevocation)
@@ -188,7 +191,7 @@ public sealed class SessionInvalidationEndpointTest {
     [InlineData("DELETE")]
     public async Task RoleChange_WhenOptedIn_InvalidatesTheUsersAccessTokens(string method) {
         var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
 
         var status = await f.InvokeAsync(f.Find(method, "{userId}/Role/{roleName}"), method, "7", "Editor", cancellationToken: Token);
 
@@ -199,10 +202,74 @@ public sealed class SessionInvalidationEndpointTest {
     }
 
     [Fact]
+    public async Task BulkRoleAssignment_WithAnUnknownRole_Answers400_AndChangesNothing() {
+        var f = new Fixture();
+        f.RoleStore.Setup(r => r.RoleExistsAsync("Ghost")).ReturnsAsync(false);
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
+
+        var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role"), "POST", "7", json: "{\"roles\":[\"Editor\",\"Ghost\"]}", cancellationToken: Token);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        f.Roles.Verify(r => r.AddToRolesAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<IEnumerable<string>>()), Times.Never);
+        f.Roles.Verify(r => r.AddToRoleAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>()), Times.Never);
+        f.Revocation.Verify(r => r.InvalidateAccessTokensAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Empty(f.Events.Events);
+    }
+
+    [Fact]
+    public async Task SingleRoleAssignment_WithAnUnknownRole_Answers400_AndChangesNothing() {
+        var f = new Fixture();
+        f.RoleStore.Setup(r => r.RoleExistsAsync("Ghost")).ReturnsAsync(false);
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
+
+        var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Ghost", cancellationToken: Token);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, status);
+        f.Roles.Verify(r => r.AddToRoleAsync(It.IsAny<IdentityUser<int>>(), It.IsAny<string>()), Times.Never);
+        Assert.Empty(f.Events.Events);
+    }
+
+    [Fact]
+    public async Task BulkRoleAssignment_ChecksEachDistinctRoleOnce_AndAssignsWhenAllExist() {
+        var f = new Fixture();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
+
+        var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role"), "POST", "7", json: "{\"roles\":[\"Editor\",\"Editor\",\"Auditor\"]}", cancellationToken: Token);
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        f.RoleStore.Verify(r => r.RoleExistsAsync("Editor"), Times.Once);
+        f.RoleStore.Verify(r => r.RoleExistsAsync("Auditor"), Times.Once);
+        f.Roles.Verify(r => r.AddToRolesAsync(User, It.IsAny<IEnumerable<string>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RoleAssignment_ForAnUnknownUser_Answers404_BeforeLookingUpRoles() {
+        var f = new Fixture();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
+
+        var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "999", "Ghost", cancellationToken: Token);
+
+        Assert.Equal(StatusCodes.Status404NotFound, status);
+        f.RoleStore.Verify(r => r.RoleExistsAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RoleRemoval_DoesNotRequireTheRoleToExist() {
+        var f = new Fixture();
+        f.RoleStore.Setup(r => r.RoleExistsAsync(It.IsAny<string>())).ReturnsAsync(false);
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
+
+        var status = await f.InvokeAsync(f.Find("DELETE", "{userId}/Role/{roleName}"), "DELETE", "7", "Editor", cancellationToken: Token);
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        f.RoleStore.Verify(r => r.RoleExistsAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public async Task RoleChange_ThatFails_DoesNotInvalidateAnything() {
         var f = new Fixture();
         f.Roles.Setup(r => r.AddToRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "Nope" }));
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
 
         var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
 
@@ -213,7 +280,7 @@ public sealed class SessionInvalidationEndpointTest {
     [Fact]
     public async Task RoleChange_ForAnUnknownUser_Answers404_AndInvalidatesNothing() {
         var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
 
         var status = await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "999", "Editor", cancellationToken: Token);
 
@@ -224,7 +291,7 @@ public sealed class SessionInvalidationEndpointTest {
     [Fact]
     public async Task RoleChanges_PublishRoleAssignedAndRoleRemoved_ForTheTargetUser() {
         var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
 
         await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
         await f.InvokeAsync(f.Find("DELETE", "{userId}/Role/{roleName}"), "DELETE", "7", "Editor", cancellationToken: Token);
@@ -238,7 +305,7 @@ public sealed class SessionInvalidationEndpointTest {
     [Fact]
     public async Task BulkRoleChanges_PublishOneEventPerDistinctRole() {
         var f = new Fixture();
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
 
         await f.InvokeAsync(f.Find("POST", "{userId}/Role"), "POST", "7", json: "{\"roles\":[\"Editor\",\"Editor\",\"Auditor\"]}", cancellationToken: Token);
 
@@ -249,7 +316,7 @@ public sealed class SessionInvalidationEndpointTest {
     public async Task RoleChange_ThatFailsOrTargetsAnUnknownUser_PublishesNothing() {
         var f = new Fixture();
         f.Roles.Setup(r => r.AddToRoleAsync(User, "Editor")).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "Nope" }));
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
 
         await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "7", "Editor", cancellationToken: Token);
         await f.InvokeAsync(f.Find("POST", "{userId}/Role/{roleName}"), "POST", "999", "Editor", cancellationToken: Token);
@@ -292,7 +359,7 @@ public sealed class SessionInvalidationEndpointTest {
     public void NotOptingIn_DoesNotRequireTheRevocationService() {
         var f = new Fixture(registerRevocation: false);
 
-        f.Routes.MapUserRoleManageApi<IdentityUser<int>>();
+        f.Routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
         f.Routes.MapUserClaimManageApi<IdentityUser<int>>();
 
         Assert.True(f.Has("POST", "{userId}/Role/{roleName}"));

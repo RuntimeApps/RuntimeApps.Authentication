@@ -149,19 +149,18 @@ The anonymous registration, registration verification and password-recovery endp
 | Anonymous | None | Login, external login, two-factor login, registration, verification, forgot and reset password, refresh and logout. |
 | Signed in | A valid session | Current account, password change, linked logins, two-factor management, email change, logout of all sessions. |
 | Administrator | The `Administrator` role, or the policy you pass | Everything under `admin/users`: create a user, reset two-factor, end a user's sessions, set a user's email. |
-| **Unprotected by default** | **None, unless you add it** | User lookup, user claims and roles, roles and role claims. |
+| Administrator (user and role management) | The `Administrator` role, or the policy you pass | User lookup, user claims and roles, roles and role claims. |
 
-The last group matters. `MapUserGetApi`, `MapUserClaimGetApi`, `MapUserRoleGetApi`, `MapRoleGetApi`, `MapRoleClaimGetApi` and their `Manage` counterparts do not require authorization themselves. Map them on a route group that you protect:
+`MapUserGetApi`, `MapUserClaimGetApi`, `MapUserRoleGetApi`, `MapRoleGetApi`, `MapRoleClaimGetApi` and their `Manage` counterparts require the `Administrator` role by default. Pass the name of your own policy to open them to other roles or claims:
 
 ```cs
 app.MapGroup("api/users")
-    .RequireAuthorization("Admin")   // your policy or role requirement
-    .MapUserGetApi<IdentityUser, IdentityUserDto>();
+    .MapUserGetApi<IdentityUser, IdentityUserDto>("UserViewer");   // a policy you registered
 ```
 
-Anything you map without `RequireAuthorization` is open to anonymous callers. See [User and role management](user-and-role-management.md).
+Authorization that you add to the parent group applies in addition. See [User and role management](user-and-role-management.md).
 
-For the `admin/users` endpoints, pass your own authorization policy name to the `Map...` method. Without one, the `Administrator` role is required.
+Every user, role and `admin/users` `Map...` method takes an optional policy name. Without one, the `Administrator` role is required.
 
 ## Requests
 
