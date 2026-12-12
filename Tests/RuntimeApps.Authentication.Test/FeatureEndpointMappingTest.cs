@@ -266,14 +266,14 @@ public sealed class FeatureEndpointMappingTest {
     };
 
     private static RouteEndpoint[] PasswordEndpoints(TestHost host) => Endpoints(host).OfType<RouteEndpoint>()
-        .Where(e => e.RoutePattern.RawText is "password" or "password/change").ToArray();
+        .Where(e => e.RoutePattern.RawText?.TrimStart('/') is "password" or "password/change").ToArray();
 
     [Fact]
     public void AccountManagement_MapsBothPasswordEndpoints_ByDefault() {
         using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
         host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>();
 
-        Assert.Equal(["password", "password/change"], PasswordEndpoints(host).Select(e => e.RoutePattern.RawText).Order().ToArray());
+        Assert.Equal(["password", "password/change"], PasswordEndpoints(host).Select(e => e.RoutePattern.RawText.TrimStart('/')).Order().ToArray());
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public sealed class FeatureEndpointMappingTest {
         using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
         host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>(mapChangePassword: false);
 
-        Assert.Equal("password", Assert.Single(PasswordEndpoints(host)).RoutePattern.RawText);
+        Assert.Equal("password", Assert.Single(PasswordEndpoints(host)).RoutePattern.RawText.TrimStart('/'));
         Assert.NotEmpty(Endpoints(host)); // the rest of the group is still mapped
     }
 
@@ -290,7 +290,7 @@ public sealed class FeatureEndpointMappingTest {
         using var host = CreateHost(includeVerificationDependencies: false, includeAccountManagement: true);
         host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>(mapAddPassword: false);
 
-        Assert.Equal("password/change", Assert.Single(PasswordEndpoints(host)).RoutePattern.RawText);
+        Assert.Equal("password/change", Assert.Single(PasswordEndpoints(host)).RoutePattern.RawText.TrimStart('/'));
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public sealed class FeatureEndpointMappingTest {
         host.Endpoints.MapAccountManagementApi<IdentityUser<int>, TestUserDto, int>(mapChangePassword: false, mapAddPassword: false);
 
         Assert.Empty(PasswordEndpoints(host));
-        Assert.Contains(Endpoints(host).OfType<RouteEndpoint>(), e => e.RoutePattern.RawText == "/");
+        Assert.Contains(Endpoints(host).OfType<RouteEndpoint>(), e => string.IsNullOrEmpty(e.RoutePattern.RawText?.TrimStart('/')));
     }
 
     [Fact]

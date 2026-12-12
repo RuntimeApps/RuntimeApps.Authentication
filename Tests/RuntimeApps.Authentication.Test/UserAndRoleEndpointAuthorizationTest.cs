@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.Roles;
+using Moq;
 using RuntimeApps.Authentication.Endpoints.Users;
+using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Test;
 
@@ -25,8 +27,17 @@ public sealed class UserAndRoleEndpointAuthorizationTest {
         "role-get", "role-manage", "role-claim-get", "role-claim-manage"
     };
 
+    // The handlers' parameters are only recognised as services when they are registered, so register the ones they use.
+    private static IServiceProvider Services() => new ServiceCollection()
+        .AddSingleton(Mock.Of<IUserManager<IdentityUser<int>>>())
+        .AddSingleton(Mock.Of<IUserRoleManager<IdentityUser<int>>>())
+        .AddSingleton(Mock.Of<IUserClaimManager<IdentityUser<int>>>())
+        .AddSingleton(Mock.Of<IRoleManager<IdentityRole<int>>>())
+        .AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, UserDto>>())
+        .BuildServiceProvider();
+
     private static Builder Map(string name, string policy) {
-        var builder = new Builder(new ServiceCollection().BuildServiceProvider());
+        var builder = new Builder(Services());
         switch(name) {
             case "user-get": builder.MapUserGetApi<IdentityUser<int>, UserDto>(policy); break;
             case "user-claim-get": builder.MapUserClaimGetApi<IdentityUser<int>>(policy); break;
@@ -81,7 +92,7 @@ public sealed class UserAndRoleEndpointAuthorizationTest {
 
     [Fact]
     public void ParentGroupAuthorization_AppliesInAddition() {
-        var builder = new Builder(new ServiceCollection().BuildServiceProvider());
+        var builder = new Builder(Services());
         builder.MapGroup("api/user").RequireAuthorization("Parent").MapUserRoleGetApi<IdentityUser<int>>("Child");
 
         var policies = Assert.Single(builder.Endpoints).Metadata.GetOrderedMetadata<IAuthorizeData>()
