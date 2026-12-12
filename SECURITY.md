@@ -45,10 +45,10 @@ Out of scope:
 
 The library is open about what it does and does not do. Before you report, check [Security](docs/security.md) and the "Security notes" section of the feature document. Known limitations are described there, among them:
 
-- the user and role management endpoints have no built-in authorization ([User and role management](docs/user-and-role-management.md#security-notes));
+- the user and role management endpoints rely on the `Administrator` role or the policy you pass, so their security is only as strong as that policy ([User and role management](docs/user-and-role-management.md#security-notes));
 - the built-in rate limiter is per process and off by default ([Rate limiting](docs/rate-limiting.md));
 - there are no two-factor recovery codes ([Two-factor authentication](docs/two-factor.md));
-- role claim changes and role changes do not end existing sessions.
+- role claim changes and role changes do not end existing sessions; access tokens keep the old role data until they expire ([Session revocation](docs/account-status-and-session-revocation.md)).
 
 Reports about a documented limitation are still welcome when you can show that the documented behavior is more dangerous than described.
 
