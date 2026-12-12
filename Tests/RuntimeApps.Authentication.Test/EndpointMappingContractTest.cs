@@ -1,0 +1,310 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Moq;
+using RuntimeApps.Authentication.DependencyInjection;
+using RuntimeApps.Authentication.Endpoints.Account;
+using RuntimeApps.Authentication.Endpoints.EmailChange;
+using RuntimeApps.Authentication.Endpoints.PasswordRecovery;
+using RuntimeApps.Authentication.Endpoints.RefreshTokens;
+using RuntimeApps.Authentication.Endpoints.Roles;
+using RuntimeApps.Authentication.Endpoints.Users;
+using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.EmailChange.Contracts;
+using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
+using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
+using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
+using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.Registration.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
+using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+using RuntimeApps.Authentication.Features.Verification.Contracts;
+using RuntimeApps.Authentication.Identity.Contracts;
+
+namespace RuntimeApps.Authentication.Test;
+
+/// <summary>
+/// Records what every Map function exposes, so a change to how endpoints are mapped cannot silently change a route, name,
+/// access rule, origin check, rate limit or declared status code. The application here uses cookie sessions, ASP.NET Core
+/// rate limiting and every optional feature.
+/// </summary>
+public sealed class EndpointMappingContractTest {
+    private const string ownOrigin = "https://api.example.test";
+    private const string untrustedOrigin = "https://evil.example";
+
+    // METHOD route | name | tags | access | origin check | rate limit | declared status codes
+    private static readonly Dictionary<string, string[]> expected = new() {
+        ["authentication"] = [
+            "POST login | Authentication_Login | Authentication | anon | origin | auth-login | 200,202,400,401,429",
+            "POST login/external | Authentication_ExternalLogin | Authentication | anon | origin | auth-external-login | 200,202,400,401,429",
+            "POST login/two-factor | Authentication_LoginTwoFactor | Authentication | anon | origin | auth-two-factor-login | 200,400,401,429",
+            "POST login/two-factor/send | Authentication_SendTwoFactorCode | Authentication | anon | origin | auth-two-factor-send | 204,400,401,429"
+        ],
+        ["registration"] = [
+            "POST register | Registration_Register | Registration | anon | - | auth-register | 202,400,429"
+        ],
+        ["verification"] = [
+            "POST register/verify | Verification_VerifyRegistration | Verification | anon | - | auth-register-verify | 200,400,403,429",
+            "POST register/resend | Verification_ResendRegistration | Verification | anon | - | auth-register-resend | 202,400,429"
+        ],
+        ["admin-user"] = [
+            "POST admin/users | - | - | role:Administrator | origin | - | 200,400,401,403",
+            "DELETE admin/users/{userId}/two-factor | AdminUserTwoFactor_Reset | Administrator APIs | role:Administrator | origin | - | 204,401,403,404",
+            "DELETE admin/users/{userId}/sessions | AdminUserSessions_Revoke | Administrator APIs | role:Administrator | origin | - | 204,401,403,404"
+        ],
+        ["admin-user-create-only"] = [
+            "POST admin/users | - | - | role:Administrator | origin | - | 200,400,401,403"
+        ],
+        ["account"] = [
+            "GET / | AccountManagement_Get | Account management | user | - | - | 200,401,403",
+            "POST password/change | AccountManagement_ChangePassword | Account management | user | origin | auth-password-change | 200,400,401,403,429",
+            "POST password | AccountManagement_AddPassword | Account management | user | origin | - | 200,400,401,403",
+            "GET logins | AccountManagement_ListExternalLogins | Account management | user | - | - | 200,401,403",
+            "POST logins/link | AccountManagement_LinkExternalLogin | Account management | user | origin | auth-external-link | 200,400,401,403,409,429",
+            "POST logins/unlink | AccountManagement_UnlinkExternalLogin | Account management | user | origin | - | 200,400,401,403,409",
+            "GET two-factor | AccountManagement_GetTwoFactor | Account management | user | - | - | 200,401,403",
+            "POST two-factor/methods/{method}/setup | AccountManagement_SetUpTwoFactor | Account management | user | origin | auth-two-factor-management | 200,400,401,403,409,423,429",
+            "POST two-factor/methods/{method}/confirm | AccountManagement_ConfirmTwoFactor | Account management | user | origin | auth-two-factor-management | 200,400,401,403,409,423,429",
+            "POST two-factor/disable | AccountManagement_DisableTwoFactor | Account management | user | origin | auth-two-factor-management | 200,400,401,403,409,423,429"
+        ],
+        ["account-without-password"] = [
+            "GET / | AccountManagement_Get | Account management | user | - | - | 200,401,403",
+            "GET logins | AccountManagement_ListExternalLogins | Account management | user | - | - | 200,401,403",
+            "POST logins/link | AccountManagement_LinkExternalLogin | Account management | user | origin | auth-external-link | 200,400,401,403,409,429",
+            "POST logins/unlink | AccountManagement_UnlinkExternalLogin | Account management | user | origin | - | 200,400,401,403,409",
+            "GET two-factor | AccountManagement_GetTwoFactor | Account management | user | - | - | 200,401,403",
+            "POST two-factor/methods/{method}/setup | AccountManagement_SetUpTwoFactor | Account management | user | origin | auth-two-factor-management | 200,400,401,403,409,423,429",
+            "POST two-factor/methods/{method}/confirm | AccountManagement_ConfirmTwoFactor | Account management | user | origin | auth-two-factor-management | 200,400,401,403,409,423,429",
+            "POST two-factor/disable | AccountManagement_DisableTwoFactor | Account management | user | origin | auth-two-factor-management | 200,400,401,403,409,423,429"
+        ],
+        ["password-recovery"] = [
+            "POST forgot-password | PasswordRecovery_Forgot | Password recovery | anon | - | auth-forgot-password | 200,429",
+            "POST reset-password | PasswordRecovery_Reset | Password recovery | anon | - | auth-reset-password | 200,400,429"
+        ],
+        ["session"] = [
+            "POST refresh | Session_Refresh | Sessions | anon | origin | auth-refresh | 200,204,400,401,403,429,500",
+            "POST logout | Session_Logout | Sessions | anon | origin | - | 204,400,403",
+            "POST logout/all | Session_LogoutAll | Sessions | user | origin | - | 204,401,403"
+        ],
+        ["email-change"] = [
+            "POST email/change | EmailChange_Start | Account management | user | origin | auth-email-change | 202,400,401,403,423,429",
+            "POST email/change/verify | EmailChange_Verify | Account management | user | origin | auth-email-change-verify | 200,400,401,403,429",
+            "POST email/change/resend | EmailChange_Resend | Account management | user | origin | auth-email-change-resend | 202,400,401,429"
+        ],
+        ["admin-email"] = [
+            "PUT admin/users/{userId}/email | AdminUserEmail_Update | Administrator APIs | role:Administrator | origin | - | 204,400,401,403,404,409"
+        ],
+        ["admin-two-factor"] = [
+            "DELETE admin/users/{userId}/two-factor | AdminUserTwoFactor_Reset | Administrator APIs | role:Administrator | origin | - | 204,401,403,404"
+        ],
+        ["user-get"] = [
+            "GET {userId} | - | - | role:Administrator | - | - | 200,404",
+            "GET / | - | - | role:Administrator | - | - | 200,404"
+        ],
+        ["user-claim-get"] = [
+            "GET {userId}/claim | - | - | role:Administrator | - | - | 200,404"
+        ],
+        ["user-claim-manage"] = [
+            "POST {userId}/claim | - | - | role:Administrator | origin | - | 200,400,404",
+            "DELETE {userId}/claim | - | - | role:Administrator | origin | - | 200,400,404",
+            "POST {userId}/claim/bulk | - | - | role:Administrator | origin | - | 200,400,404",
+            "DELETE {userId}/claim/bulk | - | - | role:Administrator | origin | - | 200,400,404"
+        ],
+        ["user-role-get"] = [
+            "GET {userId}/Role | - | - | role:Administrator | - | - | 200,404"
+        ],
+        ["user-role-manage"] = [
+            "POST {userId}/Role | - | - | role:Administrator | origin | - | 200,400,404",
+            "DELETE {userId}/Role | - | - | role:Administrator | origin | - | 200,400,404",
+            "POST {userId}/Role/{roleName} | - | - | role:Administrator | origin | - | 200,400,404",
+            "DELETE {userId}/Role/{roleName} | - | - | role:Administrator | origin | - | 200,400,404"
+        ],
+        ["role-get"] = [
+            "GET {roleId} | - | - | role:Administrator | - | - | 200,404",
+            "GET name/{roleName} | - | - | role:Administrator | - | - | 200,404",
+            "GET / | - | - | role:Administrator | - | - | 200"
+        ],
+        ["role-manage"] = [
+            "POST / | - | - | role:Administrator | origin | - | 200,400",
+            "PUT / | - | - | role:Administrator | origin | - | 200,400",
+            "DELETE {roleId} | - | - | role:Administrator | origin | - | 200,400,404"
+        ],
+        ["role-claim-get"] = [
+            "GET {roleId}/Claim | - | - | role:Administrator | - | - | 200,404"
+        ],
+        ["role-claim-manage"] = [
+            "POST {roleId}/Claim | - | - | role:Administrator | origin | - | 200,400,404",
+            "DELETE {roleId}/Claim | - | - | role:Administrator | origin | - | 200,400,404"
+        ]
+    };
+
+    public static TheoryData<string> Maps => new(expected.Keys);
+
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public async Task MapFunction_ExposesExactlyTheRecordedEndpoints(string map) {
+        var limiter = new RecordingLimiter();
+        using var services = CreateServices(limiter);
+        var routes = new RouteBuilder(services);
+        Map(routes, map);
+
+        var actual = new List<string>();
+        foreach(var endpoint in routes.DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>())
+            actual.Add(await Describe(endpoint, services, limiter));
+
+        Assert.Equal(Join(expected[map]), Join(actual));
+    }
+
+    private static string Join(IEnumerable<string> lines) => string.Join("\n", lines.Order(StringComparer.Ordinal));
+
+    private static void Map(IEndpointRouteBuilder routes, string map) {
+        switch(map) {
+            case "authentication": routes.MapAuthenticationApi<IdentityUser<int>, UserDto, int>(); break;
+            case "registration": routes.MapRegistrationApi<IdentityUser<int>, UserDto, int>(); break;
+            case "verification": routes.MapVerificationApi<IdentityUser<int>, UserDto, int>(); break;
+            case "admin-user": routes.MapAdminUserApi<IdentityUser<int>, UserDto, int>(); break;
+            case "admin-user-create-only": routes.MapAdminUserApi<IdentityUser<int>, UserDto, int>(mapTwoFactorReset: false, mapSessionRevocation: false); break;
+            case "account": routes.MapAccountManagementApi<IdentityUser<int>, UserDto, int>(); break;
+            case "account-without-password": routes.MapAccountManagementApi<IdentityUser<int>, UserDto, int>(mapChangePassword: false, mapAddPassword: false); break;
+            case "password-recovery": routes.MapPasswordRecoveryApi<IdentityUser<int>, int>(); break;
+            case "session": routes.MapSessionApi<IdentityUser<int>, int>(); break;
+            case "email-change": routes.MapUpdateEmailApi<IdentityUser<int>, int>(); break;
+            case "admin-email": routes.MapUpdateUserEmailApi<IdentityUser<int>>(); break;
+            case "admin-two-factor": routes.MapAdminTwoFactorApi<IdentityUser<int>>(); break;
+            case "user-get": routes.MapUserGetApi<IdentityUser<int>, UserDto>(); break;
+            case "user-claim-get": routes.MapUserClaimGetApi<IdentityUser<int>>(); break;
+            case "user-claim-manage": routes.MapUserClaimManageApi<IdentityUser<int>>(); break;
+            case "user-role-get": routes.MapUserRoleGetApi<IdentityUser<int>>(); break;
+            case "user-role-manage": routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(); break;
+            case "role-get": routes.MapRoleGetApi<IdentityRole<int>>(); break;
+            case "role-manage": routes.MapRoleManageApi<IdentityRole<int>>(); break;
+            case "role-claim-get": routes.MapRoleClaimGetApi<IdentityRole<int>>(); break;
+            case "role-claim-manage": routes.MapRoleClaimManageApi<IdentityRole<int>>(); break;
+            default: throw new ArgumentOutOfRangeException(nameof(map));
+        }
+    }
+
+    private static async Task<string> Describe(RouteEndpoint endpoint, IServiceProvider services, RecordingLimiter limiter) {
+        var method = Assert.Single(endpoint.Metadata.GetMetadata<HttpMethodMetadata>().HttpMethods);
+        var route = endpoint.RoutePattern.RawText.Trim('/');
+        var name = endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName ?? "-";
+        var tags = string.Join(",", endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags ?? ["-"]);
+        var access = endpoint.Metadata.GetMetadata<IAllowAnonymous>() != null
+            ? "anon"
+            : string.Join(",", endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(Access).Distinct());
+        var codes = string.Join(",", endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+            .Select(metadata => metadata.StatusCode).Distinct().Order());
+
+        // The origin check and the rate limiter both run before the handler's own work, so calling the endpoint shows them.
+        var forged = await Invoke(endpoint, services, method, untrustedOrigin);
+        var origin = forged.Contains("forbidden_origin", StringComparison.Ordinal) ? "origin" : "-";
+
+        limiter.Policies.Clear();
+        await Invoke(endpoint, services, method, ownOrigin);
+        var limit = limiter.Policies.Count == 0 ? "-" : string.Join(",", limiter.Policies);
+        Assert.Equal(limit, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName ?? "-");
+
+        return $"{method} {(route.Length == 0 ? "/" : route)} | {name} | {tags} | {access} | {origin} | {limit} | {codes}";
+    }
+
+    private static string Access(IAuthorizeData data) =>
+        data.Policy != null ? "policy:" + data.Policy
+        : data.Roles != null ? "role:" + data.Roles
+        : "user";
+
+    private static async Task<string> Invoke(RouteEndpoint endpoint, IServiceProvider services, string method, string origin) {
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Method = method;
+        context.Request.Scheme = "https";
+        context.Request.Host = new HostString("api.example.test");
+        context.Request.Headers.Origin = origin;
+        foreach(var key in new[] { "userId", "roleId", "roleName", "method" })
+            context.Request.RouteValues[key] = "1";
+        if(method != "GET") {
+            var body = Encoding.UTF8.GetBytes("{}");
+            context.Request.ContentType = "application/json";
+            context.Request.Body = new MemoryStream(body);
+            context.Request.ContentLength = body.Length;
+            context.Features.Set<IHttpRequestBodyDetectionFeature>(new BodyDetectionFeature());
+        }
+        context.SetEndpoint(endpoint);
+        await using var response = new MemoryStream();
+        context.Response.Body = response;
+
+        try {
+            await endpoint.RequestDelegate(context);
+        } catch(Exception) {
+            // A handler without an origin check or rate limit runs against empty mocks; what it does there is not recorded.
+        }
+
+        return Encoding.UTF8.GetString(response.ToArray());
+    }
+
+    private static ServiceProvider CreateServices(IAuthenticationRateLimiter limiter) {
+        var services = new ServiceCollection();
+        services.AddLogging().AddProblemDetails();
+        new RuntimeAppsAuthenticationBuilder<IdentityUser<int>, IdentityRole<int>, int>(new AuthenticationBuilder(services))
+            .AddCookieAuthenticationSessionIssuer()
+            .UseAspNetCoreRateLimiting();
+        // The real issuer needs a whole authentication stack; mapping only needs one to be registered.
+        services.RemoveAll<IAuthenticationSessionIssuer<IdentityUser<int>>>();
+        services.AddSingleton(Mock.Of<IAuthenticationSessionIssuer<IdentityUser<int>>>());
+        services.AddSingleton(limiter);
+        // Only checked for registration while mapping password recovery, never resolved here.
+        services.AddSingleton<UserManager<IdentityUser<int>>>(_ => null);
+
+        services.AddSingleton(Mock.Of<IUserManager<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IUserPasswordManager<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IUserRoleManager<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IUserClaimManager<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IRoleManager<IdentityRole<int>>>())
+            .AddSingleton(Mock.Of<IUserMapper<IdentityUser<int>, UserDto>>())
+            .AddSingleton(Mock.Of<IUserClaimsPrincipalFactory<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IUserAccountService<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IExternalLoginProvider<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IExternalLoginService<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<ITwoFactorLoginService<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<ITwoFactorManagementService<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IRegistrationService<IdentityUser<int>, int>>())
+            .AddSingleton(Mock.Of<IVerificationWorkflowService<IdentityUser<int>, int>>())
+            .AddSingleton(Mock.Of<IVerificationRequestStore<int>>())
+            .AddSingleton(Mock.Of<IVerificationSender<IdentityUser<int>, int>>())
+            .AddSingleton(Mock.Of<IForgotPasswordService<IdentityUser<int>, int>>())
+            .AddSingleton(Mock.Of<IForgotPasswordVerificationWorkflow<IdentityUser<int>, int>>())
+            .AddSingleton(Mock.Of<IEmailChangeService<IdentityUser<int>>>())
+            .AddSingleton(Mock.Of<IRefreshTokenService<int>>())
+            .AddSingleton(Mock.Of<ISessionRevocationService<IdentityUser<int>>>());
+        return services.BuildServiceProvider();
+    }
+
+    public sealed class UserDto { }
+
+    private sealed class RecordingLimiter : IAuthenticationRateLimiter {
+        public List<string> Policies { get; } = [];
+
+        public ValueTask<AuthenticationRateLimitResult> AcquireAsync(AuthenticationRateLimitRequest request, CancellationToken cancellationToken = default) {
+            Policies.Add(request.Policy);
+            return new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected());
+        }
+    }
+
+    private sealed class BodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+        public bool CanHaveBody => true;
+    }
+
+    private sealed class RouteBuilder(IServiceProvider services) : IEndpointRouteBuilder {
+        public IServiceProvider ServiceProvider { get; } = services;
+        public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
+        public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);
+    }
+}
