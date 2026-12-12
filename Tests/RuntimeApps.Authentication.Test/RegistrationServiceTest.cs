@@ -347,6 +347,39 @@ namespace RuntimeApps.Authentication.Test {
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Register_SenderFails_ReturnsGenericResponseAndLogsWithoutCodeOrAddress(bool pendingAccount) {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var logger = new Mock<Microsoft.Extensions.Logging.ILogger<RegistrationService<IdentityUser, string>>>();
+            logger.Setup(item => item.IsEnabled(It.IsAny<Microsoft.Extensions.Logging.LogLevel>())).Returns(true);
+            var user = new IdentityUser { Email = "owner@example.com", UserName = "owner@example.com" };
+            var existing = pendingAccount ? new IdentityUser { Email = user.Email, UserName = user.Email, PasswordHash = "old-hash" } : null;
+            emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync(existing);
+            userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
+            workflow.Setup(service => service.StartAsync(existing ?? user, VerificationPurpose.Registration, VerificationChannel.Email,
+                    user.Email, null, null, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("SMTP down for owner@example.com"));
+
+            var result = await CreateService(userManager, emailManager, workflow, account, logger: logger.Object)
+                .RegisterAsync(user, "StrongPassword!1");
+
+            Assert.True(result.Succeeded);
+            Assert.Equal(GenericRegistrationMessage, result.Data.Message);
+            Assert.False(string.IsNullOrWhiteSpace(result.Data.VerificationHandle));
+            Assert.Null(result.Errors);
+            userManager.Verify(manager => manager.UpdateAsync(It.IsAny<IdentityUser>()), Times.Never);
+            if(existing != null)
+                Assert.Equal("old-hash", existing.PasswordHash);
+            logger.Verify(item => item.Log(Microsoft.Extensions.Logging.LogLevel.Error, It.IsAny<Microsoft.Extensions.Logging.EventId>(),
+                It.Is<It.IsAnyType>((state, _) => !state.ToString()!.Contains("owner@example.com")),
+                It.IsAny<InvalidOperationException>(), It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Once);
+        }
+
         [Fact]
         public async Task Register_CancellationBeforeCreateDoesNotPersistUser() {
             var userManager = new Mock<IUserManager<IdentityUser>>();
@@ -485,9 +518,11 @@ namespace RuntimeApps.Authentication.Test {
             Mock<IVerificationWorkflowService<IdentityUser, string>> workflow,
             Mock<IUserAccountService<IdentityUser>> account,
             IPasswordValidator<IdentityUser> validator = null,
-            VerificationOptions options = null) =>
+            VerificationOptions options = null,
+            Microsoft.Extensions.Logging.ILogger<RegistrationService<IdentityUser, string>> logger = null) =>
             new(userManager.Object, emailManager.Object, workflow.Object, account.Object,
-                [validator ?? AcceptingValidator()], IdentityManager(), Options.Create(options ?? new VerificationOptions()));
+                [validator ?? AcceptingValidator()], IdentityManager(), Options.Create(options ?? new VerificationOptions()),
+                logger: logger);
 
         private static UserManager<IdentityUser> IdentityManager() =>
             new Mock<UserManager<IdentityUser>>(

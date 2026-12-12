@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.Verification.Services;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -24,6 +26,7 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
         private readonly VerificationOptions _options;
         private readonly TimeProvider _timeProvider;
         private readonly IAuthenticationEventPublisher _events;
+        private readonly ILogger _logger;
 
         public RegistrationService(
             IUserManager<TUser> userManager,
@@ -34,7 +37,9 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             UserManager<TUser> identityUserManager,
             IOptions<VerificationOptions> options,
             TimeProvider timeProvider = null,
-            IAuthenticationEventPublisher eventPublisher = null) {
+            IAuthenticationEventPublisher eventPublisher = null,
+            ILogger<RegistrationService<TUser, TKey>> logger = null) {
+            _logger = logger ?? NullLogger<RegistrationService<TUser, TKey>>.Instance;
             _events = eventPublisher;
             _userManager = userManager;
             _emailManager = emailManager;
@@ -104,9 +109,20 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             }
 
             user.EmailConfirmed = false;
-            var verificationResult = await _verification.StartAsync(
-                user, VerificationPurpose.Registration, VerificationChannel.Email, user.Email,
-                cancellationToken: cancellationToken);
+            VerificationOperationResult verificationResult;
+            try {
+                verificationResult = await _verification.StartAsync(
+                    user, VerificationPurpose.Registration, VerificationChannel.Email, user.Email,
+                    cancellationToken: cancellationToken);
+            } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+                throw;
+            } catch(Exception exception) {
+                // A failing sender must not make a new address answer differently from a registered one, which gets
+                // the generic answer without any send. The account keeps its data: nobody received a code for the
+                // request that failed, and the earlier codes for this address no longer work.
+                _logger.LogError(exception, "Registration verification could not be started or delivered.");
+                return GenericResponse();
+            }
 
             // A refused attempt leaves the account exactly as it was: it created no request, so the code that is still
             // valid belongs to the registration that the account was last brought in line with.
