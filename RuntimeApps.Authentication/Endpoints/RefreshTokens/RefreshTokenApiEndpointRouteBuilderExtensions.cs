@@ -107,7 +107,8 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status429TooManyRequests)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.Refresh);
 
             routes.MapPost("logout", async Task<IResult> (HttpContext context,
                 IRefreshTokenService<TKey> refreshTokenService,
