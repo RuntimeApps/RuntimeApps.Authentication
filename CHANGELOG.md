@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Moving from one major version to the next may need code changes; see [Upgrading](docs/upgrading.md).
+
+## [Unreleased]
+
+Planned as **3.0.0**. This release is a large step and contains breaking changes. Read [Upgrading](docs/upgrading.md) before moving an existing application to it.
+
+### Added
+
+- Feature-oriented layout: `Features`, `Identity`, `Endpoints`, `DependencyInjection` and `Shared` namespaces. See [Identity integration](docs/identity-integration.md).
+- Target frameworks `net10.0` and `net11.0` for the `RuntimeApps.Authentication` and `RuntimeApps.Authentication.EF` packages.
+- [Session issuers](docs/authentication-sessions.md): JWT and cookie sessions behind one abstraction, with [JWT options validation](docs/jwt.md) at startup and [cookie sessions](docs/cookie-sessions.md) with a request origin check for cookie-authenticated endpoints.
+- [Refresh tokens](docs/refresh-tokens.md) with rotation, reuse detection, and an EF Core store (`RuntimeApps.Authentication.EF`).
+- A [verification engine](docs/verification.md): hashed opaque handles, encrypted codes and destination-bound requests, with an EF Core store.
+- [Registration](docs/registration.md) with email verification, [forgot password](docs/forgot-password.md), [email change](docs/email-change.md) (by the user and by an administrator) and [account management](docs/account-management.md) with re-authentication.
+- [Two-factor authentication](docs/two-factor.md): authenticator app, extensible delivery methods, challenge store and administrator reset.
+- [External login](docs/external-login.md) with configurable email-trust modes per provider.
+- [Account status policy and session revocation](docs/account-status-and-session-revocation.md).
+- [Rate limiting](docs/rate-limiting.md): policies for the sensitive endpoints and a built-in in-process limiter (off by default).
+- [Authentication events](docs/authentication-events.md): event sinks, a stable event envelope and metrics.
+- [User and role management](docs/user-and-role-management.md): endpoints for claims, roles and administrator provisioning, plus administrator endpoints to reset two-factor and end sessions.
+- `EmailVerification` sample with MailKit; the other samples print outgoing messages to the console.
+- A documentation set under [`docs`](docs/README.md), a rewritten [ReadMe](ReadMe.md), [Security policy](SECURITY.md) and [Contributing guide](CONTRIBUTING.md).
+
+### Changed
+
+- **Breaking:** types moved to new namespaces. See the mapping in [Upgrading](docs/upgrading.md#namespace-changes).
+- **Breaking:** the endpoint registration methods changed: `MapLoginApi` is now part of `MapAuthenticationApi`, `MapRegisterApi` became `MapRegistrationApi`, and `MapAccountApi` became `MapAccountManagementApi`. See [Upgrading](docs/upgrading.md#endpoint-registration).
+- **Breaking:** registration now starts an email verification instead of returning a session immediately.
+- **Breaking:** login failures answer one uniform `401`, and a failed password now counts toward account lockout.
+- **Breaking:** the token model (`Token`) gained refresh, session, verification and two-factor members. Members that do not apply are omitted from the JSON.
+- `UseJwt` now validates the JWT bearer options at startup and rejects unsafe settings. See [JWT](docs/jwt.md).
+- `RuntimeAppsUserManager<TUser>` is the single scoped implementation behind `IUserManager<TUser>` and its focused interfaces.
+
+### Security
+
+- Login, registration, forgot password and refresh answer in a way that does not reveal whether an account exists. Timing differences are a documented limitation; see [Account enumeration](docs/security.md#account-enumeration).
+- State-changing endpoints check the request origin when the cookie session issuer is registered.
+- Refresh tokens are stored as SHA-256 hashes; verification codes are stored encrypted and compared in constant time.
+- See [Security](docs/security.md) for the overall model and the known limitations.
+
+## [2.1.0] - 2026-10-07
+
+### Changed
+
+- Package reference of `Microsoft.AspNetCore.Identity.EntityFrameworkCore` in `RuntimeApps.Authentication.EF` changed from `10.0.12` to `9.0.0`.
+
+## [2.0.0] - 2026-10-07
+
+### Added
+
+- `IUserMapper<TUser, TUserDto>`, `DefaultIdentityUserMapper` and `DelegateUserMapper`, with `AddUserMapper` and `AddDefaultUserMapper` on the builder.
+- `global.json` pinning the SDK.
+
+### Changed
+
+- **Breaking:** target framework `net7.0` → `net10.0`; Microsoft packages `7.0.0` → `10.0.12`, `Google.Apis.Auth` `1.57.0` → `1.77.0`.
+- **Breaking:** AutoMapper is no longer used. The AutoMapper-based `IdentityUserMapper` was removed; use `IUserMapper` instead.
+- Endpoint registration classes were updated to resolve `IUserMapper`.
+
+## [1.0.0] - 2024-02-04
+
+### Added
+
+- First release: ASP.NET Core Identity integration with minimal API endpoints for login, registration, external login (Google, Facebook, Microsoft), password management, users, roles and claims, with JWT authentication. Target framework `net7.0`.
+
+[Unreleased]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/2.1.0...HEAD
+[2.1.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/2.0.0...2.1.0
+[2.0.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/1.0.0...2.0.0
+[1.0.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/releases/tag/1.0.0

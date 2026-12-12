@@ -1,7 +1,7 @@
 # Custom store sample
 This sample implements the stores as a in-memory store which the userName and roleName are the id of models. Based on this example you could implement your own store for your database or your ORM like Dapper.
 
-This example use Asp.Net core identity store. So the implementations could be used in other Identity services like IdentityServer V4. Also, There is lots of implemetation of this store in other databases, so you could use them too.
+This example implements the ASP.NET Core Identity store interfaces. Many ready-made implementations of these interfaces exist for other databases, so you can use one of them instead of writing your own.
 
 ## Store implementations
 The classes that should be implemented for user identity store are:

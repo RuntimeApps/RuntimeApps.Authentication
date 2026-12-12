@@ -4,7 +4,7 @@ This sample costomize user and role model in ASP.Net core identity application. 
 Model | Base Class | Description
 --- | --- | ---
 User | IdentityUser | This model has user information. Basic user information like `UserName`, `Email` and etc exist in base model and you could add more fileds to user model. Also you could map these fields from extrenal login by configuration of it.
-UserDto | IdentityUserDto | This model introduce the fields that response in APIs. If you have some fields that have deferent name in `User` and `UserDto`, You should implement your own mapper profile which inharent `IdentityUserMapper`.
+UserDto | IdentityUserDto | This model introduce the fields that response in APIs. If you have some fields that have deferent name in `User` and `UserDto`, You should implement your own `IUserMapper<User, UserDto>` (see [UserMapper](./UserMapper.cs)) and register it with `AddUserMapper<UserDto, UserMapper>()`.
 Role | IdentityRole | This model has role information. You could costomize it by your own.
 
 ## Custom model without inharent

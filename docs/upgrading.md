@@ -1,0 +1,145 @@
+# Upgrading
+
+How to move an existing application between versions of `RuntimeApps.Authentication`. Releases are listed in the [Changelog](../CHANGELOG.md).
+
+> This guide was written from a comparison of the released versions with the current source. The code snippets have not been compiled or run against a real application. Treat them as a starting point and let your build tell you what is left.
+
+## Contents
+
+- [Before you start](#before-you-start)
+- [From 2.x to 3.0](#from-2x-to-30)
+  - [Target framework and packages](#target-framework-and-packages)
+  - [Namespace changes](#namespace-changes)
+  - [Endpoint registration](#endpoint-registration)
+  - [Behavior changes that affect clients](#behavior-changes-that-affect-clients)
+  - [Behavior changes that affect the server](#behavior-changes-that-affect-the-server)
+  - [Database](#database)
+  - [Checklist](#checklist)
+- [From 1.x to 2.0](#from-1x-to-20)
+- [Getting help](#getting-help)
+
+## Before you start
+
+1. Read the [Changelog](../CHANGELOG.md) entry for every version between yours and the target.
+2. Move to the target in a branch and let the compiler list what changed. Most breaking changes are namespaces and method names, and they show up as build errors.
+3. Test the sign-in flows of your clients (login, refresh, logout, registration and password reset) against a copy of your data before you deploy.
+4. Keep your Identity tables as they are. No version of this library changes them. See [Database](#database).
+
+## From 2.x to 3.0
+
+3.0 reorganized the library around features and added many features. It is a major version; expect to touch your startup code and, for some clients, how they handle sign-in answers.
+
+### Target framework and packages
+
+- `RuntimeApps.Authentication` and `RuntimeApps.Authentication.EF` target `net10.0` and `net11.0`. Applications on `net10.0` stay supported. Earlier frameworks are not.
+- Keep the Microsoft packages of your application on a version that matches your framework. The library references the Microsoft packages for each framework it targets; a mismatch shows as a package downgrade warning or error.
+
+### Namespace changes
+
+Types keep their names but live in new namespaces. Update your `using` directives.
+
+| Type (examples) | 2.x namespace | 3.0 namespace |
+| --- | --- | --- |
+| `RuntimeAppsAuthenticationBuilder<,,>`, `AuthenticationBuilderExtensions` | `RuntimeApps.Authentication` / `.Extensions` | `RuntimeApps.Authentication.DependencyInjection` |
+| `IUserManager<>`, `IRoleManager<>`, `ISignInManager<>`, `IUserMapper<,>`, `IJwtProvider<>` | `RuntimeApps.Authentication.Interface` | `RuntimeApps.Authentication.Identity.Contracts` |
+| `RuntimeAppsUserManager<>`, `RuntimeAppsRoleManager<>`, `RuntimeAppsSignInManager<>`, `DefaultIdentityUserMapper<,,>`, `DelegateUserMapper<,>` | `RuntimeApps.Authentication.Service` | `RuntimeApps.Authentication.Identity` |
+| `IdentityUserDto<>` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Identity.Models` |
+| `IUserAccountService<>`, `UserLoginModel`, `ChangePasswordModel`, `JwtProvider<,>` | `Interface` / `Model` / `Service` | `RuntimeApps.Authentication.Features.Account.*` |
+| `RegisterUserModel<>` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Features.Registration.Models` |
+| `IExternalLoginProvider<>`, `ExternalAuthModel`, `GoogleExternalLoginOption<>` and the other provider options | `Interface` / `Model` | `RuntimeApps.Authentication.Features.ExternalLogin.*` |
+| `Token`, `Result`, `Result<>`, `ApiResult`, `ResultCode`, `ClaimDto` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Shared.Models` |
+| `IdentityResultExtensions`, `ValidationProblemFactory` | `RuntimeApps.Authentication.Extensions` | `RuntimeApps.Authentication.Shared.Extensions` |
+| Endpoint registration classes | `RuntimeApps.Authentication.Controller` | `RuntimeApps.Authentication.Endpoints.*` |
+
+The extension methods are in the same places by name, so after fixing the `using` lines they resolve as before. Use your IDE's "add missing using" to do most of the work.
+
+### Endpoint registration
+
+| 2.x method | 3.0 method | Notes |
+| --- | --- | --- |
+| `MapLoginApi<TUser, TUserDto, TKey>` | `MapAuthenticationApi<TUser, TUserDto, TKey>` | Maps `login` and `login/external`, and the two-factor login endpoints when two-factor is registered. See [Authentication sessions](authentication-sessions.md). |
+| `MapRegisterApi<TUser, TUserDto, TKey>` | `MapRegistrationApi<TUser, TUserDto, TKey>` and `MapVerificationApi<TUser, TUserDto, TKey>` | Registration is now a two-step flow. See [Registration](registration.md). |
+| `MapAccountApi<TUser, TUserDto, TKey>` | `MapAccountManagementApi<TUser, TUserDto, TKey>` | Same area (profile, password), with more endpoints. See [Account management](account-management.md). |
+| `MapUserGetApi`, `MapRoleGetApi`, `MapRoleManageApi`, `MapRoleClaimGetApi`, `MapRoleClaimManageApi`, `MapUserRoleGetApi`, `MapUserRoleManageApi`, `MapUserClaimGetApi`, `MapUserClaimManageApi` | Same names | See [User and role management](user-and-role-management.md). Authorization is still yours to apply. |
+
+New registration methods exist for features you may want: `MapSessionApi` (refresh, logout), `MapPasswordRecoveryApi`, `MapUpdateEmailApi`, `MapUpdateUserEmailApi`, `MapAdminUserApi`. Nothing new is mapped unless you map it.
+
+For example, a 2.x group that mapped login and registration:
+
+```csharp
+app.MapGroup("api")
+    .MapLoginApi<IdentityUser<int>, IdentityUserDto<int>, int>()
+    .MapRegisterApi<IdentityUser<int>, IdentityUserDto<int>, int>();
+```
+
+becomes:
+
+```csharp
+app.MapGroup("api")
+    .MapAuthenticationApi<IdentityUser<int>, IdentityUserDto<int>, int>()
+    .MapRegistrationApi<IdentityUser<int>, IdentityUserDto<int>, int>()
+    .MapVerificationApi<IdentityUser<int>, IdentityUserDto<int>, int>();
+```
+
+`MapRegistrationApi` and `MapVerificationApi` need [verification](verification.md) to be registered. The full, current service registration is in the [ReadMe quick start](../ReadMe.md#quick-start); JWT settings are described in [JWT](jwt.md).
+
+### Behavior changes that affect clients
+
+Tell the people who write your frontend about these.
+
+| Area | 2.x | 3.0 |
+| --- | --- | --- |
+| Login failure | A `400` validation problem listing errors. | One `401` with `code: "authentication_failed"` for every cause (wrong password, unknown user, unconfirmed email, lockout, blocked account). |
+| Login with a second factor enabled | Not available. | `202` with a challenge when the account has two-factor on. See [Two-factor](two-factor.md). |
+| Registration | Returned the user and a token at once. | Returns `202` with a verification handle. The user gets a code, and `POST register/verify` returns the session. See [Registration](registration.md). |
+| Token JSON | `authenticationToken` and `expireDate`. | The same, plus optional `refreshToken`, `refreshTokenExpireDate`, `sessionId`, and members for verification and two-factor. Members that do not apply are left out, so clients that read the two old fields keep working. |
+| Refresh and logout | Not provided. | `POST refresh`, `POST logout`, `POST logout/all` when you enable [refresh tokens](refresh-tokens.md). |
+| Rate limits | None. | `429` with `Retry-After` when you turn rate limiting on. See [Rate limiting](rate-limiting.md). |
+| Cookie mode | Not available. | Available. Browser requests that change state must carry a trusted `Origin` header. See [Cookie sessions](cookie-sessions.md). |
+| Looking up a user | The DTO. | `404` when the user does not exist. |
+
+### Behavior changes that affect the server
+
+- **Account lockout.** A wrong password now counts toward lockout (it did not in 2.x). A user who fails too often is locked out under your Identity lockout options. Check those options.
+- **Email must be confirmed to sign in.** Accounts you seed or import with `EmailConfirmed = false` cannot sign in. Set it when you seed. The README quick start shows this.
+- **JWT options are validated at startup.** The application fails to start if signing or validation settings are missing or unsafe. Read [JWT](jwt.md) and fix the reported settings rather than turning the checks off.
+- **Account status policy.** A default policy decides which accounts may sign in, refresh and complete registration. See [Account status and session revocation](account-status-and-session-revocation.md).
+- **One scoped user manager.** `IUserManager<TUser>` and the focused interfaces resolve to the same scoped `RuntimeAppsUserManager<TUser>`. If you registered your own manager, see [Extensibility](extensibility.md) for the registration rules.
+- **External login.** Providers now need their client secret and email-trust mode configured. See [External login](external-login.md).
+- **Authorization of management endpoints** is unchanged: the user and role endpoints add none. Make sure each group you map has `RequireAuthorization(...)`. See [Security notes](user-and-role-management.md#security-notes).
+
+### Database
+
+- The Identity tables are not changed by this library.
+- Features that persist data are opt-in and ship as EF entity configurations: refresh tokens, verification requests and two-factor challenges. Add the entities you use to your `DbContext` and create a migration. See [Entity Framework Core](entity-framework.md).
+- You own the migrations. Review them before applying; adding an entity must not alter your Identity tables.
+
+### Checklist
+
+- [ ] Project targets `net10.0` or `net11.0`; package references are consistent.
+- [ ] `using` directives updated; the project builds.
+- [ ] Login, registration and account endpoints are mapped with the new method names.
+- [ ] Seeded and imported users have `EmailConfirmed` set as you intend.
+- [ ] JWT settings pass startup validation.
+- [ ] Every user and role group has `RequireAuthorization(...)`.
+- [ ] If you use cookies: trusted origins are configured.
+- [ ] EF migrations created for the features you enabled and reviewed.
+- [ ] Clients handle `401` on login, the registration verification step and, if enabled, `202` for two-factor.
+- [ ] Rate limiting and an event sink are configured for production if you want them.
+
+## From 1.x to 2.0
+
+2.0 raised the target framework and removed AutoMapper.
+
+1. **Framework.** `net7.0` → `net10.0`, and the Microsoft packages to the 10.x line. Move the application first.
+2. **AutoMapper is gone.** The AutoMapper-based `IdentityUserMapper` was removed, together with the AutoMapper package references. Replace profiles with an `IUserMapper<TUser, TUserDto>`:
+   - Use `AddDefaultUserMapper<TUserDto>()` when the DTO derives from `IdentityUserDto<TKey>` and property names match.
+   - Use `AddUserMapper<TUserDto>(toDto, toUser)` with two delegates for a simple custom mapping.
+   - Use `AddUserMapper<TUserDto, TMapper>()` with your own class for anything else.
+3. **Your own AutoMapper use is unaffected.** If your application uses AutoMapper itself, add the package to your project; the library no longer brings it in.
+
+Then continue with [From 2.x to 3.0](#from-2x-to-30). You can move directly from 1.x to 3.0 by applying both sections.
+
+## Getting help
+
+If something in this guide is wrong or missing, please [open an issue](https://github.com/RuntimeApps/RuntimeApps.Authentication/issues) with the versions you are moving between and the build or runtime message you got.
