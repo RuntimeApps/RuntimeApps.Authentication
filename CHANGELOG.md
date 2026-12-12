@@ -40,6 +40,7 @@ Planned as **3.0.0**. This release is a large step and contains breaking changes
 - Login, registration, forgot password and refresh answer in a way that does not reveal whether an account exists. Timing differences are a documented limitation; see [Account enumeration](docs/security.md#account-enumeration).
 - State-changing endpoints check the request origin when the cookie session issuer is registered.
 - Refresh tokens are stored as SHA-256 hashes; verification codes are stored encrypted and compared in constant time.
+- Registration no longer lets an attacker pre-register an address and keep the password: registering again for an unconfirmed address replaces its password, security stamp, user name and phone number after the new verification exists, under an Identity concurrency check, and fails closed with the standard `202` on a conflict. See [Registration](docs/registration.md#security-notes).
 - See [Security](docs/security.md) for the overall model and the known limitations.
 
 ## [2.1.0] - 2026-10-07

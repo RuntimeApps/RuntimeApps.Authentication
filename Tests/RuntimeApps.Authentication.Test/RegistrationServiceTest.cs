@@ -37,6 +37,7 @@ namespace RuntimeApps.Authentication.Test {
 
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
             userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
+            userManager.Setup(manager => manager.UpdateAsync(user)).ReturnsAsync(IdentityResult.Success);
             workflow.Setup(service => service.StartAsync(
                     user, VerificationPurpose.Registration, VerificationChannel.Email, user.Email,
                     null, null, It.IsAny<CancellationToken>()))
@@ -54,27 +55,199 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         [Fact]
-        public async Task Register_ExistingPendingUser_ReusesAccountWithoutUpdatingIt() {
+        public async Task Register_NewUser_ConcurrencyConflictAfterVerificationStarts_ReturnsGenericResponseWithoutTheRealHandle() {
             var userManager = new Mock<IUserManager<IdentityUser>>();
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", UserName = "old-name" };
-            var requested = new IdentityUser { Email = existing.Email, UserName = "new-name" };
-            var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
+            var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
+            emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
+            userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
+            userManager.Setup(manager => manager.UpdateAsync(user)).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure" }));
+            workflow.Setup(service => service.StartAsync(user, VerificationPurpose.Registration, VerificationChannel.Email,
+                    user.Email, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
 
-            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
-            workflow.Setup(service => service.StartAsync(
-                    existing, VerificationPurpose.Registration, VerificationChannel.Email, existing.Email,
-                    null, null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(VerificationOperationResult.Success("new-handle", expiresAt));
-
-            var service = CreateService(userManager, emailManager, workflow, account);
-            var result = await service.RegisterAsync(requested, "AttackerSuppliedPassword!");
+            var result = await CreateService(userManager, emailManager, workflow, account).RegisterAsync(user, "StrongPassword!1");
 
             Assert.True(result.Succeeded);
+            Assert.NotEqual("real-handle", result.Data.VerificationHandle);
+            Assert.Equal(GenericRegistrationMessage, result.Data.Message);
+        }
+
+        [Fact]
+        public async Task Register_ExistingPendingUser_ReplacesPasswordAndProfileOnlyAfterTheRequestIsCreated() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var existing = new IdentityUser {
+                Email = "pending@example.com", UserName = "old-name", PhoneNumber = "111", PhoneNumberConfirmed = true,
+                PasswordHash = "attacker-hash", SecurityStamp = "old-stamp"
+            };
+            var requested = new IdentityUser { Email = existing.Email, UserName = "new-name", PhoneNumber = "222" };
+            var calls = new List<string>();
+            IdentityUser written = null;
+
+            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
+            workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
+                    existing.Email, null, null, It.IsAny<CancellationToken>()))
+                .Callback(() => {
+                    calls.Add("start");
+                    // The account still has the old data while the request is being created.
+                    Assert.Equal("attacker-hash", existing.PasswordHash);
+                })
+                .ReturnsAsync(VerificationOperationResult.Success("new-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
+            userManager.Setup(manager => manager.UpdateAsync(existing))
+                .Callback<IdentityUser>(item => { calls.Add("update"); written = item; })
+                .ReturnsAsync(IdentityResult.Success);
+
+            var result = await CreateService(userManager, emailManager, workflow, account)
+                .RegisterAsync(requested, "OwnerPassword!1");
+
+            Assert.True(result.Succeeded);
+            Assert.Equal("new-handle", result.Data.VerificationHandle);
+            Assert.Equal(["start", "update"], calls);
+            Assert.Same(existing, written);
+            Assert.Equal(PasswordVerificationResult.Success,
+                new PasswordHasher<IdentityUser>().VerifyHashedPassword(existing, existing.PasswordHash, "OwnerPassword!1"));
+            Assert.NotEqual("old-stamp", existing.SecurityStamp);
+            Assert.Equal("new-name", existing.UserName);
+            Assert.Equal("222", existing.PhoneNumber);
+            Assert.False(existing.PhoneNumberConfirmed);
+            Assert.False(existing.EmailConfirmed);
             userManager.Verify(manager => manager.CreateAsync(It.IsAny<IdentityUser>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Register_AttackerThenOwner_OnlyTheOwnersPasswordWorks() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var pending = new IdentityUser { Email = "victim@example.com", UserName = "victim@example.com" };
+            emailManager.Setup(manager => manager.FindByEmailAsync(pending.Email)).ReturnsAsync(pending);
+            workflow.Setup(service => service.StartAsync(pending, VerificationPurpose.Registration, VerificationChannel.Email,
+                    pending.Email, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(VerificationOperationResult.Success("handle", DateTimeOffset.UtcNow.AddMinutes(10)));
+            userManager.Setup(manager => manager.UpdateAsync(pending)).ReturnsAsync(IdentityResult.Success);
+            var service = CreateService(userManager, emailManager, workflow, account);
+
+            await service.RegisterAsync(new IdentityUser { Email = pending.Email }, "AttackerPassword!1");
+            await service.RegisterAsync(new IdentityUser { Email = pending.Email }, "OwnerPassword!1");
+
+            var hasher = new PasswordHasher<IdentityUser>();
+            Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(pending, pending.PasswordHash, "OwnerPassword!1"));
+            Assert.Equal(PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(pending, pending.PasswordHash, "AttackerPassword!1"));
+        }
+
+        [Fact]
+        public async Task Register_ExistingPendingUser_ConcurrencyConflict_ReturnsGenericResponseWithoutTheRealHandle() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var existing = new IdentityUser { Email = "pending@example.com", UserName = "pending@example.com" };
+            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
+            workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
+                    existing.Email, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
+            userManager.Setup(manager => manager.UpdateAsync(existing))
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure", Description = "internal" }));
+
+            var result = await CreateService(userManager, emailManager, workflow, account)
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1");
+
+            Assert.True(result.Succeeded);
+            Assert.NotEqual("real-handle", result.Data.VerificationHandle);
+            Assert.Equal(GenericRegistrationMessage, result.Data.Message);
+            userManager.Verify(manager => manager.UpdateAsync(It.IsAny<IdentityUser>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Register_ExistingPendingUser_NullUpdateResult_FailsClosed() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var existing = new IdentityUser { Email = "pending@example.com", UserName = "pending@example.com" };
+            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
+            workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
+                    existing.Email, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
+
+            var result = await CreateService(userManager, emailManager, workflow, account)
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1");
+
+            Assert.NotEqual("real-handle", result.Data.VerificationHandle);
+        }
+
+        [Fact]
+        public async Task Register_ExistingPendingUser_UserNameTakenByAnotherAccount_KeepsOldNameButReplacesPassword() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var existing = new IdentityUser { Email = "pending@example.com", UserName = "old-name", PasswordHash = "attacker-hash" };
+            var names = new List<string>();
+            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
+            workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
+                    existing.Email, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
+            userManager.SetupSequence(manager => manager.UpdateAsync(existing))
+                .Returns(() => { names.Add(existing.UserName); return Task.FromResult(IdentityResult.Failed(new IdentityError { Code = "DuplicateUserName" })); })
+                .Returns(() => { names.Add(existing.UserName); return Task.FromResult(IdentityResult.Success); });
+
+            var result = await CreateService(userManager, emailManager, workflow, account)
+                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "taken-name" }, "OwnerPassword!1");
+
+            Assert.Equal("real-handle", result.Data.VerificationHandle);
+            Assert.Equal(["taken-name", "old-name"], names);
             Assert.Equal("old-name", existing.UserName);
+            Assert.Equal(PasswordVerificationResult.Success,
+                new PasswordHasher<IdentityUser>().VerifyHashedPassword(existing, existing.PasswordHash, "OwnerPassword!1"));
+        }
+
+        [Fact]
+        public async Task Register_ExistingPendingUser_ConfirmedMeanwhile_IsNotModified() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var existing = new IdentityUser { Email = "pending@example.com", UserName = "pending@example.com", PasswordHash = "owner-hash" };
+            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
+            workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
+                    existing.Email, null, null, It.IsAny<CancellationToken>()))
+                .Callback(() => existing.EmailConfirmed = true)
+                .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
+
+            var result = await CreateService(userManager, emailManager, workflow, account)
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "AttackerPassword!1");
+
+            Assert.True(result.Succeeded);
+            Assert.NotEqual("real-handle", result.Data.VerificationHandle);
+            Assert.Equal("owner-hash", existing.PasswordHash);
+            userManager.Verify(manager => manager.UpdateAsync(It.IsAny<IdentityUser>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Register_ExistingPendingUser_WithTheCheckTurnedOff_StillRejectsAWeakPassword() {
+            var userManager = new Mock<IUserManager<IdentityUser>>();
+            var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
+            var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
+            var account = new Mock<IUserAccountService<IdentityUser>>();
+            var existing = new IdentityUser { Email = "pending@example.com", PasswordHash = "owner-hash" };
+            emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
+
+            var result = await CreateService(userManager, emailManager, workflow, account, RejectingValidator(),
+                    new VerificationOptions { ValidatePasswordBeforeAccountLookup = false })
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "a");
+
+            Assert.False(result.Succeeded);
+            Assert.Equal(ResultCode.BadRequest, result.Code);
+            Assert.Equal("owner-hash", existing.PasswordHash);
+            workflow.Verify(item => item.StartAsync(It.IsAny<IdentityUser>(), It.IsAny<VerificationPurpose>(), It.IsAny<VerificationChannel>(),
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             userManager.Verify(manager => manager.UpdateAsync(It.IsAny<IdentityUser>()), Times.Never);
         }
 
@@ -120,6 +293,8 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Equal("original-name", existing.UserName);
             Assert.Equal("123", existing.PhoneNumber);
             Assert.False(existing.EmailConfirmed);
+            Assert.Null(existing.PasswordHash);
+            userManager.Verify(manager => manager.UpdateAsync(It.IsAny<IdentityUser>()), Times.Never);
             userManager.Verify(manager => manager.CreateAsync(It.IsAny<IdentityUser>(), It.IsAny<string>()), Times.Never);
             workflow.Verify(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
                 existing.Email, null, null, It.IsAny<CancellationToken>()), Times.Once);
@@ -315,7 +490,8 @@ namespace RuntimeApps.Authentication.Test {
                 [validator ?? AcceptingValidator()], IdentityManager(), Options.Create(options ?? new VerificationOptions()));
 
         private static UserManager<IdentityUser> IdentityManager() =>
-            new Mock<UserManager<IdentityUser>>(Mock.Of<IUserStore<IdentityUser>>(), null, null, null, null, null, null, null, null).Object;
+            new Mock<UserManager<IdentityUser>>(
+                Mock.Of<IUserStore<IdentityUser>>(), null, new PasswordHasher<IdentityUser>(), null, null, null, null, null, null).Object;
 
         private static IPasswordValidator<IdentityUser> AcceptingValidator() {
             var validator = new Mock<IPasswordValidator<IdentityUser>>();

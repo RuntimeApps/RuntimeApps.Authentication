@@ -32,7 +32,7 @@ public class AuthenticationEventAccountFlowTest {
         validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
             .ReturnsAsync(IdentityResult.Success);
         var identityManager = new Mock<UserManager<IdentityUser>>(
-            Mock.Of<IUserStore<IdentityUser>>(), null, null, null, null, null, null, null, null).Object;
+            Mock.Of<IUserStore<IdentityUser>>(), null, new PasswordHasher<IdentityUser>(), null, null, null, null, null, null).Object;
         return new RegistrationService<IdentityUser, string>(users.Object, emails.Object, workflow.Object,
             Mock.Of<IUserAccountService<IdentityUser>>(), [validator.Object], identityManager,
             Microsoft.Extensions.Options.Options.Create(new VerificationOptions()), eventPublisher: events);
@@ -54,6 +54,7 @@ public class AuthenticationEventAccountFlowTest {
         var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
         emails.Setup(m => m.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
         users.Setup(m => m.CreateAsync(user, Password)).ReturnsAsync(IdentityResult.Success);
+        users.Setup(m => m.UpdateAsync(user)).ReturnsAsync(IdentityResult.Success);
 
         var result = await Registration(users, emails, StartingWorkflow(), events)
             .RegisterAsync(user, Password, TestContext.Current.CancellationToken);
@@ -77,6 +78,7 @@ public class AuthenticationEventAccountFlowTest {
         var pending = new IdentityUser { Email = "pending@example.com" };
         emails.Setup(m => m.FindByEmailAsync(confirmed.Email)).ReturnsAsync(confirmed);
         emails.Setup(m => m.FindByEmailAsync(pending.Email)).ReturnsAsync(pending);
+        users.Setup(m => m.UpdateAsync(pending)).ReturnsAsync(IdentityResult.Success);
         var service = Registration(users, emails, StartingWorkflow(), events);
 
         await service.RegisterAsync(new IdentityUser { Email = confirmed.Email }, Password, TestContext.Current.CancellationToken);
