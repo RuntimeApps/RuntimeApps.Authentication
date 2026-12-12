@@ -34,6 +34,7 @@ A typical API uses steps 1 and 2, then adds registration and rate limiting, and 
 
 | Document | Contents |
 | --- | --- |
+| [Endpoint mapping](endpoint-mapping.md) | Every `Map...Api` method with its routes and namespace, and how to expose only some endpoints. |
 | [API conventions](api-conventions.md) | The shared error format, validation errors, status codes, `429` and `Retry-After`, and cancellation. Feature documents link here instead of repeating it. |
 | [Security](security.md) | The secure defaults, account enumeration, and what stays your responsibility. |
 | [Extensibility](extensibility.md) | A catalog of every interface you can implement or replace, with links to the feature that owns it. |
