@@ -13,10 +13,13 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.Account;
+using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.EmailChange;
-using RuntimeApps.Authentication.Endpoints.PasswordRecovery;
+using RuntimeApps.Authentication.Endpoints.ExternalLogin;
+using RuntimeApps.Authentication.Endpoints.Password;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Endpoints.Roles;
+using RuntimeApps.Authentication.Endpoints.TwoFactor;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
@@ -165,6 +168,66 @@ public sealed class EndpointMappingContractTest {
         Assert.Equal(Join(expected[map]), Join(actual));
     }
 
+    public static TheoryData<string, string, string> SingleMaps => new() {
+        { "password-login", "authentication", "POST login |" },
+        { "external-login", "authentication", "POST login/external |" },
+        { "two-factor-login", "authentication", "POST login/two-factor |" },
+        { "two-factor-send", "authentication", "POST login/two-factor/send |" },
+        { "get-account", "account", "GET / |" },
+        { "change-password", "account", "POST password/change |" },
+        { "add-password", "account", "POST password |" },
+        { "list-external-logins", "account", "GET logins |" },
+        { "link-external-login", "account", "POST logins/link |" },
+        { "unlink-external-login", "account", "POST logins/unlink |" },
+        { "get-two-factor", "account", "GET two-factor |" },
+        { "two-factor-setup", "account", "POST two-factor/methods/{method}/setup |" },
+        { "two-factor-confirm", "account", "POST two-factor/methods/{method}/confirm |" },
+        { "two-factor-disable", "account", "POST two-factor/disable |" },
+        { "forgot-password", "password-recovery", "POST forgot-password |" },
+        { "reset-password", "password-recovery", "POST reset-password |" }
+    };
+
+    [Theory]
+    [MemberData(nameof(SingleMaps))]
+    public async Task SingleMapFunction_ExposesOnlyItsEndpoint_AsTheGroupFunctionDoes(
+        string map,
+        string group,
+        string endpoint) {
+        var limiter = new RecordingLimiter();
+        using var services = CreateServices(limiter);
+        var routes = new RouteBuilder(services);
+        Map(routes, map);
+
+        var mapped = Assert.Single(routes.DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>());
+
+        Assert.Equal(expected[group].Single(line => line.StartsWith(endpoint, StringComparison.Ordinal)), await Describe(mapped, services, limiter));
+    }
+
+    [Theory]
+    [InlineData("password-login")]
+    [InlineData("external-login")]
+    [InlineData("two-factor-login")]
+    [InlineData("two-factor-send")]
+    [InlineData("get-account")]
+    [InlineData("change-password")]
+    [InlineData("add-password")]
+    [InlineData("list-external-logins")]
+    [InlineData("link-external-login")]
+    [InlineData("unlink-external-login")]
+    [InlineData("get-two-factor")]
+    [InlineData("two-factor-setup")]
+    [InlineData("two-factor-confirm")]
+    [InlineData("two-factor-disable")]
+    [InlineData("forgot-password")]
+    [InlineData("reset-password")]
+    public void SingleMapFunction_WithoutItsServices_FailsWhenMapping(string map) {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var routes = new RouteBuilder(services);
+
+        Assert.Throws<InvalidOperationException>(() => Map(routes, map));
+        Assert.Empty(routes.DataSources.SelectMany(source => source.Endpoints));
+    }
+
     private static string Join(IEnumerable<string> lines) => string.Join("\n", lines.Order(StringComparer.Ordinal));
 
     private static void Map(IEndpointRouteBuilder routes, string map) {
@@ -190,6 +253,22 @@ public sealed class EndpointMappingContractTest {
             case "role-manage": routes.MapRoleManageApi<IdentityRole<int>>(); break;
             case "role-claim-get": routes.MapRoleClaimGetApi<IdentityRole<int>>(); break;
             case "role-claim-manage": routes.MapRoleClaimManageApi<IdentityRole<int>>(); break;
+            case "password-login": routes.MapPasswordLoginApi<IdentityUser<int>, UserDto, int>(); break;
+            case "external-login": routes.MapExternalLoginApi<IdentityUser<int>, UserDto, int>(); break;
+            case "two-factor-login": routes.MapTwoFactorLoginApi<IdentityUser<int>, UserDto, int>(); break;
+            case "two-factor-send": routes.MapTwoFactorSendApi<IdentityUser<int>>(); break;
+            case "get-account": routes.MapGetAccountApi<IdentityUser<int>, UserDto>(); break;
+            case "change-password": routes.MapChangePasswordApi<IdentityUser<int>, int>(); break;
+            case "add-password": routes.MapAddPasswordApi<IdentityUser<int>, int>(); break;
+            case "list-external-logins": routes.MapListExternalLoginsApi<IdentityUser<int>>(); break;
+            case "link-external-login": routes.MapLinkExternalLoginApi<IdentityUser<int>>(); break;
+            case "unlink-external-login": routes.MapUnlinkExternalLoginApi<IdentityUser<int>>(); break;
+            case "get-two-factor": routes.MapGetTwoFactorApi<IdentityUser<int>>(); break;
+            case "two-factor-setup": routes.MapTwoFactorSetupApi<IdentityUser<int>>(); break;
+            case "two-factor-confirm": routes.MapTwoFactorConfirmApi<IdentityUser<int>>(); break;
+            case "two-factor-disable": routes.MapTwoFactorDisableApi<IdentityUser<int>>(); break;
+            case "forgot-password": routes.MapForgotPasswordApi<IdentityUser<int>, int>(); break;
+            case "reset-password": routes.MapResetPasswordApi<IdentityUser<int>, int>(); break;
             default: throw new ArgumentOutOfRangeException(nameof(map));
         }
     }

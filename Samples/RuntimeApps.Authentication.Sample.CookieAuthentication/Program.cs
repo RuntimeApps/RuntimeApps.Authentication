@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Endpoints.Account;
-using RuntimeApps.Authentication.Endpoints.PasswordRecovery;
+using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Endpoints.Roles;
 using RuntimeApps.Authentication.Endpoints.Users;
