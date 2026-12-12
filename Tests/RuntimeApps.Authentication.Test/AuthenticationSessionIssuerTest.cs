@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.DependencyInjection;
-using RuntimeApps.Authentication.Endpoints.RefreshTokens;
+using RuntimeApps.Authentication.Endpoints.Session;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Account.Services;

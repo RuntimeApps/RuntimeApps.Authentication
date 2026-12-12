@@ -9,6 +9,7 @@ using Moq;
 using System.Text;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
+using RuntimeApps.Authentication.Endpoints.Registration;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Registration.Contracts;

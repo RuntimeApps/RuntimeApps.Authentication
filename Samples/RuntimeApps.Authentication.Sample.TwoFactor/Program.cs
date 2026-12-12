@@ -9,6 +9,7 @@ using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.Password;
+using RuntimeApps.Authentication.Endpoints.Registration;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;

@@ -27,7 +27,6 @@ using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
-using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Endpoints.Roles;
 using RuntimeApps.Authentication.Endpoints.Users;
 var builder = WebApplication.CreateBuilder(args);

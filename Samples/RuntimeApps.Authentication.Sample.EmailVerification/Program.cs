@@ -10,6 +10,7 @@ using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.EmailChange;
 using RuntimeApps.Authentication.Endpoints.Password;
+using RuntimeApps.Authentication.Endpoints.Registration;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;

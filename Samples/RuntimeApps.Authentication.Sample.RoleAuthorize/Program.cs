@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
-using RuntimeApps.Authentication.Endpoints.RefreshTokens;
 using RuntimeApps.Authentication.Endpoints.Roles;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;

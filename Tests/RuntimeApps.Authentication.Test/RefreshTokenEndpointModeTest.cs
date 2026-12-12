@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using RuntimeApps.Authentication.DependencyInjection;
-using RuntimeApps.Authentication.Endpoints.RefreshTokens;
+using RuntimeApps.Authentication.Endpoints.Session;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;

@@ -17,8 +17,9 @@ using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.EmailChange;
 using RuntimeApps.Authentication.Endpoints.ExternalLogin;
 using RuntimeApps.Authentication.Endpoints.Password;
-using RuntimeApps.Authentication.Endpoints.RefreshTokens;
+using RuntimeApps.Authentication.Endpoints.Registration;
 using RuntimeApps.Authentication.Endpoints.Roles;
+using RuntimeApps.Authentication.Endpoints.Session;
 using RuntimeApps.Authentication.Endpoints.TwoFactor;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.Account.Contracts;
@@ -184,7 +185,15 @@ public sealed class EndpointMappingContractTest {
         { "two-factor-confirm", "account", "POST two-factor/methods/{method}/confirm |" },
         { "two-factor-disable", "account", "POST two-factor/disable |" },
         { "forgot-password", "password-recovery", "POST forgot-password |" },
-        { "reset-password", "password-recovery", "POST reset-password |" }
+        { "reset-password", "password-recovery", "POST reset-password |" },
+        { "verify-registration", "verification", "POST register/verify |" },
+        { "resend-registration", "verification", "POST register/resend |" },
+        { "refresh", "session", "POST refresh |" },
+        { "logout", "session", "POST logout |" },
+        { "logout-all", "session", "POST logout/all |" },
+        { "start-email-change", "email-change", "POST email/change |" },
+        { "verify-email-change", "email-change", "POST email/change/verify |" },
+        { "resend-email-change", "email-change", "POST email/change/resend |" }
     };
 
     [Theory]
@@ -220,6 +229,14 @@ public sealed class EndpointMappingContractTest {
     [InlineData("two-factor-disable")]
     [InlineData("forgot-password")]
     [InlineData("reset-password")]
+    [InlineData("verify-registration")]
+    [InlineData("resend-registration")]
+    [InlineData("refresh")]
+    [InlineData("logout")]
+    [InlineData("logout-all")]
+    [InlineData("start-email-change")]
+    [InlineData("verify-email-change")]
+    [InlineData("resend-email-change")]
     public void SingleMapFunction_WithoutItsServices_FailsWhenMapping(string map) {
         using var services = new ServiceCollection().BuildServiceProvider();
         var routes = new RouteBuilder(services);
@@ -269,6 +286,14 @@ public sealed class EndpointMappingContractTest {
             case "two-factor-disable": routes.MapTwoFactorDisableApi<IdentityUser<int>>(); break;
             case "forgot-password": routes.MapForgotPasswordApi<IdentityUser<int>, int>(); break;
             case "reset-password": routes.MapResetPasswordApi<IdentityUser<int>, int>(); break;
+            case "verify-registration": routes.MapVerifyRegistrationApi<IdentityUser<int>, UserDto, int>(); break;
+            case "resend-registration": routes.MapResendRegistrationApi<IdentityUser<int>, int>(); break;
+            case "refresh": routes.MapRefreshApi<IdentityUser<int>, int>(); break;
+            case "logout": routes.MapLogoutApi<IdentityUser<int>, int>(); break;
+            case "logout-all": routes.MapLogoutAllApi<IdentityUser<int>, int>(); break;
+            case "start-email-change": routes.MapStartEmailChangeApi<IdentityUser<int>, int>(); break;
+            case "verify-email-change": routes.MapVerifyEmailChangeApi<IdentityUser<int>, int>(); break;
+            case "resend-email-change": routes.MapResendEmailChangeApi<IdentityUser<int>, int>(); break;
             default: throw new ArgumentOutOfRangeException(nameof(map));
         }
     }
