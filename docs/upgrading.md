@@ -10,6 +10,8 @@ How to move an existing application between versions of `RuntimeApps.Authenticat
 - [From 2.x to 3.0](#from-2x-to-30)
   - [Target framework and packages](#target-framework-and-packages)
   - [Namespace changes](#namespace-changes)
+  - [Manager interfaces](#manager-interfaces)
+  - [Changed signatures](#changed-signatures)
   - [Endpoint registration](#endpoint-registration)
   - [Behavior changes that affect clients](#behavior-changes-that-affect-clients)
   - [Behavior changes that affect the server](#behavior-changes-that-affect-the-server)
@@ -48,10 +50,57 @@ Types keep their names but live in new namespaces. Update your `using` directive
 | `RegisterUserModel<>` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Features.Registration.Models` |
 | `IExternalLoginProvider<>`, `ExternalAuthModel`, `GoogleExternalLoginOption<>` and the other provider options | `Interface` / `Model` | `RuntimeApps.Authentication.Features.ExternalLogin.*` |
 | `Token`, `Result`, `Result<>`, `ApiResult`, `ResultCode`, `ClaimDto` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Shared.Models` |
-| `IdentityResultExtensions`, `ValidationProblemFactory` | `RuntimeApps.Authentication.Extensions` | `RuntimeApps.Authentication.Shared.Extensions` |
+| `FacebookExternalLoginProvider<>`, `GoogleExternalLoginProvider<>`, `MicrosoftExternalLoginProvider<>` | `RuntimeApps.Authentication.Service.ExternalLoginProviders` | `RuntimeApps.Authentication.Features.ExternalLogin.Providers` |
+| `FacebookUserData`, `FacebookPicture`, `FacebookPictureData` | `RuntimeApps.Authentication.Model.Facebook` | `RuntimeApps.Authentication.Features.ExternalLogin.Models.Facebook` |
+| `UserRegisterModel<,>` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Features.Account.Models` |
+| `AddEfStores` (EF package) | `RuntimeApps.Authentication.EF.Extensions` | `RuntimeApps.Authentication.EF.DependencyInjection` |
+| `IdentityResultExtensions`, `ResultExtensions`, `ValidationProblemFactory` | `RuntimeApps.Authentication.Extensions` | `RuntimeApps.Authentication.Shared.Extensions` |
 | Endpoint registration classes | `RuntimeApps.Authentication.Controller` | `RuntimeApps.Authentication.Endpoints.*` (one namespace per area, see [Endpoint mapping](endpoint-mapping.md)) |
 
 The extension methods are in the same places by name, so after fixing the `using` lines they resolve as before. Use your IDE's "add missing using" to do most of the work.
+
+### Manager interfaces
+
+In 2.x, `IUserManager<TUser>` exposed almost every user operation. In 3.0 it keeps `GetUserAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, `FindByIdAsync` and `FindByNameAsync`. The other methods moved to focused interfaces. It does not inherit them, so code that calls a moved method must inject the interface that now has it. All of them resolve to the same scoped `RuntimeAppsUserManager<TUser>`.
+
+| Methods (examples) | 3.0 interface |
+| --- | --- |
+| `CheckPasswordAsync`, `ChangePasswordAsync`, `AddPasswordAsync`, `RemovePasswordAsync`, password reset | `IUserPasswordManager<TUser>` |
+| `FindByEmailAsync`, `SetEmailAsync`, `ChangeEmailAsync`, `ConfirmEmailAsync` and their tokens | `IUserEmailManager<TUser>` |
+| `SetPhoneNumberAsync`, `ChangePhoneNumberAsync` and its token | `IUserPhoneNumberManager<TUser>` |
+| `AddLoginAsync`, `FindByLoginAsync`, `GetLoginsAsync`, `RemoveLoginAsync` | `IUserLoginManager<TUser>` |
+| Claim methods and `GetUsersForClaimAsync` | `IUserClaimManager<TUser>` |
+| Role methods and `GetUsersInRoleAsync` | `IUserRoleManager<TUser>` |
+| Two-factor tokens, authenticator key, `SetTwoFactorEnabledAsync`, `RegisterTokenProvider` | `IUserTwoFactorManager<TUser>` |
+| Lockout and failed-access methods | `IUserLockoutManager<TUser>` |
+| `GetAuthenticationTokenAsync`, `SetAuthenticationTokenAsync`, `RemoveAuthenticationTokenAsync` | `IUserTokenManager<TUser>` |
+
+`GetUserId` and `GetUserName` are on none of these interfaces. Read the claim from the `ClaimsPrincipal`, or call them on `UserManager<TUser>`.
+
+```csharp
+// 2.x
+public class PasswordChecker(IUserManager<IdentityUser> users) {
+    public Task<bool> CheckAsync(IdentityUser user, string password) => users.CheckPasswordAsync(user, password);
+}
+
+// 3.0
+public class PasswordChecker(IUserPasswordManager<IdentityUser> users) {
+    public Task<bool> CheckAsync(IdentityUser user, string password) => users.CheckPasswordAsync(user, password);
+}
+```
+
+### Changed signatures
+
+These matter if you implement, call or construct the types yourself.
+
+| Type | 2.x | 3.0 |
+| --- | --- | --- |
+| `IUserAccountService<TUser>` | `RegisterAsync(user, password)` | Removed. Registration is the two-step flow in [Registration](registration.md); the interface has `CompleteRegistrationAsync(user)` to issue the session. |
+| `IUserAccountService<TUser>` | `LoginAsync`, `ExternalLoginAsync` | Take an optional `CancellationToken`. |
+| `IExternalLoginProvider<TUser>` | `Task<(TUser, UserLoginInfo)> ValidateAsync(token)` | `Task<ExternalLoginProviderResult<TUser>> ValidateAsync(token, cancellationToken)` |
+| `IJwtProvider<TUser>` | `GenerateTokenAsync(user)` | `GenerateTokenAsync(user, cancellationToken)` |
+| `JwtProvider<TUser, TKey>` constructor | `IOptions<JwtBearerOptions>` | `JwtBearerOptions` |
+| `ISignInManager<TUser>` | `TwoFactorRecoveryCodeSignInAsync` | Removed. There are no recovery codes, see [Two-factor](two-factor.md). |
 
 ### Endpoint registration
 
@@ -121,6 +170,8 @@ Tell the people who write your frontend about these.
 
 - [ ] Project targets `net10.0` or `net11.0`; package references are consistent.
 - [ ] `using` directives updated; the project builds.
+- [ ] Code that used moved `IUserManager<TUser>` methods injects the focused interface.
+- [ ] Custom external login providers, JWT providers and account services match the new signatures.
 - [ ] Login, registration and account endpoints are mapped with the new method names.
 - [ ] Seeded and imported users have `EmailConfirmed` set as you intend.
 - [ ] JWT settings pass startup validation.
