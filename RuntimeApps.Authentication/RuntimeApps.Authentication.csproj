@@ -5,6 +5,26 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackageId>RuntimeApps.Authentication</PackageId>
+    <Description>Authentication and account management for ASP.NET Core Web APIs, built on ASP.NET Core Identity: Minimal API endpoints for login, registration, password recovery, external login, two-factor authentication, JWT or cookie sessions and refresh tokens.</Description>
+    <Authors>Amin Mirzaee</Authors>
+    <Copyright>Copyright (c) 2022 Amin Mirzaee</Copyright>
+    <PackageTags>aspnetcore;identity;authentication;authorization;jwt;refresh-token;two-factor;minimal-api</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/RuntimeApps/RuntimeApps.Authentication</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/RuntimeApps/RuntimeApps.Authentication</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member and parameter is documented yet. -->
+    <NoWarn>$(NoWarn);CS1573;CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="PackageReadme.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
   </ItemGroup>

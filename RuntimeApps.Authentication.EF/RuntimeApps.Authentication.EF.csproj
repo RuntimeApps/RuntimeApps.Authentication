@@ -5,6 +5,26 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackageId>RuntimeApps.Authentication.EF</PackageId>
+    <Description>Entity Framework Core stores for RuntimeApps.Authentication: ASP.NET Core Identity stores, refresh tokens, verification requests and two-factor challenges.</Description>
+    <Authors>Amin Mirzaee</Authors>
+    <Copyright>Copyright (c) 2022 Amin Mirzaee</Copyright>
+    <PackageTags>aspnetcore;identity;authentication;entityframeworkcore;refresh-token;two-factor</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/RuntimeApps/RuntimeApps.Authentication</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/RuntimeApps/RuntimeApps.Authentication</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member and parameter is documented yet. -->
+    <NoWarn>$(NoWarn);CS1573;CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="PackageReadme.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\RuntimeApps.Authentication\RuntimeApps.Authentication.csproj" />
   </ItemGroup>
