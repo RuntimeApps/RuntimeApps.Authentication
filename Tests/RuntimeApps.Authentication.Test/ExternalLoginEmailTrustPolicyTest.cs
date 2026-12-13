@@ -1,19 +1,5 @@
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
-using RuntimeApps.Authentication.Features.Account.Services;
-using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
+﻿using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Services;
-using RuntimeApps.Authentication.Features.RefreshTokens.Services;
-using RuntimeApps.Authentication.Features.Registration.Services;
-using RuntimeApps.Authentication.Features.Verification.Services;
-using RuntimeApps.Authentication.Identity;
 namespace RuntimeApps.Authentication.Test {
     public class ExternalLoginEmailTrustPolicyTest {
         private readonly DefaultExternalLoginEmailTrustPolicy<object> _policy = new();
@@ -23,8 +9,7 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData("person@company.com", "company.com", true)]
         [InlineData("person@company.com", "other.com", false)]
         [InlineData("person@example.com", null, false)]
-        public void GoogleEmailTrust_RequiresVerifiedEmailAndTrustedDomain(
-            string email, string hostedDomain, bool expected) {
+        public void GoogleEmailTrust_RequiresVerifiedEmailAndTrustedDomain(string email, string hostedDomain, bool expected) {
             var result = new ExternalLoginProviderResult<object> {
                 User = new object(),
                 Email = email,
@@ -91,7 +76,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public void ResultWithoutExplicitMode_DefaultsToVerified() {
-            var result = new ExternalLoginProviderResult<object> { User = new object(), Email = "person@example.com" };
+            var result = new ExternalLoginProviderResult<object> {
+                User = new object(),
+                Email = "person@example.com"
+            };
 
             Assert.Equal(ExternalLoginEmailTrustMode.Verified, result.EmailTrustMode);
             Assert.False(_policy.IsEmailTrusted("CUSTOM", result));

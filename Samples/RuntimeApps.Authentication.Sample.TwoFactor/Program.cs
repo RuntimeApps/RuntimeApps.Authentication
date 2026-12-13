@@ -1,6 +1,4 @@
-using System.Text;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -16,7 +14,8 @@ using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Models;
 using RuntimeApps.Authentication.Sample.TwoFactor;
 using RuntimeApps.Authentication.Sample.TwoFactor.Services;
-using RuntimeApps.Authentication.Shared.Extensions;
+using System.Text;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -91,7 +90,8 @@ if(app.Environment.IsDevelopment()) {
             // The sample has no checked-in migrations. EnsureCreated creates its demo schema
             // directly from the EF model; real applications should use EF Core migrations.
             context.Database.EnsureCreated();
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "An error occurred while initializing the sample database.");
         }

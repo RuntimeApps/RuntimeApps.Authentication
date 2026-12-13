@@ -1,40 +1,24 @@
-using System.Security.Cryptography;
-using System.Text;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using RuntimeApps.Authentication.Features.Account.Contracts;
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.Registration.Contracts;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
-using RuntimeApps.Authentication.Features.Account.Services;
-using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
-using RuntimeApps.Authentication.Features.ExternalLogin.Services;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Services;
-using RuntimeApps.Authentication.Features.RefreshTokens.Services;
-using RuntimeApps.Authentication.Features.Registration.Services;
-using RuntimeApps.Authentication.Features.Verification.Services;
-using RuntimeApps.Authentication.Identity;
+using Moq;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
-using Microsoft.AspNetCore.Identity;
-using Moq;
+using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+using RuntimeApps.Authentication.Features.RefreshTokens.Services;
+using RuntimeApps.Authentication.Identity.Contracts;
+using System.Security.Cryptography;
+using System.Text;
 namespace RuntimeApps.Authentication.Test {
     public class RefreshTokenServiceTest {
         private readonly InMemoryRefreshTokenStore<string> _store = new();
         private readonly MutableTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         private readonly Mock<IUserManager<IdentityUser>> _users = new();
         private readonly Mock<IAccountStatusPolicy<IdentityUser>> _policy = new();
-        private readonly IdentityUser _user = new() { Id = "user-1", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            EmailConfirmed = true
+        };
         private AccountStatusResult _status = AccountStatusResult.Allowed;
 
         public RefreshTokenServiceTest() {
@@ -337,14 +321,14 @@ namespace RuntimeApps.Authentication.Test {
             Assert.All(_store.Tokens, token => Assert.True(token.ExpiresAt <= token.AbsoluteExpiresAt));
         }
 
-        internal sealed class MutableTimeProvider : TimeProvider {
+        internal sealed class MutableTimeProvider: TimeProvider {
             private DateTimeOffset _now;
             public MutableTimeProvider(DateTimeOffset now) => _now = now;
             public override DateTimeOffset GetUtcNow() => _now;
             public void Advance(TimeSpan duration) => _now = _now.Add(duration);
         }
 
-        internal sealed class InMemoryRefreshTokenStore<T> : IRefreshTokenStore<T>
+        internal sealed class InMemoryRefreshTokenStore<T>: IRefreshTokenStore<T>
             where T : IEquatable<T> {
             private readonly object _sync = new();
             private readonly List<RefreshToken<T>> _tokens = new();
@@ -362,11 +346,15 @@ namespace RuntimeApps.Authentication.Test {
             }
 
             public Task<RefreshToken<T>> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default) {
-                lock(_sync) return Task.FromResult(_tokens.Where(token => token.TokenHash == tokenHash).Select(Clone).SingleOrDefault());
+                lock(_sync)
+                    return Task.FromResult(_tokens.Where(token => token.TokenHash == tokenHash).Select(Clone).SingleOrDefault());
             }
 
-            public Task<bool> TryRotateAsync(T tokenId, string expectedTokenHash, RefreshToken<T> replacement,
-                DateTimeOffset now, CancellationToken cancellationToken = default) {
+            public Task<bool> TryRotateAsync(T tokenId,
+                                             string expectedTokenHash,
+                                             RefreshToken<T> replacement,
+                                             DateTimeOffset now,
+                                             CancellationToken cancellationToken = default) {
                 lock(_sync) {
                     var current = _tokens.SingleOrDefault(token => EqualityComparer<T>.Default.Equals(token.Id, tokenId) &&
                         token.TokenHash == expectedTokenHash && token.RevokedAt == null && token.ExpiresAt > now);
@@ -383,9 +371,11 @@ namespace RuntimeApps.Authentication.Test {
             }
 
             public Task RevokeFamilyAsync(Guid familyId, DateTimeOffset revokedAt, CancellationToken cancellationToken = default) {
-                lock(_sync)
+                lock(_sync) {
                     foreach(var token in _tokens.Where(token => token.FamilyId == familyId && token.RevokedAt == null))
                         token.RevokedAt = revokedAt;
+                }
+
                 return Task.CompletedTask;
             }
 

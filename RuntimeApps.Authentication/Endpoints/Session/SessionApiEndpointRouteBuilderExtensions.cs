@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -99,7 +99,8 @@ namespace RuntimeApps.Authentication.Endpoints.Session {
                         accessToken.RefreshTokenExpireDate = session.ExpiresAt;
                         accessToken.SessionId = session.SessionId;
                         return Results.Ok(accessToken);
-                    } catch {
+                    }
+                    catch {
                         await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
                         throw;
                     }
@@ -254,11 +255,10 @@ namespace RuntimeApps.Authentication.Endpoints.Session {
             SameSite = options.CookieSameSite
         });
 
-        private static void AppendRefreshCookie(
-            HttpContext context,
-            RefreshTokenOptions options,
-            string refreshToken,
-            DateTimeOffset expiresAt) {
+        private static void AppendRefreshCookie(HttpContext context,
+                                                RefreshTokenOptions options,
+                                                string refreshToken,
+                                                DateTimeOffset expiresAt) {
             context.Response.Cookies.Append(options.CookieName, refreshToken, new CookieOptions {
                 HttpOnly = true,
                 Secure = options.CookieSecure,

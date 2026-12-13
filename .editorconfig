@@ -1,0 +1,112 @@
+# Replaces the root .editorconfig. Keeps your K&R braces and "if(" spacing.
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,jsonc,yml,yaml,xml,md,csproj,props,targets}]
+indent_size = 2
+
+[*.{yml,yaml,sh}]
+end_of_line = lf
+
+[*.md]
+trim_trailing_whitespace = false
+
+[**/Migrations/*.cs]
+generated_code = true
+
+[*.cs]
+charset = utf-8-bom
+
+#### Usings and namespaces
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = false
+dotnet_separate_import_directive_groups = false
+csharp_style_namespace_declarations = block_scoped:warning
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0065.severity = warning
+dotnet_diagnostic.IDE0130.severity = warning
+dotnet_diagnostic.IDE0160.severity = warning
+
+#### Layout
+csharp_new_line_before_open_brace = none
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+csharp_space_after_keywords_in_control_flow_statements = false
+csharp_space_before_colon_in_inheritance_clause = false
+csharp_preserve_single_line_statements = false
+csharp_preserve_single_line_blocks = true
+csharp_style_allow_embedded_statements_on_same_line_experimental = true
+csharp_prefer_braces = when_multiline
+dotnet_diagnostic.IDE0011.severity = warning
+dotnet_diagnostic.IDE0055.severity = warning
+dotnet_diagnostic.IDE2001.severity = none
+
+#### Constructors: your rule depends on the parameter count, which no built-in analyzer checks
+csharp_style_prefer_primary_constructors = false
+dotnet_diagnostic.IDE0290.severity = none
+
+#### Naming
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.interface.capitalization = pascal_case
+dotnet_naming_style.interface.required_prefix = I
+
+dotnet_naming_symbols.private_const.applicable_kinds = field
+dotnet_naming_symbols.private_const.applicable_accessibilities = private
+dotnet_naming_symbols.private_const.required_modifiers = const
+dotnet_naming_rule.private_const.symbols = private_const
+dotnet_naming_rule.private_const.style = camel
+dotnet_naming_rule.private_const.severity = warning
+
+dotnet_naming_symbols.shared_const.applicable_kinds = field
+dotnet_naming_symbols.shared_const.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
+dotnet_naming_symbols.shared_const.required_modifiers = const
+dotnet_naming_rule.shared_const.symbols = shared_const
+dotnet_naming_rule.shared_const.style = pascal
+dotnet_naming_rule.shared_const.severity = warning
+
+dotnet_naming_symbols.private_field.applicable_kinds = field
+dotnet_naming_symbols.private_field.applicable_accessibilities = private
+dotnet_naming_rule.private_field.symbols = private_field
+dotnet_naming_rule.private_field.style = underscore_camel
+dotnet_naming_rule.private_field.severity = warning
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_rule.interfaces.symbols = interfaces
+dotnet_naming_rule.interfaces.style = interface
+dotnet_naming_rule.interfaces.severity = warning
+
+dotnet_naming_symbols.types_members.applicable_kinds = class, struct, enum, delegate, method, property, event
+dotnet_naming_symbols.types_members.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
+dotnet_naming_rule.types_members.symbols = types_members
+dotnet_naming_rule.types_members.style = pascal
+dotnet_naming_rule.types_members.severity = warning
+
+# Async suffix (only catches methods declared with the async keyword)
+dotnet_naming_style.async_suffix.capitalization = pascal_case
+dotnet_naming_style.async_suffix.required_suffix = Async
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.applicable_accessibilities = *
+dotnet_naming_symbols.async_methods.required_modifiers = async
+dotnet_naming_rule.async_methods.symbols = async_methods
+dotnet_naming_rule.async_methods.style = async_suffix
+dotnet_naming_rule.async_methods.severity = warning
+
+# Test names are Method_Condition_Result, so no Async suffix there
+[{test,tests,Tests}/**.cs]
+dotnet_naming_symbols.async_methods.applicable_kinds = field

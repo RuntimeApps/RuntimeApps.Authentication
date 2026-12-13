@@ -1,18 +1,18 @@
-using Microsoft.AspNetCore.Identity;
-using RuntimeApps.Authentication.Features.Verification.Services;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using RuntimeApps.Authentication.Features.Verification.Services;
+using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
-    public sealed class ForgotPasswordService<TUser, TKey> : IForgotPasswordService<TUser, TKey>
+    public sealed class ForgotPasswordService<TUser, TKey>: IForgotPasswordService<TUser, TKey>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
         private readonly IUserEmailManager<TUser> _emailManager;
@@ -25,16 +25,15 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
         private readonly ForgotPasswordOptions _options;
         private readonly IAuthenticationEventPublisher _events;
 
-        public ForgotPasswordService(
-            IUserEmailManager<TUser> emailManager,
-            IUserPasswordManager<TUser> passwordManager,
-            UserManager<TUser> identityUserManager,
-            IForgotPasswordVerificationWorkflow<TUser, TKey> verification,
-            IEnumerable<IPasswordValidator<TUser>> passwordValidators,
-            ILogger<ForgotPasswordService<TUser, TKey>> logger,
-            IOptions<ForgotPasswordOptions> options,
-            ISessionRevocationService<TUser> sessionRevocation = null,
-            IAuthenticationEventPublisher eventPublisher = null) {
+        public ForgotPasswordService(IUserEmailManager<TUser> emailManager,
+                                     IUserPasswordManager<TUser> passwordManager,
+                                     UserManager<TUser> identityUserManager,
+                                     IForgotPasswordVerificationWorkflow<TUser, TKey> verification,
+                                     IEnumerable<IPasswordValidator<TUser>> passwordValidators,
+                                     ILogger<ForgotPasswordService<TUser, TKey>> logger,
+                                     IOptions<ForgotPasswordOptions> options,
+                                     ISessionRevocationService<TUser> sessionRevocation = null,
+                                     IAuthenticationEventPublisher eventPublisher = null) {
             _events = eventPublisher;
             _emailManager = emailManager ?? throw new ArgumentNullException(nameof(emailManager));
             _passwordManager = passwordManager ?? throw new ArgumentNullException(nameof(passwordManager));
@@ -60,13 +59,16 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
                 var operation = await _verification.StartAsync(
                     user, VerificationPurpose.PasswordReset, VerificationChannel.Email, user.Email,
                     cancellationToken: cancellationToken);
-                if(operation.Succeeded && _options.Method == ForgotPasswordMethod.VerificationCode)
+                if(operation.Succeeded && _options.Method == ForgotPasswordMethod.VerificationCode) {
                     return new ForgotPasswordResponse {
                         VerificationHandle = operation.VerificationHandle
                     };
-            } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+                }
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 throw;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 // Do not expose delivery failures or account state to the caller.
                 _logger.LogError(exception, "Password recovery delivery failed.");
             }
@@ -74,9 +76,10 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             return CreateGenericResponse();
         }
 
-        public async Task<Result> ResetAsync(
-            string verificationHandle, string credential, string newPassword,
-            CancellationToken cancellationToken = default) {
+        public async Task<Result> ResetAsync(string verificationHandle,
+                                             string credential,
+                                             string newPassword,
+                                             CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || verificationHandle.Length > 128 ||
                string.IsNullOrWhiteSpace(credential) || credential.Length > 4096 ||
                string.IsNullOrEmpty(newPassword) || newPassword.Length > 1024)

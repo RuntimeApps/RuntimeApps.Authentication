@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Shared.Models {
+﻿namespace RuntimeApps.Authentication.Shared.Models {
     public enum ResultCode {
         Success = 200,
         Accepted = 202,

@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
-using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores;
+using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
 using RuntimeApps.Authentication.EF.Features.Verification.Stores;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
@@ -26,13 +26,19 @@ namespace RuntimeApps.Authentication.Test {
             await db.Database.EnsureCreatedAsync(cancellationToken);
             var store = new EfRefreshTokenStore<RetryingDbContext, int>(db);
             var original = new RefreshToken<int> {
-                UserId = 10, FamilyId = Guid.NewGuid(), TokenHash = "A".PadRight(64, '0'),
-                CreatedAt = Now, ExpiresAt = Now.AddDays(30)
+                UserId = 10,
+                FamilyId = Guid.NewGuid(),
+                TokenHash = "A".PadRight(64, '0'),
+                CreatedAt = Now,
+                ExpiresAt = Now.AddDays(30)
             };
             await store.CreateAsync(original, cancellationToken);
             var replacement = new RefreshToken<int> {
-                UserId = 10, FamilyId = original.FamilyId, TokenHash = "B".PadRight(64, '0'),
-                CreatedAt = Now, ExpiresAt = Now.AddDays(30)
+                UserId = 10,
+                FamilyId = original.FamilyId,
+                TokenHash = "B".PadRight(64, '0'),
+                CreatedAt = Now,
+                ExpiresAt = Now.AddDays(30)
             };
 
             Assert.True(await store.TryRotateAsync(original.Id, original.TokenHash, replacement, Now, cancellationToken));
@@ -48,10 +54,17 @@ namespace RuntimeApps.Authentication.Test {
             await db.Database.EnsureCreatedAsync(cancellationToken);
             var store = new EfVerificationRequestStore<RetryingDbContext, int>(db);
             var request = new VerificationRequest<int> {
-                UserId = 10, Purpose = VerificationPurpose.Registration, Channel = VerificationChannel.Email,
-                Destination = "person@example.com", NormalizedDestination = "PERSON@EXAMPLE.COM",
-                PublicHandleHash = "handle", CodeVerifier = string.Empty, SendCount = 1,
-                CreatedAt = Now, LastSentAt = Now, ExpiresAt = Now.AddMinutes(10),
+                UserId = 10,
+                Purpose = VerificationPurpose.Registration,
+                Channel = VerificationChannel.Email,
+                Destination = "person@example.com",
+                NormalizedDestination = "PERSON@EXAMPLE.COM",
+                PublicHandleHash = "handle",
+                CodeVerifier = string.Empty,
+                SendCount = 1,
+                CreatedAt = Now,
+                LastSentAt = Now,
+                ExpiresAt = Now.AddMinutes(10),
                 Status = VerificationRequestStatus.Pending
             };
 

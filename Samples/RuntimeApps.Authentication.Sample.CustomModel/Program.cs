@@ -1,28 +1,14 @@
-using System.Text;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
+using RuntimeApps.Authentication.DependencyInjection;
+using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
-using RuntimeApps.Authentication.Endpoints.Roles;
-using RuntimeApps.Authentication.Endpoints.Users;
-using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
-using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
-using RuntimeApps.Authentication.EF.DependencyInjection;
-using RuntimeApps.Authentication.DependencyInjection;
-using RuntimeApps.Authentication.Shared.Extensions;
-using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
 using RuntimeApps.Authentication.Sample.CustomModel;
+using System.Text;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -102,7 +88,8 @@ if(app.Environment.IsDevelopment()) {
             var context = services.GetRequiredService<ApplicationDbContext>();
             context.Database.Migrate();
             context.Database.EnsureCreated();
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "An error occurred while seeding the database.");
         }

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     public sealed class VerificationCodeContext<TUser, TKey> where TKey : IEquatable<TKey> {
         public TUser User { get; init; }
         public TKey UserId { get; init; }

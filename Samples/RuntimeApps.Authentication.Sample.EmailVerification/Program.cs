@@ -1,6 +1,4 @@
-using System.Text;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -19,7 +17,8 @@ using RuntimeApps.Authentication.Identity.Models;
 using RuntimeApps.Authentication.Sample.EmailVerification;
 using RuntimeApps.Authentication.Sample.EmailVerification.Model;
 using RuntimeApps.Authentication.Sample.EmailVerification.Services;
-using RuntimeApps.Authentication.Shared.Extensions;
+using System.Text;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -87,7 +86,8 @@ if(app.Environment.IsDevelopment()) {
             // directly from the EF model; real applications should use EF Core migrations.
             services.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
             await DevelopmentAdminSeeder.SeedAsync(services, app.Configuration, logger);
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             logger.LogError(ex, "An error occurred while initializing the sample database.");
         }
     }

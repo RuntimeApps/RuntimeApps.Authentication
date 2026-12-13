@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -240,10 +240,11 @@ namespace RuntimeApps.Authentication.Endpoints.EmailChange {
                 typeof(IVerificationSender<TUser, TKey>),
                 typeof(IUserManager<TUser>)
             }.Where(type => !availability.IsService(type)).ToArray();
-            if(missing.Length > 0)
+            if(missing.Length > 0) {
                 throw new InvalidOperationException(
                     "Email change endpoints require AddVerificationServices(), AddEmailChange(), a persistent verification request " +
                     "store, and a verification sender. Missing: " + string.Join(", ", missing.Select(type => type.Name)));
+            }
         }
     }
 }

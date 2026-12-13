@@ -1,16 +1,15 @@
+﻿using Google.Apis.Auth;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.IdentityModel.Tokens;
+using Moq;
+using RuntimeApps.Authentication.Features.ExternalLogin.Models;
+using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Google.Apis.Auth;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
-using Moq;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
 namespace RuntimeApps.Authentication.Test {
     /// <summary>
     /// Provider-level validation matrix: invalid signature, issuer/audience mismatch, expiry, unverified
@@ -26,8 +25,7 @@ namespace RuntimeApps.Authentication.Test {
         private sealed class TestableGoogleProvider: GoogleExternalLoginProvider<IdentityUser> {
             private readonly Func<string, string, GoogleJsonWebSignature.Payload> _validate;
 
-            public TestableGoogleProvider(GoogleExternalLoginOption<IdentityUser> option,
-                                          Func<string, string, GoogleJsonWebSignature.Payload> validate)
+            public TestableGoogleProvider(GoogleExternalLoginOption<IdentityUser> option, Func<string, string, GoogleJsonWebSignature.Payload> validate)
                 : base(Microsoft.Extensions.Options.Options.Create(option), NullLogger<GoogleExternalLoginProvider<IdentityUser>>.Instance) {
                 _validate = validate;
             }
@@ -35,8 +33,7 @@ namespace RuntimeApps.Authentication.Test {
             public int ValidationCalls { get; private set; }
             public string RequestedAudience { get; private set; }
 
-            protected override Task<GoogleJsonWebSignature.Payload> ValidatePayloadAsync(
-                string token, string audience, CancellationToken cancellationToken) {
+            protected override Task<GoogleJsonWebSignature.Payload> ValidatePayloadAsync(string token, string audience, CancellationToken cancellationToken) {
                 ValidationCalls++;
                 RequestedAudience = audience;
                 return Task.FromResult(_validate(token, audience));
@@ -47,7 +44,10 @@ namespace RuntimeApps.Authentication.Test {
             new GoogleExternalLoginOption<IdentityUser> {
                 ClientId = clientId,
                 ClientSecret = "secret",
-                Mapper = payload => new IdentityUser { Email = payload.Email, UserName = payload.Email }
+                Mapper = payload => new IdentityUser {
+                    Email = payload.Email,
+                    UserName = payload.Email
+                }
             };
 
         [Fact]
@@ -168,10 +168,11 @@ namespace RuntimeApps.Authentication.Test {
                 var url = request.RequestUri.ToString();
                 RequestedUrls.Add(url);
                 foreach(var (prefix, body) in _routes) {
-                    if(url.StartsWith(prefix, StringComparison.Ordinal))
+                    if(url.StartsWith(prefix, StringComparison.Ordinal)) {
                         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
                             Content = new StringContent(body, Encoding.UTF8, "application/json")
                         });
+                    }
                 }
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             }
@@ -337,7 +338,10 @@ namespace RuntimeApps.Authentication.Test {
                 .Route("https://graph.facebook.com/debug_token?", debugTokenBody)
                 .Route("https://graph.facebook.com/v27.0/me?", meBody);
 
-        private static string DebugBody(long appId = FacebookAppId, long? userId = FacebookUserId, bool isValid = true, long expiresAt = 0) =>
+        private static string DebugBody(long appId = FacebookAppId,
+                                        long? userId = FacebookUserId,
+                                        bool isValid = true,
+                                        long expiresAt = 0) =>
             "{\"data\":{\"app_id\":" + appId + ",\"is_valid\":" + (isValid ? "true" : "false") +
             ",\"expires_at\":" + expiresAt +
             (userId.HasValue ? ",\"user_id\":" + userId.Value : string.Empty) + "}}";

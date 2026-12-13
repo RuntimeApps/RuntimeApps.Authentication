@@ -1,20 +1,10 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
 using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
-using RuntimeApps.Authentication.EF.DependencyInjection;
-using RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores;
 using RuntimeApps.Authentication.EF.Features.Verification.Stores;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Test {
     public class EfVerificationRequestStoreTest {
         [Fact]
@@ -92,26 +82,28 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("user"));
         }
 
-        private static VerificationRequest<int> CreateRequest(
-            int userId, string handleHash, DateTimeOffset now,
-            VerificationPurpose purpose = VerificationPurpose.Registration, string destination = "person@example.com") => new() {
-            UserId = userId,
-            Purpose = purpose,
-            Channel = VerificationChannel.Email,
-            Destination = destination,
-            NormalizedDestination = destination.ToUpperInvariant(),
-            PublicHandleHash = handleHash,
-            CodeVerifier = string.Empty,
-            CodeVersion = 0,
-            FailedAttempts = 0,
-            SendCount = 1,
-            CreatedAt = now,
-            LastSentAt = now,
-            ExpiresAt = now.AddMinutes(10),
-            Status = VerificationRequestStatus.Pending
-        };
+        private static VerificationRequest<int> CreateRequest(int userId,
+                                                              string handleHash,
+                                                              DateTimeOffset now,
+                                                              VerificationPurpose purpose = VerificationPurpose.Registration,
+                                                              string destination = "person@example.com") => new() {
+                UserId = userId,
+                Purpose = purpose,
+                Channel = VerificationChannel.Email,
+                Destination = destination,
+                NormalizedDestination = destination.ToUpperInvariant(),
+                PublicHandleHash = handleHash,
+                CodeVerifier = string.Empty,
+                CodeVersion = 0,
+                FailedAttempts = 0,
+                SendCount = 1,
+                CreatedAt = now,
+                LastSentAt = now,
+                ExpiresAt = now.AddMinutes(10),
+                Status = VerificationRequestStatus.Pending
+            };
 
-        private sealed class TestDbContext : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
+        private sealed class TestDbContext: IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
             public TestDbContext(DbContextOptions<TestDbContext> options) : base(options) { }
 
             protected override void OnModelCreating(ModelBuilder modelBuilder) {

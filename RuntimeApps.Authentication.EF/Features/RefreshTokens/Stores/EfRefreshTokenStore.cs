@@ -1,7 +1,7 @@
-using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+using System.Linq.Expressions;
 namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
     /// <summary>
     /// EF Core store. Atomic rotation requires a relational provider with transaction support.
@@ -13,10 +13,11 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
 
         public EfRefreshTokenStore(TDbContext dbContext) {
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
-            if(_dbContext.Model.FindEntityType(typeof(RefreshToken<TKey>)) == null)
+            if(_dbContext.Model.FindEntityType(typeof(RefreshToken<TKey>)) == null) {
                 throw new InvalidOperationException(
                     $"The DbContext model does not include {typeof(RefreshToken<TKey>).Name}. " +
                     $"Call modelBuilder.AddRefreshTokenEntity<{typeof(TKey).Name}>() in OnModelCreating.");
+            }
         }
 
         private static void PrepareGeneratedId(RefreshToken<TKey> token) {
@@ -54,12 +55,11 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
                 .AsNoTracking()
                 .SingleOrDefaultAsync(token => token.TokenHash == tokenHash, cancellationToken);
 
-        public async Task<bool> TryRotateAsync(
-            TKey tokenId,
-            string expectedTokenHash,
-            RefreshToken<TKey> replacement,
-            DateTimeOffset now,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TryRotateAsync(TKey tokenId,
+                                               string expectedTokenHash,
+                                               RefreshToken<TKey> replacement,
+                                               DateTimeOffset now,
+                                               CancellationToken cancellationToken = default) {
             if(!_dbContext.Database.IsRelational())
                 throw new NotSupportedException("Atomic refresh-token rotation requires a relational EF Core provider.");
 
@@ -97,7 +97,8 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
                     await transaction.CommitAsync(cancellationToken);
                     committed = true;
                     return true;
-                } finally {
+                }
+                finally {
                     // A rolled-back or failed insert must not stay tracked as a persisted row in the
                     // shared scoped context (it is shared with the Identity stores).
                     if(!committed)
@@ -119,11 +120,10 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
                 .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedAt, revokedAt), cancellationToken);
         }
 
-        public async Task<int> DeleteInactiveAsync(
-            DateTimeOffset now,
-            TimeSpan retention,
-            int batchSize,
-            CancellationToken cancellationToken = default) {
+        public async Task<int> DeleteInactiveAsync(DateTimeOffset now,
+                                                   TimeSpan retention,
+                                                   int batchSize,
+                                                   CancellationToken cancellationToken = default) {
             if(!_dbContext.Database.IsRelational())
                 throw new NotSupportedException("Refresh-token cleanup requires a relational EF Core provider.");
             ArgumentOutOfRangeException.ThrowIfLessThan(retention, TimeSpan.Zero);

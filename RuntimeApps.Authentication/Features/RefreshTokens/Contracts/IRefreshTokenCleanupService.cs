@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
+﻿namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
     /// <summary>
     /// Removes expired and revoked refresh-token records once they are older than the configured retention.
     /// Scheduling is the application's responsibility; the library never runs cleanup by itself.

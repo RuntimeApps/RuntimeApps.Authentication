@@ -1,24 +1,11 @@
-using MailKit.Net.Smtp;
+﻿using MailKit.Net.Smtp;
 using Microsoft.Extensions.Options;
 using MimeKit;
-using RuntimeApps.Authentication.Features.Account.Contracts;
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Sample.EmailVerification.Model;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
+using RuntimeApps.Authentication.Sample.EmailVerification.Model;
 namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
-    public sealed class MailKitVerificationSender<TUser, TKey> : IVerificationSender<TUser, TKey>
+    public sealed class MailKitVerificationSender<TUser, TKey>: IVerificationSender<TUser, TKey>
         where TKey : IEquatable<TKey> {
         private readonly SmtpVerificationOptions _options;
 
@@ -28,11 +15,10 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
                 throw new InvalidOperationException("SMTP verification options are invalid.");
         }
 
-        public async Task SendAsync(
-            VerificationCodeContext<TUser, TKey> context,
-            string code,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default) {
+        public async Task SendAsync(VerificationCodeContext<TUser, TKey> context,
+                                    string code,
+                                    DateTimeOffset expiresAt,
+                                    CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentException.ThrowIfNullOrWhiteSpace(context.Destination);
             ArgumentException.ThrowIfNullOrWhiteSpace(code);

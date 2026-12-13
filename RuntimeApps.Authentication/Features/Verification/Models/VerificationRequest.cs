@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     /// <summary>
     /// Persisted state for a verification operation. The raw public handle and verification code
     /// must never be stored in this entity.

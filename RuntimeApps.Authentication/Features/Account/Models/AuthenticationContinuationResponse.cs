@@ -1,5 +1,5 @@
+﻿using RuntimeApps.Authentication.Shared.Models;
 using System.Text.Json.Serialization;
-using RuntimeApps.Authentication.Shared.Models;
 
 namespace RuntimeApps.Authentication.Features.Account.Models {
     /// <summary>

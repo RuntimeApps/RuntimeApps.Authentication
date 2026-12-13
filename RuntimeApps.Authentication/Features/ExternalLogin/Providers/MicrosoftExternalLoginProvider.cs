@@ -1,5 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
@@ -7,6 +6,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
+using System.IdentityModel.Tokens.Jwt;
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
     public class MicrosoftExternalLoginProvider<TUser>: IExternalLoginProvider<TUser>
         where TUser : class, new() {
@@ -14,10 +14,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<MicrosoftExternalLoginProvider<TUser>> _logger;
 
-        public MicrosoftExternalLoginProvider(
-            IOptions<MicrosoftExternalLoginOption<TUser>> options,
-            IHttpClientFactory httpClientFactory,
-            ILogger<MicrosoftExternalLoginProvider<TUser>> logger) {
+        public MicrosoftExternalLoginProvider(IOptions<MicrosoftExternalLoginOption<TUser>> options, IHttpClientFactory httpClientFactory, ILogger<MicrosoftExternalLoginProvider<TUser>> logger) {
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -85,23 +82,28 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
                     EmailVerified = false,
                     EmailTrustMode = option.EmailTrust
                 };
-            } catch(OperationCanceledException) {
+            }
+            catch(OperationCanceledException) {
                 throw;
-            } catch(SecurityTokenException exception) {
+            }
+            catch(SecurityTokenException exception) {
                 _logger.LogWarning(
                     "Microsoft identity token validation failed. {ExceptionType}: {Reason}",
                     exception.GetType().FullName,
                     exception.Message);
                 return null;
-            } catch(HttpRequestException exception) {
+            }
+            catch(HttpRequestException exception) {
                 _logger.LogWarning(
                     "Microsoft OpenID Connect metadata request failed. Status code: {StatusCode}.",
                     exception.StatusCode);
                 return null;
-            } catch(InvalidOperationException exception) {
+            }
+            catch(InvalidOperationException exception) {
                 _logger.LogWarning("Microsoft external login configuration is invalid: {Reason}", exception.Message);
                 return null;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 _logger.LogError(
                     "Unexpected Microsoft external login validation failure. Exception type: {ExceptionType}.",
                     exception.GetType().FullName);

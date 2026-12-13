@@ -1,5 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -100,17 +99,16 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Same(services.GetRequiredService<ISignInManager<IdentityUser>>(), services.GetRequiredService<SignInManager<IdentityUser>>());
         }
 
-        public sealed class CustomUserManager : RuntimeAppsUserManager<IdentityUser> {
-            public CustomUserManager(
-                IUserStore<IdentityUser> store,
-                IOptions<IdentityOptions> optionsAccessor,
-                IPasswordHasher<IdentityUser> passwordHasher,
-                IEnumerable<IUserValidator<IdentityUser>> userValidators,
-                IEnumerable<IPasswordValidator<IdentityUser>> passwordValidators,
-                ILookupNormalizer keyNormalizer,
-                IdentityErrorDescriber errors,
-                IServiceProvider services,
-                ILogger<UserManager<IdentityUser>> logger)
+        public sealed class CustomUserManager: RuntimeAppsUserManager<IdentityUser> {
+            public CustomUserManager(IUserStore<IdentityUser> store,
+                                     IOptions<IdentityOptions> optionsAccessor,
+                                     IPasswordHasher<IdentityUser> passwordHasher,
+                                     IEnumerable<IUserValidator<IdentityUser>> userValidators,
+                                     IEnumerable<IPasswordValidator<IdentityUser>> passwordValidators,
+                                     ILookupNormalizer keyNormalizer,
+                                     IdentityErrorDescriber errors,
+                                     IServiceProvider services,
+                                     ILogger<UserManager<IdentityUser>> logger)
                 : base(store, optionsAccessor, passwordHasher, userValidators, passwordValidators,
                     keyNormalizer, errors, services, logger) {
             }

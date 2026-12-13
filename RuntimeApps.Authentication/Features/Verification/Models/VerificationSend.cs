@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     /// <summary>Immutable audit/rate-limit record for one attempted verification delivery.</summary>
     public sealed class VerificationSend {
         public long Id { get; set; }

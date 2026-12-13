@@ -1,4 +1,4 @@
-using Google.Apis.Auth;
+﻿using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,9 +10,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
         private readonly IOptions<GoogleExternalLoginOption<TUser>> _options;
         private readonly ILogger<GoogleExternalLoginProvider<TUser>> _logger;
 
-        public GoogleExternalLoginProvider(
-            IOptions<GoogleExternalLoginOption<TUser>> options,
-            ILogger<GoogleExternalLoginProvider<TUser>> logger) {
+        public GoogleExternalLoginProvider(IOptions<GoogleExternalLoginOption<TUser>> options, ILogger<GoogleExternalLoginProvider<TUser>> logger) {
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
@@ -25,8 +23,7 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
         /// as the only accepted audience. Overridable so the provider's own handling can be tested without
         /// reaching Google's certificate endpoint.
         /// </summary>
-        protected virtual Task<GoogleJsonWebSignature.Payload> ValidatePayloadAsync(
-            string token, string audience, CancellationToken cancellationToken) =>
+        protected virtual Task<GoogleJsonWebSignature.Payload> ValidatePayloadAsync(string token, string audience, CancellationToken cancellationToken) =>
             GoogleJsonWebSignature.ValidateAsync(token,
                 new GoogleJsonWebSignature.ValidationSettings {
                     Audience = new[] { audience }
@@ -57,9 +54,11 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
                     HostedDomain = payload.HostedDomain,
                     EmailTrustMode = option.EmailTrust
                 };
-            } catch(OperationCanceledException) {
+            }
+            catch(OperationCanceledException) {
                 throw;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 // Log the validation reason, but never log the supplied identity token.
                 _logger.LogWarning(
                     "Google external token validation failed. {ExceptionType}: {Reason}",

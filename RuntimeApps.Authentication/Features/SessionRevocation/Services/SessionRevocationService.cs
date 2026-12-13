@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
@@ -8,10 +8,7 @@ using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Features.SessionRevocation.Services {
     /// <summary>Default <see cref="ISessionRevocationService{TUser}"/>.</summary>
-    public sealed class SessionRevocationService<TUser, TKey>(
-        IUserSecurityStampManager<TUser> stampManager,
-        IRefreshTokenService<TKey> refreshTokens = null,
-        IAuthenticationEventPublisher eventPublisher = null) : ISessionRevocationService<TUser>
+    public sealed class SessionRevocationService<TUser, TKey>(IUserSecurityStampManager<TUser> stampManager, IRefreshTokenService<TKey> refreshTokens = null, IAuthenticationEventPublisher eventPublisher = null): ISessionRevocationService<TUser>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
         public async Task RevokeAllSessionsAsync(TUser user, string reason, CancellationToken cancellationToken = default) {

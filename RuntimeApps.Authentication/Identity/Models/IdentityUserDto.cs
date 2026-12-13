@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Identity.Models {
+﻿namespace RuntimeApps.Authentication.Identity.Models {
     public class IdentityUserDto: IdentityUserDto<string> {
 
     }

@@ -1,23 +1,23 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
-using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Services;
+using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
+using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Account.Services {
     public class UserAccountService<TUser, TKey>: IUserAccountService<TUser>
@@ -202,10 +202,17 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 : _externalLoginProviders.Select(provider => provider.Provider)
                     .FirstOrDefault(name => string.Equals(name, requested, StringComparison.OrdinalIgnoreCase));
 
-        private Task LoginFailedAsync(AuthenticationMethod method, string reason, TUser user, string provider = null, string statusReason = null) =>
+        private Task LoginFailedAsync(AuthenticationMethod method,
+                                      string reason,
+                                      TUser user,
+                                      string provider = null,
+                                      string statusReason = null) =>
             _events.PublishForAsync(new LoginFailed(method, reason, provider, StatusReason: statusReason), user == null ? null : (object)user.Id);
 
-        private async Task LoginSucceededAsync(Result<TUser, Token> result, TUser user, AuthenticationMethod method, string provider = null) {
+        private async Task LoginSucceededAsync(Result<TUser, Token> result,
+                                               TUser user,
+                                               AuthenticationMethod method,
+                                               string provider = null) {
             if(_events == null || !result.Succeeded)
                 return;
             // JWT mode returns the session id in the token; cookie mode returns no token, so the issuer reports it here.
@@ -245,9 +252,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             if(signInResult.RequiresTwoFactor && _twoFactorLogin != null)
                 return await BeginTwoFactorAsync(userInfo, cancellationToken);
             if(!signInResult.Succeeded) {
-                if(!signInResult.RequiresTwoFactor)
+                if(!signInResult.RequiresTwoFactor) {
                     await LoginFailedAsync(AuthenticationMethod.Password,
                         signInResult.IsLockedOut ? LoginFailureReasons.LockedOut : LoginFailureReasons.InvalidCredentials, userInfo);
+                }
+
                 return GetIdentityError(signInResult);
             }
 
@@ -284,10 +293,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             };
 
         public virtual async Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
-            if(user == null || !user.EmailConfirmed)
+            if(user == null || !user.EmailConfirmed) {
                 return new Result<TUser, Token>(
                     ResultCode.Forbidden,
                     Result.CreateErrors("EmailNotConfirmed", "The account must complete email verification before registration can be completed."));
+            }
 
             // A denied account gets the answer of a wrong verification code, so the response does not say that the code was
             // right or why the account was refused.

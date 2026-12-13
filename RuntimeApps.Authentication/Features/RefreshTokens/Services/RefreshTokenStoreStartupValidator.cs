@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {

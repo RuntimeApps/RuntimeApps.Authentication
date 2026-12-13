@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {
     /// <summary>Request to unlink the external identity of a provider from the signed-in account.</summary>

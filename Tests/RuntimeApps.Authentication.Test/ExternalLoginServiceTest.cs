@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -52,10 +52,16 @@ namespace RuntimeApps.Authentication.Test {
                 eventPublisher: _events);
 
         private IdentityUser SetupProvider(string email, bool trusted, IdentityUser mapped = null) {
-            var user = mapped ?? new IdentityUser { Email = email, UserName = email };
+            var user = mapped ?? new IdentityUser {
+                Email = email,
+                UserName = email
+            };
             _provider.Setup(p => p.ValidateAsync("token", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = _loginInfo, Email = email, EmailVerified = trusted
+                    User = user,
+                    LoginInfo = _loginInfo,
+                    Email = email,
+                    EmailVerified = trusted
                 });
             _trustPolicy.Setup(p => p.IsEmailTrusted(Provider, It.IsAny<ExternalLoginProviderResult<IdentityUser>>())).Returns(trusted);
             return user;
@@ -133,7 +139,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task TrustedEmail_ConfirmedExistingAccount_LinksWithoutTouchingPassword() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = true };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = true
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
             var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
@@ -149,7 +159,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task TrustedEmail_UnconfirmedExistingAccount_IsNeutralizedBeforeLinking() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             var order = new List<string>();
             _passwordManager.Setup(m => m.RemovePasswordAsync(existing)).Returns(() => {
@@ -181,7 +195,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task TrustedEmail_ConfirmedExistingAccount_PublishesExternalLoginLinked_NotNeutralized() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = true };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = true
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
             Assert.True((await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken)).Succeeded);
@@ -198,7 +216,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task TrustedEmail_UnconfirmedExistingAccount_PublishesExternalLoginLinked_AsNeutralized() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
             Assert.True((await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken)).Succeeded);
@@ -211,7 +233,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UnconfirmedExistingAccount_LinkFails_PublishesNoLinkedEvent() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _loginManager.Setup(m => m.AddLoginAsync(existing, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
 
@@ -223,7 +249,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UnconfirmedExistingAccount_WithoutPasswordManager_FailsClosedWithoutLinking() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
             var result = await CreateService(withPasswordManager: false).ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
@@ -236,7 +266,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UnconfirmedExistingAccount_PasswordRemovalFails_DoesNotLink() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _passwordManager.Setup(m => m.RemovePasswordAsync(existing)).ReturnsAsync(IdentityResult.Failed());
 
@@ -250,7 +284,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UnconfirmedExistingAccount_LinkFails_StaysUnconfirmed() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _loginManager.Setup(m => m.AddLoginAsync(existing, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
 
@@ -265,7 +303,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UnconfirmedExistingAccount_ConfirmUpdateFails_ResetsFlagAndFails() {
             SetupProvider(TrustedEmail, trusted: true);
-            var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Id = "existing",
+                Email = TrustedEmail,
+                EmailConfirmed = false
+            };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _userManager.Setup(m => m.UpdateAsync(existing)).ReturnsAsync(IdentityResult.Failed());
 
@@ -292,7 +334,11 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UntrustedEmail_ExistingAccountWithSameEmail_IsNeverLinked() {
             SetupProvider("victim@example.com", trusted: false);
-            var victim = new IdentityUser { Id = "victim", Email = "victim@example.com", EmailConfirmed = true };
+            var victim = new IdentityUser {
+                Id = "victim",
+                Email = "victim@example.com",
+                EmailConfirmed = true
+            };
             _emailManager.Setup(m => m.FindByEmailAsync("victim@example.com")).ReturnsAsync(victim);
 
             var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
@@ -305,7 +351,10 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task UntrustedEmail_KeepsMapperUserNameThatIsNotTheEmail() {
             var user = SetupProvider("someone@example.com", trusted: false,
-                mapped: new IdentityUser { Email = "someone@example.com", UserName = "custom-name" });
+                mapped: new IdentityUser {
+                    Email = "someone@example.com",
+                    UserName = "custom-name"
+                });
 
             var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 

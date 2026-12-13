@@ -1,20 +1,10 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
-using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
-using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores;
-using RuntimeApps.Authentication.EF.Features.Verification.Stores;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Test {
     public class EfRefreshTokenStoreTest {
         [Fact]
@@ -88,9 +78,8 @@ namespace RuntimeApps.Authentication.Test {
                 CreateToken(10, firstUserFamily, "A", now),
                 CreateToken(10, secondUserFamily, "B", now),
                 CreateToken(20, otherUserFamily, "C", now)
-            }) {
+            })
                 await store.CreateAsync(token, cancellationToken);
-            }
 
             await store.RevokeFamilyAsync(firstUserFamily, now.AddMinutes(1), cancellationToken);
             var revokedCount = await store.RevokeAllAsync(10, now.AddMinutes(2), cancellationToken);
@@ -105,7 +94,10 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Null(records.Single(token => token.UserId == 20).RevokedAt);
         }
 
-        private static RefreshToken<int> CreateToken(int userId, Guid familyId, string hashPrefix, DateTimeOffset now) => new() {
+        private static RefreshToken<int> CreateToken(int userId,
+                                                     Guid familyId,
+                                                     string hashPrefix,
+                                                     DateTimeOffset now) => new() {
             Id = default,
             UserId = userId,
             FamilyId = familyId,
@@ -115,7 +107,7 @@ namespace RuntimeApps.Authentication.Test {
             AbsoluteExpiresAt = now.AddDays(90)
         };
 
-        private sealed class TestDbContext : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
+        private sealed class TestDbContext: IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
             public TestDbContext(DbContextOptions<TestDbContext> options) : base(options) { }
 
             protected override void OnModelCreating(ModelBuilder modelBuilder) {

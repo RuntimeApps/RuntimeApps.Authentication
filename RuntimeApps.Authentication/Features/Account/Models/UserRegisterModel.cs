@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Features.Account.Models {
     public class UserRegisterModel<TUser, TKey>

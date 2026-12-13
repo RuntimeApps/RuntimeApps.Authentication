@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Identity.Contracts {
     /// <remarks>Identity password operations do not accept cancellation tokens; callers check before writing and finish essential session revocation afterward.</remarks>

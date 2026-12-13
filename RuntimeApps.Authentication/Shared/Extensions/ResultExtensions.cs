@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Shared.Extensions {
@@ -20,11 +20,13 @@ namespace RuntimeApps.Authentication.Shared.Extensions {
                     "InvalidUserName" => "The user name is invalid.",
                     _ => "The request could not be completed."
                 };
-                if(!errorDictionary.TryGetValue(key, out var descriptions)) descriptions = Array.Empty<string>();
+                if(!errorDictionary.TryGetValue(key, out var descriptions))
+                    descriptions = Array.Empty<string>();
                 errorDictionary[key] = descriptions.Append(message).Distinct().ToArray();
             }
 
-            if(errorDictionary.Count == 0) errorDictionary["request"] = new[] { "The request is invalid." };
+            if(errorDictionary.Count == 0)
+                errorDictionary["request"] = new[] { "The request is invalid." };
 
             return TypedResults.ValidationProblem(errorDictionary);
         }

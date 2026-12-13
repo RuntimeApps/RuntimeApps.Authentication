@@ -1,16 +1,14 @@
+﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Services;
 namespace RuntimeApps.Authentication.DependencyInjection {
     public static class RefreshTokenBuilderExtensions {
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration,
-            Action<RefreshTokenOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<RefreshTokenOptions> configure = null)
             where TUser : Microsoft.AspNetCore.Identity.IdentityUser<TKey>, new()
             where TRole : Microsoft.AspNetCore.Identity.IdentityRole<TKey>
             where TKey : IEquatable<TKey> {
@@ -18,7 +16,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             ArgumentNullException.ThrowIfNull(configuration);
             var configuredOptions = builder.Services.AddOptions<RefreshTokenOptions>()
                 .Bind(configuration.GetSection(RefreshTokenOptions.SectionName));
-            if (configure != null) configuredOptions.Configure(configure);
+            if(configure != null)
+                configuredOptions.Configure(configure);
             AddServices(builder, configuredOptions);
             return builder;
         }
@@ -27,9 +26,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// integration package or by the application. Without this call, refresh-token services
         /// are not registered and the existing authentication flow is unchanged.
         /// </summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder,
-            Action<RefreshTokenOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<RefreshTokenOptions> configure = null)
             where TUser : Microsoft.AspNetCore.Identity.IdentityUser<TKey>, new()
             where TRole : Microsoft.AspNetCore.Identity.IdentityRole<TKey>
             where TKey : IEquatable<TKey> {

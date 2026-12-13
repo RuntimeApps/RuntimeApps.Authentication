@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Identity.Contracts {
+﻿namespace RuntimeApps.Authentication.Identity.Contracts {
     /// <summary>
     /// Maps between the identity user entity and the DTO exposed by the API endpoints.
     /// Implement it with any mapping approach (hand-written, Mapperly, Mapster, AutoMapper, ...)

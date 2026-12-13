@@ -1,5 +1,5 @@
+﻿using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Identity.Contracts {
     /// <remarks>Identity claim operations do not accept cancellation tokens; handlers check cancellation before starting writes.</remarks>

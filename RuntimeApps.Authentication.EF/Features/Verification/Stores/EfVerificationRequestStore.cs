@@ -1,7 +1,7 @@
-using System.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using System.Data;
 namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
     /// <summary>
     /// Relational EF Core implementation. Conditional updates and serializable transactions protect
@@ -17,10 +17,11 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
         public EfVerificationRequestStore(TDbContext dbContext) {
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
             if(_dbContext.Model.FindEntityType(typeof(VerificationRequest<TKey>)) == null ||
-               _dbContext.Model.FindEntityType(typeof(VerificationSend)) == null)
+               _dbContext.Model.FindEntityType(typeof(VerificationSend)) == null) {
                 throw new InvalidOperationException(
                     $"The DbContext model does not include the verification entities. " +
                     $"Call modelBuilder.AddVerificationRequestEntity<{typeof(TKey).Name}>() in OnModelCreating.");
+            }
         }
 
         private static void PrepareGeneratedId(VerificationRequest<TKey> request) {
@@ -35,9 +36,10 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             }
             var typeCode = Type.GetTypeCode(typeof(TKey));
             if(typeCode is not (TypeCode.Byte or TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 or
-                TypeCode.SByte or TypeCode.UInt16 or TypeCode.UInt32 or TypeCode.UInt64))
+                TypeCode.SByte or TypeCode.UInt16 or TypeCode.UInt32 or TypeCode.UInt64)) {
                 throw new NotSupportedException(
                     $"Verification request key type '{typeof(TKey).FullName}' requires a non-default Id before persistence.");
+            }
         }
 
         private IQueryable<VerificationRequest<TKey>> Requests => _dbContext.Set<VerificationRequest<TKey>>();
@@ -54,11 +56,10 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             request.Id = originalId;
         }
 
-        public async Task<bool> TryCreateAsync(
-            VerificationRequest<TKey> request,
-            DateTimeOffset sendsSince,
-            int maximumSendsPerHour,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TryCreateAsync(VerificationRequest<TKey> request,
+                                               DateTimeOffset sendsSince,
+                                               int maximumSendsPerHour,
+                                               CancellationToken cancellationToken = default) {
             EnsureRelational();
             // Generated keys (Guid/string) are assigned once; database-generated integer keys are reset per attempt.
             PrepareGeneratedId(request);
@@ -113,7 +114,8 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
                     await transaction.CommitAsync(cancellationToken);
                     committed = true;
                     return true;
-                } finally {
+                }
+                finally {
                     // Keep the shared scoped context free of rows that were rolled back or failed.
                     if(!committed) {
                         ResetRequest(request, originalId);
@@ -124,12 +126,11 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             });
         }
 
-        public async Task<bool> TrySetInitialVerifierAsync(
-            TKey requestId,
-            string verifier,
-            DateTimeOffset sentAt,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TrySetInitialVerifierAsync(TKey requestId,
+                                                           string verifier,
+                                                           DateTimeOffset sentAt,
+                                                           DateTimeOffset expiresAt,
+                                                           CancellationToken cancellationToken = default) {
             EnsureRelational();
             var affected = await Requests.Where(item =>
                     item.Id.Equals(requestId) &&
@@ -144,22 +145,19 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             return affected == 1;
         }
 
-        public Task<VerificationRequest<TKey>> FindByHandleHashAsync(
-            string handleHash,
-            CancellationToken cancellationToken = default) =>
+        public Task<VerificationRequest<TKey>> FindByHandleHashAsync(string handleHash, CancellationToken cancellationToken = default) =>
             Requests.AsNoTracking().SingleOrDefaultAsync(
                 request => request.PublicHandleHash == handleHash, cancellationToken);
 
-        public async Task<bool> TryResendAsync(
-            TKey requestId,
-            int expectedCodeVersion,
-            string newCodeVerifier,
-            DateTimeOffset now,
-            DateTimeOffset expiresAt,
-            TimeSpan resendCooldown,
-            DateTimeOffset sendsSince,
-            int maximumSendsPerHour,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TryResendAsync(TKey requestId,
+                                               int expectedCodeVersion,
+                                               string newCodeVerifier,
+                                               DateTimeOffset now,
+                                               DateTimeOffset expiresAt,
+                                               TimeSpan resendCooldown,
+                                               DateTimeOffset sendsSince,
+                                               int maximumSendsPerHour,
+                                               CancellationToken cancellationToken = default) {
             EnsureRelational();
 
             var strategy = _dbContext.Database.CreateExecutionStrategy();
@@ -225,19 +223,19 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
                     await transaction.CommitAsync(cancellationToken);
                     committed = true;
                     return true;
-                } finally {
+                }
+                finally {
                     if(!committed && send != null)
                         Detach(send);
                 }
             });
         }
 
-        public async Task<bool> TryIncrementFailedAttemptsAsync(
-            TKey requestId,
-            int expectedCodeVersion,
-            int maximumFailedAttempts,
-            DateTimeOffset now,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TryIncrementFailedAttemptsAsync(TKey requestId,
+                                                                int expectedCodeVersion,
+                                                                int maximumFailedAttempts,
+                                                                DateTimeOffset now,
+                                                                CancellationToken cancellationToken = default) {
             EnsureRelational();
             var affected = await Requests.Where(item =>
                     item.Id.Equals(requestId) &&
@@ -254,11 +252,10 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             return affected == 1;
         }
 
-        public async Task<bool> TryConsumeAsync(
-            TKey requestId,
-            int expectedCodeVersion,
-            DateTimeOffset now,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TryConsumeAsync(TKey requestId,
+                                                int expectedCodeVersion,
+                                                DateTimeOffset now,
+                                                CancellationToken cancellationToken = default) {
             EnsureRelational();
             var affected = await Requests.Where(item =>
                     item.Id.Equals(requestId) &&
@@ -271,12 +268,11 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             return affected == 1;
         }
 
-        public async Task SupersedePendingAsync(
-            TKey userId,
-            VerificationPurpose purpose,
-            VerificationChannel channel,
-            string normalizedDestination,
-            CancellationToken cancellationToken = default) {
+        public async Task SupersedePendingAsync(TKey userId,
+                                                VerificationPurpose purpose,
+                                                VerificationChannel channel,
+                                                string normalizedDestination,
+                                                CancellationToken cancellationToken = default) {
             EnsureRelational();
             await Requests.Where(item =>
                     object.Equals(item.UserId, userId) &&
@@ -288,12 +284,11 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
                     item => item.Status, VerificationRequestStatus.Superseded), cancellationToken);
         }
 
-        public async Task SupersedeOtherPendingAsync(
-            TKey userId,
-            VerificationPurpose purpose,
-            VerificationChannel channel,
-            TKey keepRequestId,
-            CancellationToken cancellationToken = default) {
+        public async Task SupersedeOtherPendingAsync(TKey userId,
+                                                     VerificationPurpose purpose,
+                                                     VerificationChannel channel,
+                                                     TKey keepRequestId,
+                                                     CancellationToken cancellationToken = default) {
             EnsureRelational();
             await Requests.Where(item =>
                     object.Equals(item.UserId, userId) &&

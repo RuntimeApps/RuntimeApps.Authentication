@@ -1,5 +1,4 @@
-using RuntimeApps.Authentication.Shared.Models;
-using Google.Apis.Auth;
+﻿using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {

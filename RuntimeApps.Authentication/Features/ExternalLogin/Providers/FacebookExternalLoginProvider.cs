@@ -1,25 +1,21 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models.Facebook;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
-    public class FacebookExternalLoginProvider<TUser> : IExternalLoginProvider<TUser>
+    public class FacebookExternalLoginProvider<TUser>: IExternalLoginProvider<TUser>
         where TUser : class, new() {
         private readonly IOptions<FacebookExternalLoginOption<TUser>> _options;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<FacebookExternalLoginProvider<TUser>> _logger;
 
-        public FacebookExternalLoginProvider(
-            IOptions<FacebookExternalLoginOption<TUser>> options,
-            IHttpClientFactory httpClientFactory,
-            ILogger<FacebookExternalLoginProvider<TUser>> logger) {
+        public FacebookExternalLoginProvider(IOptions<FacebookExternalLoginOption<TUser>> options, IHttpClientFactory httpClientFactory, ILogger<FacebookExternalLoginProvider<TUser>> logger) {
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -75,21 +71,26 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
                     EmailVerified = false,
                     EmailTrustMode = option.EmailTrust
                 };
-            } catch(OperationCanceledException) {
+            }
+            catch(OperationCanceledException) {
                 throw;
-            } catch(HttpRequestException exception) {
+            }
+            catch(HttpRequestException exception) {
                 // Do not log request URLs: Facebook access tokens are sent in query parameters.
                 _logger.LogWarning(
                     "Facebook token validation request failed. Status code: {StatusCode}.",
                     exception.StatusCode);
                 return null;
-            } catch(JsonException exception) {
+            }
+            catch(JsonException exception) {
                 _logger.LogWarning("Facebook returned an invalid response: {Reason}", exception.Message);
                 return null;
-            } catch(FormatException exception) {
+            }
+            catch(FormatException exception) {
                 _logger.LogWarning("Facebook token validation response contained an invalid value: {Reason}", exception.Message);
                 return null;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 _logger.LogError(
                     "Unexpected Facebook external login validation failure. Exception type: {ExceptionType}.",
                     exception.GetType().FullName);

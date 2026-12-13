@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Shared.Models {
     public class ClaimDto {

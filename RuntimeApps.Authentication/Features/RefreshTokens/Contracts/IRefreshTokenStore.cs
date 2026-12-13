@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+﻿using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
     /// <summary>
     /// Persistence contract for refresh tokens. Implementations must make TryRotateAsync atomic:
@@ -8,12 +8,11 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
         where TKey : IEquatable<TKey> {
         Task CreateAsync(RefreshToken<TKey> token, CancellationToken cancellationToken = default);
         Task<RefreshToken<TKey>> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default);
-        Task<bool> TryRotateAsync(
-            TKey tokenId,
-            string expectedTokenHash,
-            RefreshToken<TKey> replacement,
-            DateTimeOffset now,
-            CancellationToken cancellationToken = default);
+        Task<bool> TryRotateAsync(TKey tokenId,
+                                  string expectedTokenHash,
+                                  RefreshToken<TKey> replacement,
+                                  DateTimeOffset now,
+                                  CancellationToken cancellationToken = default);
         Task RevokeFamilyAsync(Guid familyId, DateTimeOffset revokedAt, CancellationToken cancellationToken = default);
         Task<int> RevokeAllAsync(TKey userId, DateTimeOffset revokedAt, CancellationToken cancellationToken = default);
     }

@@ -1,9 +1,8 @@
-using RuntimeApps.Authentication.Shared.Models;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models.Facebook;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {
-    public class FacebookExternalLoginOption<TUser> : BaseExternalLoginOption
+    public class FacebookExternalLoginOption<TUser>: BaseExternalLoginOption
         where TUser : class, new() {
         public FacebookExternalLoginOption() {
             // Trusted by default so users are not blocked. Applications that do not want to rely on

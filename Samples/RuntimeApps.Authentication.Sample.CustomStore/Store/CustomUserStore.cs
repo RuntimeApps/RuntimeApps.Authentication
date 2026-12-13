@@ -1,5 +1,5 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
     public class CustomUserStore: UserStoreBase<IdentityUser, IdentityRole, string, IdentityUserClaim<string>, IdentityUserRole<string>, IdentityUserLogin<string>, IdentityUserToken<string>, IdentityRoleClaim<string>>, IProtectedUserStore<IdentityUser> {
@@ -28,9 +28,8 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
         }
 
         public override Task<IdentityResult> UpdateAsync(IdentityUser user, CancellationToken cancellationToken = default) {
-            if(UserData.ContainsKey(user.Id)) {
+            if(UserData.ContainsKey(user.Id))
                 UserData[user.Id] = user;
-            }
             return Task.FromResult(IdentityResult.Success);
         }
 
@@ -39,7 +38,7 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
             return Task.FromResult(IdentityResult.Success);
         }
 
-        public override Task<IdentityUser> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default) => 
+        public override Task<IdentityUser> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default) =>
             Task.FromResult(UserData.Values.FirstOrDefault(u => u.NormalizedEmail == normalizedEmail));
 
         public override Task<IdentityUser> FindByIdAsync(string userId, CancellationToken cancellationToken = default) {
@@ -47,10 +46,10 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
             return Task.FromResult(user);
         }
 
-        public override Task<IdentityUser> FindByNameAsync(string normalizedUserName, CancellationToken cancellationToken = default) => 
+        public override Task<IdentityUser> FindByNameAsync(string normalizedUserName, CancellationToken cancellationToken = default) =>
             FindByIdAsync(normalizedUserName, cancellationToken);
 
-        protected override Task<IdentityUser> FindUserAsync(string userId, CancellationToken cancellationToken) => 
+        protected override Task<IdentityUser> FindUserAsync(string userId, CancellationToken cancellationToken) =>
             FindByIdAsync(userId, cancellationToken);
 
         public override Task AddClaimsAsync(IdentityUser user, IEnumerable<Claim> claims, CancellationToken cancellationToken = default) {
@@ -75,8 +74,11 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
             return Task.CompletedTask;
         }
 
-        public override Task ReplaceClaimAsync(IdentityUser user, Claim claim, Claim newClaim, CancellationToken cancellationToken = default) {
-            var lastClaim = UserClaims.FirstOrDefault(uc=>uc.UserId == user.Id && uc.ClaimType == claim.Type && uc.ClaimValue == claim.Value);
+        public override Task ReplaceClaimAsync(IdentityUser user,
+                                               Claim claim,
+                                               Claim newClaim,
+                                               CancellationToken cancellationToken = default) {
+            var lastClaim = UserClaims.FirstOrDefault(uc => uc.UserId == user.Id && uc.ClaimType == claim.Type && uc.ClaimValue == claim.Value);
             if(lastClaim != null) {
                 lastClaim.ClaimValue = newClaim.Value;
                 lastClaim.ClaimType = newClaim.Type;
@@ -97,14 +99,20 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
         public override Task<IList<UserLoginInfo>> GetLoginsAsync(IdentityUser user, CancellationToken cancellationToken = default) =>
             Task.FromResult<IList<UserLoginInfo>>(UserLogins.Where(u => u.UserId == user.Id).Select(u => new UserLoginInfo(u.LoginProvider, u.ProviderKey, u.ProviderDisplayName)).ToList());
 
-        public override Task RemoveLoginAsync(IdentityUser user, string loginProvider, string providerKey, CancellationToken cancellationToken = default) {
-            var userlogin = UserLogins.FirstOrDefault(u=>u.UserId == user.Id && u.LoginProvider == loginProvider && u.ProviderKey == providerKey);
+        public override Task RemoveLoginAsync(IdentityUser user,
+                                              string loginProvider,
+                                              string providerKey,
+                                              CancellationToken cancellationToken = default) {
+            var userlogin = UserLogins.FirstOrDefault(u => u.UserId == user.Id && u.LoginProvider == loginProvider && u.ProviderKey == providerKey);
             if(userlogin != null)
                 UserLogins.Remove(userlogin);
             return Task.CompletedTask;
         }
 
-        protected override Task<IdentityUserLogin<string>> FindUserLoginAsync(string userId, string loginProvider, string providerKey, CancellationToken cancellationToken) => 
+        protected override Task<IdentityUserLogin<string>> FindUserLoginAsync(string userId,
+                                                                              string loginProvider,
+                                                                              string providerKey,
+                                                                              CancellationToken cancellationToken) =>
             Task.FromResult(UserLogins.FirstOrDefault(u => u.UserId == userId && u.LoginProvider == loginProvider && u.ProviderKey == providerKey));
 
         protected override Task<IdentityUserLogin<string>> FindUserLoginAsync(string loginProvider, string providerKey, CancellationToken cancellationToken) =>
@@ -115,7 +123,10 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
             return Task.FromResult(token);
         }
 
-        protected override Task<IdentityUserToken<string>> FindTokenAsync(IdentityUser user, string loginProvider, string name, CancellationToken cancellationToken) =>
+        protected override Task<IdentityUserToken<string>> FindTokenAsync(IdentityUser user,
+                                                                          string loginProvider,
+                                                                          string name,
+                                                                          CancellationToken cancellationToken) =>
             Task.FromResult(UserTokens.FirstOrDefault(u => u.UserId == user.Id && u.LoginProvider == loginProvider && u.Name == name));
 
         protected override Task RemoveUserTokenAsync(IdentityUserToken<string> token) {
@@ -131,7 +142,7 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
             return Task.CompletedTask;
         }
 
-        public override Task<IList<string>> GetRolesAsync(IdentityUser user, CancellationToken cancellationToken = default) => 
+        public override Task<IList<string>> GetRolesAsync(IdentityUser user, CancellationToken cancellationToken = default) =>
             Task.FromResult<IList<string>>(UserRoles.Where(r => r.UserId == user.Id).Select(r => r.RoleId).ToList());
 
         public override Task<IList<IdentityUser>> GetUsersInRoleAsync(string normalizedRoleName, CancellationToken cancellationToken = default) =>
@@ -140,7 +151,7 @@ namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
             Task.FromResult(UserRoles.Any(r => r.UserId == user.Id && r.RoleId == normalizedRoleName));
         public override Task RemoveFromRoleAsync(IdentityUser user, string normalizedRoleName, CancellationToken cancellationToken = default) {
             var userRole = UserRoles.FirstOrDefault(r => r.RoleId == normalizedRoleName && r.UserId == user.Id);
-            if (userRole != null)
+            if(userRole != null)
                 UserRoles.Remove(userRole);
             return Task.CompletedTask;
         }

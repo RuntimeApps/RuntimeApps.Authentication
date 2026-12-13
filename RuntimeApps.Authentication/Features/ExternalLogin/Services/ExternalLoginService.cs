@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -101,9 +101,10 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             if(string.IsNullOrWhiteSpace(request?.Provider) || string.IsNullOrWhiteSpace(request.Token))
                 return Fail(ResultCode.BadRequest, "InvalidExternalLogin", "Provider and token are required.");
 
-            if(!await IsReauthenticatedAsync(user, request, cancellationToken))
+            if(!await IsReauthenticatedAsync(user, request, cancellationToken)) {
                 return Fail(ResultCode.Forbidden, "ReauthenticationRequired",
                     "Re-authentication is required to link an external login.");
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             var provider = FindProvider(request.Provider);
@@ -124,10 +125,11 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 return Fail(ResultCode.Conflict, "ExternalLoginConflict", "The external login could not be linked.");
 
             var added = await _loginManager.AddLoginAsync(user, loginInfo);
-            if(!added.Succeeded)
+            if(!added.Succeeded) {
                 return added.Errors.Any(error => error.Code == "LoginAlreadyAssociated")
                     ? Fail(ResultCode.Conflict, "ExternalLoginConflict", "The external login could not be linked.")
                     : Fail(ResultCode.BadRequest, GenericFailureCode, GenericFailureDescription);
+            }
 
             // Two concurrent links of different identities for one provider can both pass the check above.
             var after = await _loginManager.GetLoginsAsync(user);
@@ -155,9 +157,10 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
 
             var target = matches[0];
             var otherLogins = logins.Where(login => !ReferenceEquals(login, target));
-            if(!await HasUsableMethodAsync(user, otherLogins))
+            if(!await HasUsableMethodAsync(user, otherLogins)) {
                 return Fail(ResultCode.Conflict, "LastAuthenticationMethod",
                     "The last authentication method of the account cannot be removed.");
+            }
 
             var removed = await _loginManager.RemoveLoginAsync(user, target.LoginProvider, target.ProviderKey);
             if(!removed.Succeeded)
@@ -232,7 +235,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 if(string.Equals(user.UserName, providerResult.Email, StringComparison.OrdinalIgnoreCase))
                     user.UserName = null;
                 user.Email = null;
-            } else if(string.IsNullOrWhiteSpace(user.Email)) {
+            }
+            else if(string.IsNullOrWhiteSpace(user.Email)) {
                 user.Email = trustedEmail;
             }
 
@@ -265,7 +269,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 var deleted = await _userManager.DeleteAsync(user);
                 if(deleted?.Succeeded != true)
                     _logger?.LogWarning("Removing an account whose external login could not be attached did not succeed.");
-            } catch(Exception exception) when(exception is not OperationCanceledException) {
+            }
+            catch(Exception exception) when(exception is not OperationCanceledException) {
                 _logger?.LogWarning("Removing an account whose external login could not be attached failed. Exception type: {ExceptionType}.",
                     exception.GetType().FullName);
             }

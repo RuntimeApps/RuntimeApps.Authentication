@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Shared.Models;
+﻿using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Identity.Contracts {
     public interface IJwtProvider<TUser>
         where TUser : class {

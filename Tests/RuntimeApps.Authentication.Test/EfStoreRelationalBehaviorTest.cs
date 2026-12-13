@@ -1,10 +1,10 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
-using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores;
+using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
 using RuntimeApps.Authentication.EF.Features.Verification.Stores;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
@@ -39,7 +39,8 @@ namespace RuntimeApps.Authentication.Test {
                 var rows = await verify.Set<RefreshToken<int>>().AsNoTracking().ToListAsync(cancellationToken);
                 Assert.Equal(2, rows.Count);
                 Assert.Single(rows, token => token.RevokedAt != null);
-            } finally {
+            }
+            finally {
                 SqliteConnection.ClearAllPools();
                 if(File.Exists(path))
                     File.Delete(path);
@@ -183,7 +184,10 @@ namespace RuntimeApps.Authentication.Test {
             ExpiresAt = Now.AddDays(30)
         };
 
-        private static VerificationRequest<int> NewRequest(int userId, string handleHash, DateTimeOffset now, string customPurpose = null) => new() {
+        private static VerificationRequest<int> NewRequest(int userId,
+                                                           string handleHash,
+                                                           DateTimeOffset now,
+                                                           string customPurpose = null) => new() {
             UserId = userId,
             Purpose = customPurpose == null ? VerificationPurpose.Registration : VerificationPurpose.Custom,
             Channel = VerificationChannel.Email,

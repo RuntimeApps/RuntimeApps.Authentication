@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Identity.Models;
 namespace RuntimeApps.Authentication.Identity {

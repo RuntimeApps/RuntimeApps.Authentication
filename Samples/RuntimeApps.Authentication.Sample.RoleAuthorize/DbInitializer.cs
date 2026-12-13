@@ -1,20 +1,16 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using RuntimeApps.Authentication.Features.Account.Contracts;
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.Registration.Contracts;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 namespace RuntimeApps.Authentication.Sample.RoleAuthorize {
     public static class DbInitializer {
-        public static void Initialize(ApplicationDbContext context, IUserManager<IdentityUser<int>> userManager, IUserRoleManager<IdentityUser<int>> userRoleManager, IRoleManager<IdentityRole<int>> roleManager) {
+        public static void Initialize(ApplicationDbContext context,
+                                      IUserManager<IdentityUser<int>> userManager,
+                                      IUserRoleManager<IdentityUser<int>> userRoleManager,
+                                      IRoleManager<IdentityRole<int>> roleManager) {
             context.Database.Migrate();
 
-            if(context.Users.Any()) {
+            if(context.Users.Any())
                 return;
-            }
 
             foreach(var roleName in RoleConsts.AllRoles()) {
                 var addRoleResult = roleManager.CreateAsync(new IdentityRole<int>(roleName)).Result;

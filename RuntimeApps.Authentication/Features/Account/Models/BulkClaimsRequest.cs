@@ -1,5 +1,5 @@
+﻿using RuntimeApps.Authentication.Shared.Models;
 using System.ComponentModel.DataAnnotations;
-using RuntimeApps.Authentication.Shared.Models;
 
 namespace RuntimeApps.Authentication.Features.Account.Models {
     /// <summary>Request body for applying or removing multiple user claims.</summary>

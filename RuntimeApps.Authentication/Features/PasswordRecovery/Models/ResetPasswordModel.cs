@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace RuntimeApps.Authentication.Features.PasswordRecovery.Models {
     /// <summary>Completes password recovery with a verification code or link token.</summary>

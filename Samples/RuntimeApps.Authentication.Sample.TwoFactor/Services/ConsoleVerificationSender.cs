@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.Verification.Contracts;
+﻿using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.Sample.TwoFactor.Services {
     /// <summary>
@@ -11,13 +11,12 @@ namespace RuntimeApps.Authentication.Sample.TwoFactor.Services {
     /// ILogger on purpose, so a code never reaches a configured logging provider. In a real application implement
     /// IVerificationSender with your delivery provider (see the EmailVerification sample for MailKit).
     /// </remarks>
-    public sealed class ConsoleVerificationSender<TUser, TKey> : IVerificationSender<TUser, TKey>
+    public sealed class ConsoleVerificationSender<TUser, TKey>: IVerificationSender<TUser, TKey>
         where TKey : IEquatable<TKey> {
-        public Task SendAsync(
-            VerificationCodeContext<TUser, TKey> context,
-            string code,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default) {
+        public Task SendAsync(VerificationCodeContext<TUser, TKey> context,
+                              string code,
+                              DateTimeOffset expiresAt,
+                              CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentException.ThrowIfNullOrWhiteSpace(context.Destination);
             ArgumentException.ThrowIfNullOrWhiteSpace(code);

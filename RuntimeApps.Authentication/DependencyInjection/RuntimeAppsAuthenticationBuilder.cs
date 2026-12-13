@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -71,7 +71,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             if(nativeManager == null || nativeManager.ImplementationType == typeof(UserManager<TUser>)) {
                 // Replace only Identity's default registration, or add our alias when none exists.
                 Services.Replace(ServiceDescriptor.Scoped<UserManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>()));
-            } else {
+            }
+            else {
                 // Preserve an existing consumer registration. It must use the documented
                 // RuntimeAppsUserManager customization point for all abstractions to share it.
                 Services.Replace(ServiceDescriptor.Scoped<RuntimeAppsUserManager<TUser>>(sp =>
@@ -141,7 +142,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             return this;
         }
         public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddUserMapper<TUserDto>(Func<TUser, TUserDto> toDto, Func<TUserDto, TUser> toUser) where TUserDto : class {
-            ArgumentNullException.ThrowIfNull(toDto); ArgumentNullException.ThrowIfNull(toUser);
+            ArgumentNullException.ThrowIfNull(toDto);
+            ArgumentNullException.ThrowIfNull(toUser);
             Services.Replace(ServiceDescriptor.Singleton<IUserMapper<TUser, TUserDto>>(new DelegateUserMapper<TUser, TUserDto>(toDto, toUser)));
             return this;
         }
@@ -170,13 +172,20 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             where TRoleStoreImpl : class, IRoleClaimStore<TRole> {
             Services.TryAddScoped<TUserStoreImpl>();
             Services.TryAddScoped<TRoleStoreImpl>();
-            AddUserStore<IUserStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserLoginStore<TUser>, TUserStoreImpl>();
-            AddUserStore<IUserClaimStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserPasswordStore<TUser>, TUserStoreImpl>();
-            AddUserStore<IUserSecurityStampStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserEmailStore<TUser>, TUserStoreImpl>();
-            AddUserStore<IUserLockoutStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserPhoneNumberStore<TUser>, TUserStoreImpl>();
-            AddUserStore<IQueryableUserStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserTwoFactorStore<TUser>, TUserStoreImpl>();
-            AddUserStore<IUserAuthenticationTokenStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserAuthenticatorKeyStore<TUser>, TUserStoreImpl>();
-            AddUserStore<IUserTwoFactorRecoveryCodeStore<TUser>, TUserStoreImpl>(); AddUserStore<IUserRoleStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserLoginStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserClaimStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserPasswordStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserSecurityStampStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserEmailStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserLockoutStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserPhoneNumberStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IQueryableUserStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserTwoFactorStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserAuthenticationTokenStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserAuthenticatorKeyStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserTwoFactorRecoveryCodeStore<TUser>, TUserStoreImpl>();
+            AddUserStore<IUserRoleStore<TUser>, TUserStoreImpl>();
             AddUserStore<IProtectedUserStore<TUser>, TUserStoreImpl>();
             Services.TryAddScoped<IRoleStore<TRole>>(sp => sp.GetRequiredService<TRoleStoreImpl>());
             Services.TryAddScoped<IRoleClaimStore<TRole>>(sp => sp.GetRequiredService<TRoleStoreImpl>());
@@ -188,7 +197,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
 
         private void AddBuiltInUserMappers() {
             Services.TryAddScoped<IUserMapper<TUser, IdentityUserDto<TKey>>, DefaultIdentityUserMapper<TUser, IdentityUserDto<TKey>, TKey>>();
-            if (typeof(TKey) == typeof(string))
+            if(typeof(TKey) == typeof(string))
                 Services.TryAdd(ServiceDescriptor.Scoped(typeof(IUserMapper<TUser, IdentityUserDto>), typeof(DefaultIdentityUserMapper<,,>).MakeGenericType(typeof(TUser), typeof(IdentityUserDto), typeof(TKey))));
         }
     }

@@ -1,7 +1,4 @@
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -10,6 +7,9 @@ using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
     /// <summary>
     /// Default <see cref="IRefreshTokenService{TKey}"/>. Rotation asks the account status policy before a token
@@ -25,13 +25,12 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
         private readonly TimeProvider _timeProvider;
         private readonly IAuthenticationEventPublisher _events;
 
-        public RefreshTokenService(
-            IRefreshTokenStore<TKey> store,
-            IUserManager<TUser> userManager,
-            IAccountStatusPolicy<TUser> accountStatusPolicy,
-            IOptions<RefreshTokenOptions> options,
-            TimeProvider timeProvider,
-            IAuthenticationEventPublisher eventPublisher = null) {
+        public RefreshTokenService(IRefreshTokenStore<TKey> store,
+                                   IUserManager<TUser> userManager,
+                                   IAccountStatusPolicy<TUser> accountStatusPolicy,
+                                   IOptions<RefreshTokenOptions> options,
+                                   TimeProvider timeProvider,
+                                   IAuthenticationEventPublisher eventPublisher = null) {
             _events = eventPublisher;
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
@@ -40,10 +39,7 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
             _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         }
 
-        public async Task<RefreshTokenSession<TKey>> CreateSessionAsync(
-            TKey userId,
-            string sessionName = null,
-            CancellationToken cancellationToken = default) {
+        public async Task<RefreshTokenSession<TKey>> CreateSessionAsync(TKey userId, string sessionName = null, CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(userId);
             ValidateSessionName(sessionName);
 
@@ -65,9 +61,7 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
             return ToSession(record, rawToken);
         }
 
-        public async Task<RefreshTokenSession<TKey>> RotateAsync(
-            string refreshToken,
-            CancellationToken cancellationToken = default) {
+        public async Task<RefreshTokenSession<TKey>> RotateAsync(string refreshToken, CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(refreshToken))
                 return null;
 
@@ -133,9 +127,8 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
                 var latest = await _store.FindByHashAsync(tokenHash, cancellationToken);
                 if(latest?.RevokedAt.HasValue == true &&
                    latest.HasReplacement &&
-                   _options.RevokeFamilyOnReuse) {
+                   _options.RevokeFamilyOnReuse)
                     await _store.RevokeFamilyAsync(latest.FamilyId, now, cancellationToken);
-                }
                 if(latest?.RevokedAt.HasValue == true && latest.HasReplacement)
                     await ReportReuseAsync(latest);
                 return null;
@@ -144,9 +137,7 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
             return ToSession(replacement, rawReplacement);
         }
 
-        public async Task<bool> RevokeAsync(
-            string refreshToken,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> RevokeAsync(string refreshToken, CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(refreshToken))
                 return false;
 
@@ -158,9 +149,7 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
             return true;
         }
 
-        public async Task<Guid?> RevokeSessionAsync(
-            string refreshToken,
-            CancellationToken cancellationToken = default) {
+        public async Task<Guid?> RevokeSessionAsync(string refreshToken, CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(refreshToken))
                 return null;
 
@@ -178,9 +167,10 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
         private async Task ReportReuseAsync(RefreshToken<TKey> reused) {
             await _events.PublishForAsync(
                 new RefreshTokenReuseDetected(reused.FamilyId, _options.RevokeFamilyOnReuse), (object)reused.UserId);
-            if(_options.RevokeFamilyOnReuse)
+            if(_options.RevokeFamilyOnReuse) {
                 await _events.PublishForAsync(
                     new SessionsRevoked(SessionRevocationScope.SingleSession, SessionRevocationReasons.RefreshTokenReuse, reused.FamilyId), (object)reused.UserId);
+            }
         }
 
         public Task<int> RevokeAllAsync(TKey userId, CancellationToken cancellationToken = default) {

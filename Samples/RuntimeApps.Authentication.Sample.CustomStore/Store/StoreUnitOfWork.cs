@@ -1,12 +1,10 @@
-﻿using System.Diagnostics.Contracts;
-using Microsoft.AspNetCore.Identity;
-using Swashbuckle.AspNetCore.SwaggerGen;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
     public class StoreUnitOfWork: IStoreUnitOfWork {
         private int UserClaimId = 1;
         private int RoleClaimId = 1;
-        
+
         public Dictionary<string, IdentityUser> Users { get; } = new Dictionary<string, IdentityUser>();
         public Dictionary<string, IdentityRole> Roles { get; } = new Dictionary<string, IdentityRole>();
         public List<IdentityUserRole<string>> UserRoles { get; } = new List<IdentityUserRole<string>>();

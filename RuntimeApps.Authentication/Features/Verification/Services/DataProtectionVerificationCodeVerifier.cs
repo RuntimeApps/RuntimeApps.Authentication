@@ -1,17 +1,16 @@
+﻿using Microsoft.AspNetCore.DataProtection;
+using RuntimeApps.Authentication.Features.Verification.Contracts;
+using RuntimeApps.Authentication.Features.Verification.Models;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.DataProtection;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Services {
     /// <summary>
     /// Protects verification codes with ASP.NET Core Data Protection and binds them to
     /// the request, user, purpose, channel, and destination.
     /// </summary>
-    public sealed class DataProtectionVerificationCodeVerifier<TKey> : IVerificationCodeVerifier<TKey>
+    public sealed class DataProtectionVerificationCodeVerifier<TKey>: IVerificationCodeVerifier<TKey>
         where TKey : IEquatable<TKey> {
         private readonly IDataProtector _protector;
 
@@ -58,21 +57,22 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
                 var supplied = Encoding.UTF8.GetBytes(code);
                 return expected.Length == supplied.Length &&
                        CryptographicOperations.FixedTimeEquals(expected, supplied);
-            } catch(CryptographicException) {
+            }
+            catch(CryptographicException) {
                 return false;
-            } catch(JsonException) {
+            }
+            catch(JsonException) {
                 return false;
             }
         }
 
-        private sealed record VerificationCodePayload(
-            string RequestId,
-            string UserId,
-            VerificationPurpose Purpose,
-            VerificationChannel Channel,
-            string CustomPurpose,
-            string CustomChannel,
-            string Destination,
-            string Code);
+        private sealed record VerificationCodePayload(string RequestId,
+                                                      string UserId,
+                                                      VerificationPurpose Purpose,
+                                                      VerificationChannel Channel,
+                                                      string CustomPurpose,
+                                                      string CustomChannel,
+                                                      string Destination,
+                                                      string Code);
     }
 }

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Builder;
+﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -43,11 +43,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
         /// </param>
         /// <param name="mapSessionRevocation">Set to false to leave out <c>DELETE admin/users/{userId}/sessions</c>.</param>
         /// <remarks>Each endpoint also has its own method: <c>MapAdminCreateUserApi</c>, <c>MapAdminTwoFactorApi</c> and <c>MapAdminSessionApi</c>.</remarks>
-        public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(
-            this IEndpointRouteBuilder endpoints,
-            string authorizationPolicy = null,
-            bool mapTwoFactorReset = true,
-            bool mapSessionRevocation = true)
+        public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(this IEndpointRouteBuilder endpoints,
+                                                                                   string authorizationPolicy = null,
+                                                                                   bool mapTwoFactorReset = true,
+                                                                                   bool mapSessionRevocation = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {
@@ -83,9 +82,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 IUserManager<TUser> userManager,
                 [FromServices] IUserMapper<TUser, TUserDto> mapper,
                 CancellationToken cancellationToken) => {
-                    if(request?.UserInfo == null || string.IsNullOrEmpty(request.Password))
+                    if(request?.UserInfo == null || string.IsNullOrEmpty(request.Password)) {
                         return ValidationProblemFactory.CreateValidationProblem(
                             "InvalidUser", "User information and password are required.");
+                    }
 
                     cancellationToken.ThrowIfCancellationRequested();
                     var user = mapper.ToUser(request.UserInfo);

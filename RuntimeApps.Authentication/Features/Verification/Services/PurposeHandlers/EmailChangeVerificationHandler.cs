@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -35,7 +35,10 @@ namespace RuntimeApps.Authentication.Features.Verification.Services.PurposeHandl
         /// Changes the address through Identity (set, confirmed, security stamp rotated). Shared by the verified change
         /// and the administrator's direct change, so both follow the same duplicate and user-name rules.
         /// </summary>
-        internal static async Task<Result<TUser>> ApplyAsync(IUserEmailManager<TUser> emailManager, ILookupNormalizer normalizer, TUser user, string newEmail) {
+        internal static async Task<Result<TUser>> ApplyAsync(IUserEmailManager<TUser> emailManager,
+                                                             ILookupNormalizer normalizer,
+                                                             TUser user,
+                                                             string newEmail) {
             // Identity only rejects a duplicate when RequireUniqueEmail is on, so the check is made here. Another account
             // holding the address is reported like any unusable request, so the caller learns nothing about that account.
             var holder = await emailManager.FindByEmailAsync(newEmail);

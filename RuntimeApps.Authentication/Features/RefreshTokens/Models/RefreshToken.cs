@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RefreshTokens.Models {
+﻿namespace RuntimeApps.Authentication.Features.RefreshTokens.Models {
     /// <summary>
     /// Persisted refresh-token record. The raw token is never stored; only its SHA-256 hash is persisted.
     /// </summary>

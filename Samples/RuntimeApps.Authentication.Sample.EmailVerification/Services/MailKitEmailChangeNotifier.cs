@@ -1,4 +1,4 @@
-using MailKit.Net.Smtp;
+﻿using MailKit.Net.Smtp;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
@@ -11,11 +11,15 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
     /// library calls it after the change is saved and ignores (and logs) a failure. It reuses the SMTP options of the
     /// verification sender.
     /// </summary>
-    public sealed class MailKitEmailChangeNotifier<TUser>(IOptions<SmtpVerificationOptions> options) : IEmailChangeNotifier<TUser>
+    public sealed class MailKitEmailChangeNotifier<TUser>(IOptions<SmtpVerificationOptions> options): IEmailChangeNotifier<TUser>
         where TUser : class {
         private readonly SmtpVerificationOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
 
-        public async Task NotifyEmailChangedAsync(TUser user, string previousEmail, string newEmail, EmailChangeInitiator initiator, CancellationToken cancellationToken = default) {
+        public async Task NotifyEmailChangedAsync(TUser user,
+                                                  string previousEmail,
+                                                  string newEmail,
+                                                  EmailChangeInitiator initiator,
+                                                  CancellationToken cancellationToken = default) {
             var message = new MimeMessage();
             message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
             message.To.Add(MailboxAddress.Parse(previousEmail));

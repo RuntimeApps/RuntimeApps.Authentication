@@ -1,34 +1,18 @@
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using RuntimeApps.Authentication.DependencyInjection;
-using RuntimeApps.Authentication.Shared.Extensions;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.ExternalLogin.Models;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.Registration.Models;
-using RuntimeApps.Authentication.Features.Verification.Models;
-using RuntimeApps.Authentication.Identity.Models;
-using RuntimeApps.Authentication.Shared.Models;
-using RuntimeApps.Authentication.Sample.ClaimAuthorize;
-using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
-using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
-using RuntimeApps.Authentication.EF.DependencyInjection;
-using System.Text.Json.Serialization;
 using Microsoft.IdentityModel.Tokens;
-using RuntimeApps.Authentication.Features.Account.Contracts;
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.Registration.Contracts;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
+using RuntimeApps.Authentication.DependencyInjection;
+using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.Account;
 using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.Roles;
 using RuntimeApps.Authentication.Endpoints.Users;
+using RuntimeApps.Authentication.Identity.Contracts;
+using RuntimeApps.Authentication.Identity.Models;
+using RuntimeApps.Authentication.Sample.ClaimAuthorize;
+using System.Text;
+using System.Text.Json.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -89,7 +73,8 @@ if(app.Environment.IsDevelopment()) {
             var userRoleManager = services.GetRequiredService<IUserRoleManager<IdentityUser<int>>>();
             var roleManager = services.GetRequiredService<IRoleManager<IdentityRole<int>>>();
             DbInitializer.Initialize(dbContext, userManager, userRoleManager, roleManager);
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "An error occurred while seeding the database.");
         }

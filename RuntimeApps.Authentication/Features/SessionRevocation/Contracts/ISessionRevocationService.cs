@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.SessionRevocation.Contracts {
+﻿namespace RuntimeApps.Authentication.Features.SessionRevocation.Contracts {
     /// <summary>
     /// The single place that ends a user's sessions after a security-relevant change.
     /// </summary>

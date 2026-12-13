@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {
     public sealed class ExternalLoginProviderResult<TUser> where TUser : class {

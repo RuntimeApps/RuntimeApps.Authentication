@@ -1,6 +1,6 @@
-using System.Text.Json;
-using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+﻿using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using System.Text.Json;
 
 namespace RuntimeApps.Authentication.Sample.Services {
     /// <summary>
@@ -18,7 +18,7 @@ namespace RuntimeApps.Authentication.Sample.Services {
     /// accounts. The event-specific fields (a reason, a provider, a role name) are logged as JSON in <c>Details</c>.
     /// </para>
     /// </remarks>
-    public sealed class StructuredLoggingEventSink(ILogger<StructuredLoggingEventSink> logger) : IAuthenticationEventSink {
+    public sealed class StructuredLoggingEventSink(ILogger<StructuredLoggingEventSink> logger): IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             ArgumentNullException.ThrowIfNull(authenticationEvent);
             var level = authenticationEvent.Outcome == AuthenticationEventOutcome.Failure ? LogLevel.Warning : LogLevel.Information;

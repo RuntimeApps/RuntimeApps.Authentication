@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Account.Models {
+﻿namespace RuntimeApps.Authentication.Features.Account.Models {
     /// <summary>
     /// Controls whether a signed, unexpired access token is also checked against the user's current security stamp and
     /// account status on every request.
