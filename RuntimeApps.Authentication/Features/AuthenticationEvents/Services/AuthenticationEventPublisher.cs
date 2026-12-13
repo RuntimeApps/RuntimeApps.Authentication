@@ -1,10 +1,10 @@
-﻿using System.Diagnostics;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using System.Diagnostics;
 
 namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 

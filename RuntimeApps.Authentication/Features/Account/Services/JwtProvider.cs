@@ -1,9 +1,9 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
+using System.IdentityModel.Tokens.Jwt;
 namespace RuntimeApps.Authentication.Features.Account.Services {
     /// <summary>
     /// Issues access JWTs signed with <c>TokenValidationParameters.IssuerSigningKey</c>. The algorithm follows the key type

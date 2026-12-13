@@ -1,10 +1,10 @@
-﻿using System.Text;
-using System.Text.Json.Nodes;
-using FluentAssertions;
+﻿using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace RuntimeApps.Authentication.Test;
 

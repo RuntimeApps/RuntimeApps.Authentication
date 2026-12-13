@@ -1,11 +1,11 @@
-﻿using System.Net;
+﻿using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
+using RuntimeApps.Authentication.Features.RateLimiting.Models;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
-using Microsoft.Extensions.Options;
-using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
-using RuntimeApps.Authentication.Features.RateLimiting.Models;
 
 namespace RuntimeApps.Authentication.Features.RateLimiting.Services;
 

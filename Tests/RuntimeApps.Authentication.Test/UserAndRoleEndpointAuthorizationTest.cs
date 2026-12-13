@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using RuntimeApps.Authentication.Endpoints.Roles;
 using Moq;
+using RuntimeApps.Authentication.Endpoints.Roles;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Identity.Contracts;
 

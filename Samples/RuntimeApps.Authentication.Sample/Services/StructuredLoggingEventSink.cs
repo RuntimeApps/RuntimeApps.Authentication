@@ -1,6 +1,6 @@
-﻿using System.Text.Json;
-using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+﻿using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using System.Text.Json;
 
 namespace RuntimeApps.Authentication.Sample.Services {
     /// <summary>

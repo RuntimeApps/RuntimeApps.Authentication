@@ -1,8 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Features.Verification.Services;
 

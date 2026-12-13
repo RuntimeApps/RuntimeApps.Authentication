@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -8,6 +7,7 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
+using System.Collections.Concurrent;
 
 namespace RuntimeApps.Authentication.Test;
 

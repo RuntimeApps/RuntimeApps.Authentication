@@ -1,6 +1,5 @@
-﻿using RuntimeApps.Authentication.Shared.Models;
+﻿using Microsoft.AspNetCore.Identity;
 using System.IdentityModel.Tokens.Jwt;
-using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {
     public class MicrosoftExternalLoginOption<TUser>: BaseExternalLoginOption

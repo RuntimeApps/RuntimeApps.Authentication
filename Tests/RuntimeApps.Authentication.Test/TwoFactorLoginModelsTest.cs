@@ -1,6 +1,6 @@
-﻿using System.Text.Json;
-using RuntimeApps.Authentication.Features.Account.Models;
+﻿using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Shared.Models;
+using System.Text.Json;
 
 namespace RuntimeApps.Authentication.Test;
 

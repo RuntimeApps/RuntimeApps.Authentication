@@ -1,16 +1,15 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Net;
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
-using Google.Apis.Auth;
+﻿using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 namespace RuntimeApps.Authentication.Test {
     /// <summary>
     /// Provider-level validation matrix: invalid signature, issuer/audience mismatch, expiry, unverified

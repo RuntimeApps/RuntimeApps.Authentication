@@ -1,8 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +14,10 @@ using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.Account.Services;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Test;
 

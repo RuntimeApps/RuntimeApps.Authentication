@@ -1,23 +1,21 @@
-﻿using System.Net;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
-using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.EmailChange;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
-using RuntimeApps.Authentication.Features.Reauthentication.Models;
 using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RateLimiting.Services;
+using RuntimeApps.Authentication.Features.Reauthentication.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
+using System.Net;
 using TestUser = Microsoft.AspNetCore.Identity.IdentityUser<int>;
 
 namespace RuntimeApps.Authentication.Test;

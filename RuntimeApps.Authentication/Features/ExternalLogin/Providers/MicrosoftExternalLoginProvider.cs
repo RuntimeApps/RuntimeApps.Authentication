@@ -1,5 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
@@ -7,6 +6,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
+using System.IdentityModel.Tokens.Jwt;
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
     public class MicrosoftExternalLoginProvider<TUser>: IExternalLoginProvider<TUser>
         where TUser : class, new() {

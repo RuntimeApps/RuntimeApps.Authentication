@@ -1,5 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
-using RuntimeApps.Authentication.Features.Reauthentication.Models;
+﻿using RuntimeApps.Authentication.Features.Reauthentication.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace RuntimeApps.Authentication.Features.EmailChange.Models;
 

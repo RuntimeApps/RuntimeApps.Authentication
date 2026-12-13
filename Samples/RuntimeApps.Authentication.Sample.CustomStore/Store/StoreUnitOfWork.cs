@@ -1,6 +1,4 @@
-﻿using System.Diagnostics.Contracts;
-using Microsoft.AspNetCore.Identity;
-using Swashbuckle.AspNetCore.SwaggerGen;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
     public class StoreUnitOfWork: IStoreUnitOfWork {

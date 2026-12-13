@@ -1,7 +1,7 @@
-﻿using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+using System.Linq.Expressions;
 namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
     /// <summary>
     /// EF Core store. Atomic rotation requires a relational provider with transaction support.

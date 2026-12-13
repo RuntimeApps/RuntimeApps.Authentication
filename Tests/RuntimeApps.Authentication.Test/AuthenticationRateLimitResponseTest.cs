@@ -1,8 +1,8 @@
-﻿using System.Text;
-using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using RuntimeApps.Authentication.Shared.Extensions;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace RuntimeApps.Authentication.Test;
 

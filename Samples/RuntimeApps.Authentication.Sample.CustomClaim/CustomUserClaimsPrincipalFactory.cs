@@ -1,6 +1,6 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Sample.CustomClaim {
     public class CustomUserClaimsPrincipalFactory: UserClaimsPrincipalFactory<IdentityUser<int>, IdentityRole<int>> {

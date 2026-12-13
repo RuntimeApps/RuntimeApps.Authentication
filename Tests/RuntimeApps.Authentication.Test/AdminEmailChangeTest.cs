@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -19,7 +19,6 @@ using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
-using Microsoft.Extensions.DependencyInjection;
 using TestUser = Microsoft.AspNetCore.Identity.IdentityUser<int>;
 
 namespace RuntimeApps.Authentication.Test;

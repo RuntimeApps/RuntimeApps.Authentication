@@ -1,5 +1,4 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -7,6 +6,7 @@ using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Features.Account.Services;
 

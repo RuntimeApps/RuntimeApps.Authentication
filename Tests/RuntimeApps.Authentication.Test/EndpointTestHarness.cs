@@ -1,8 +1,4 @@
-﻿using System.Net;
-using System.Security.Claims;
-using System.Text;
-using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -10,6 +6,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using RuntimeApps.Authentication.DependencyInjection;
+using System.Net;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace RuntimeApps.Authentication.Test;
 

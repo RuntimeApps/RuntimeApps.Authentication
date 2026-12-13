@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Moq;
-using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Shared.Models;
 
 namespace RuntimeApps.Authentication.Test;

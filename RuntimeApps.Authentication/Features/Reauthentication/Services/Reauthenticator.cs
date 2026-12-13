@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
+﻿using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.Reauthentication.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 

@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
+﻿using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;

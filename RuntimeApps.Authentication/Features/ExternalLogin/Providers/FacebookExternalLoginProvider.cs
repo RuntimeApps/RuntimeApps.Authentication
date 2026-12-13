@@ -1,13 +1,12 @@
-﻿using System.Globalization;
-using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models.Facebook;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
     public class FacebookExternalLoginProvider<TUser>: IExternalLoginProvider<TUser>

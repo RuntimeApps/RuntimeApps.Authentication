@@ -1,6 +1,4 @@
-﻿using System.Net;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -15,6 +13,8 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
+using System.Net;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Test;
 

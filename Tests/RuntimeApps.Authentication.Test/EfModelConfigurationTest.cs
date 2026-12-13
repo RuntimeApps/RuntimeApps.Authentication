@@ -1,11 +1,11 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations;
 using RuntimeApps.Authentication.EF.Features.Verification.Configurations;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
-using Microsoft.AspNetCore.Identity;
 namespace RuntimeApps.Authentication.Test {
     public class EfModelConfigurationTest {
         [Fact]

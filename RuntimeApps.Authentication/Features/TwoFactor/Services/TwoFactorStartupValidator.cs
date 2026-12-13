@@ -1,11 +1,11 @@
-﻿using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
+using System.Text.RegularExpressions;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 

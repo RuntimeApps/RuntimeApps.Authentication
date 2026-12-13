@@ -13,9 +13,9 @@ using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
+using PurposeHandler = RuntimeApps.Authentication.Features.Verification.Contracts.IVerificationPurposeHandler<Microsoft.AspNetCore.Identity.IdentityUser<int>, int>;
 using TestUser = Microsoft.AspNetCore.Identity.IdentityUser<int>;
 using Workflow = RuntimeApps.Authentication.Features.Verification.Services.VerificationWorkflowService<Microsoft.AspNetCore.Identity.IdentityUser<int>, int>;
-using PurposeHandler = RuntimeApps.Authentication.Features.Verification.Contracts.IVerificationPurposeHandler<Microsoft.AspNetCore.Identity.IdentityUser<int>, int>;
 
 namespace RuntimeApps.Authentication.Test;
 

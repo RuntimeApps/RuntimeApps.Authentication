@@ -1,5 +1,4 @@
-﻿using System.Net;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -8,6 +7,7 @@ using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.Features.RateLimiting.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RateLimiting.Services;
+using System.Net;
 
 namespace RuntimeApps.Authentication.Test;
 

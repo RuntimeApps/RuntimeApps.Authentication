@@ -1,9 +1,9 @@
-﻿using System.Reflection;
-using System.Text.RegularExpressions;
-using RuntimeApps.Authentication.Features.AccountStatus.Models;
+﻿using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace RuntimeApps.Authentication.Test;
 

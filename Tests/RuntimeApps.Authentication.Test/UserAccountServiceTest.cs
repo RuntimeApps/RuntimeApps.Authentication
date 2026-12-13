@@ -4,20 +4,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Moq;
 using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.Account.Services;
 using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
-using RuntimeApps.Authentication.Features.Registration.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Features.Account.Services;
-using RuntimeApps.Authentication.Features.ExternalLogin.Providers;
-using RuntimeApps.Authentication.Features.ExternalLogin.Services;
-using RuntimeApps.Authentication.Features.PasswordRecovery.Services;
-using RuntimeApps.Authentication.Features.RefreshTokens.Services;
-using RuntimeApps.Authentication.Features.Registration.Services;
-using RuntimeApps.Authentication.Features.Verification.Services;
-using RuntimeApps.Authentication.Identity;
 namespace RuntimeApps.Authentication.Test {
     public class UserAccountServiceTest {
         private const IdentityUser nullUSer = null;

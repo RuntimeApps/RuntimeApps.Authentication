@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
+﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
@@ -10,7 +9,7 @@ using RuntimeApps.Authentication.Endpoints.Roles;
 using RuntimeApps.Authentication.Endpoints.Roles.Models;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Shared.Models;
+using System.Text.Json;
 
 namespace RuntimeApps.Authentication.Test;
 

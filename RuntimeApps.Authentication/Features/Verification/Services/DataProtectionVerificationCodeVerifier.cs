@@ -1,11 +1,10 @@
-﻿using System.Globalization;
+﻿using Microsoft.AspNetCore.DataProtection;
+using RuntimeApps.Authentication.Features.Verification.Contracts;
+using RuntimeApps.Authentication.Features.Verification.Models;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.DataProtection;
-using RuntimeApps.Authentication.Features.Verification.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Services {
     /// <summary>
     /// Protects verification codes with ASP.NET Core Data Protection and binds them to

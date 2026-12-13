@@ -1,6 +1,6 @@
-﻿using System.Globalization;
-using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
+﻿using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+using System.Globalization;
 
 namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 

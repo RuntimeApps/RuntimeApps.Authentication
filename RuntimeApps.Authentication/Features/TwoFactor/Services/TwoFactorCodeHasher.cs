@@ -1,6 +1,6 @@
-﻿using System.Security.Cryptography;
+﻿using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+using System.Security.Cryptography;
 using System.Text;
-using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 

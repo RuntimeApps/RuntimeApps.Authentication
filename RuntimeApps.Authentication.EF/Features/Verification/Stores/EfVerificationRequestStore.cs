@@ -1,7 +1,7 @@
-﻿using System.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using System.Data;
 namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
     /// <summary>
     /// Relational EF Core implementation. Conditional updates and serializable transactions protect

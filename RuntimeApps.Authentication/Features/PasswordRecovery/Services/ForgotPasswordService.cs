@@ -1,15 +1,15 @@
 ﻿using Microsoft.AspNetCore.Identity;
-using RuntimeApps.Authentication.Features.Verification.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
-using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
-using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
+using RuntimeApps.Authentication.Features.Verification.Services;
+using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
     public sealed class ForgotPasswordService<TUser, TKey>: IForgotPasswordService<TUser, TKey>

@@ -1,5 +1,5 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Sample.CustomStore.Store {
     public class CustomRoleStore: RoleStoreBase<IdentityRole, string, IdentityUserRole<string>, IdentityRoleClaim<string>> {

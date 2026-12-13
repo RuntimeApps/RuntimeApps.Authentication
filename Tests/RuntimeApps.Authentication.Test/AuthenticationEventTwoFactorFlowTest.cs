@@ -3,7 +3,6 @@ using RuntimeApps.Authentication.Features.AccountStatus.Services;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Features.Verification.Models;
-using Moq;
 
 namespace RuntimeApps.Authentication.Test;
 

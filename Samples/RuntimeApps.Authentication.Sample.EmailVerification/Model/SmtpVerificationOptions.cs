@@ -1,5 +1,5 @@
-﻿using System.Net.Mail;
-using MailKit.Security;
+﻿using MailKit.Security;
+using System.Net.Mail;
 
 namespace RuntimeApps.Authentication.Sample.EmailVerification.Model {
     public sealed class SmtpVerificationOptions {

@@ -1,7 +1,7 @@
-﻿using System.Text;
-using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+﻿using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
+using System.Text;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 

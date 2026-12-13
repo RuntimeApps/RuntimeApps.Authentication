@@ -1,5 +1,4 @@
-﻿using RuntimeApps.Authentication.Shared.Models;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models.Facebook;
 
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {

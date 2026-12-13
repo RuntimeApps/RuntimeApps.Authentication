@@ -1,7 +1,7 @@
-﻿using System.Net;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RateLimiting.Services;
+using System.Net;
 
 namespace RuntimeApps.Authentication.Test;
 

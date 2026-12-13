@@ -1,5 +1,4 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Moq;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -8,6 +7,7 @@ using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.SessionRevocation.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
+using System.Security.Claims;
 
 namespace RuntimeApps.Authentication.Test;
 

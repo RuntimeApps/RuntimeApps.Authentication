@@ -1,7 +1,7 @@
-﻿using System.Data;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
+using System.Data;
 
 namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores;
 

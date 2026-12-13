@@ -1,10 +1,10 @@
-﻿using RuntimeApps.Authentication.DependencyInjection;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.EF.Identity;
 
 namespace RuntimeApps.Authentication.EF.DependencyInjection {

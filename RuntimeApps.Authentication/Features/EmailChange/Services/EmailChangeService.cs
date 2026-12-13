@@ -1,10 +1,9 @@
-﻿using System.Net.Mail;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.EmailChange.Contracts;
 using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
@@ -17,6 +16,7 @@ using RuntimeApps.Authentication.Features.Verification.Services;
 using RuntimeApps.Authentication.Features.Verification.Services.PurposeHandlers;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
+using System.Net.Mail;
 
 namespace RuntimeApps.Authentication.Features.EmailChange.Services;
 

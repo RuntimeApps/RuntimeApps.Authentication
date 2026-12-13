@@ -1,7 +1,4 @@
-﻿using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -10,6 +7,9 @@ using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
     /// <summary>
     /// Default <see cref="IRefreshTokenService{TKey}"/>. Rotation asks the account status policy before a token
