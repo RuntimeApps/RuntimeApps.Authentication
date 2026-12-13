@@ -274,7 +274,7 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns("Not Selected Provided");
             _externalLoginProvider2.SetupGet(e => e.Provider)
                 .Returns(provider);
-            _externalLoginProvider2.Setup(e => e.ValidateAsync(token))
+            _externalLoginProvider2.Setup(e => e.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
                 });
@@ -313,7 +313,7 @@ namespace RuntimeApps.Authentication.Test {
             var appToken = new RuntimeApps.Authentication.Shared.Models.Token { AuthenticationToken = "access" };
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token))
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = created, LoginInfo = loginInfo, Email = existingUser.Email, EmailVerified = true
                 });
@@ -343,7 +343,7 @@ namespace RuntimeApps.Authentication.Test {
             var loginInfo = new UserLoginInfo(provider, token, provider);
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token)).ReturnsAsync(
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = true
                 });
@@ -401,7 +401,7 @@ namespace RuntimeApps.Authentication.Test {
             var expectedToken = new RuntimeApps.Authentication.Shared.Models.Token { AuthenticationToken = "access" };
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token)).ReturnsAsync(
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = new IdentityUser { Email = user.Email }, LoginInfo = loginInfo,
                     Email = user.Email, EmailVerified = true
@@ -431,7 +431,7 @@ namespace RuntimeApps.Authentication.Test {
 
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token))
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
                 });
@@ -477,7 +477,7 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns("Not Selected Provided");
             _externalLoginProvider2.SetupGet(e => e.Provider)
                 .Returns(provider);
-            _externalLoginProvider2.Setup(e => e.ValidateAsync(token))
+            _externalLoginProvider2.Setup(e => e.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
                 });
