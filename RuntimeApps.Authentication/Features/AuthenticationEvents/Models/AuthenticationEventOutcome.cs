@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>Whether the event reports something that happened or something that was refused.</summary>
 public enum AuthenticationEventOutcome {

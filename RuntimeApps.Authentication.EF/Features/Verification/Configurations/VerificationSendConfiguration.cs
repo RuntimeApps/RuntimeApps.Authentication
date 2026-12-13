@@ -1,9 +1,9 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.EF.Features.Verification.Configurations {
-    public sealed class VerificationSendConfiguration : IEntityTypeConfiguration<VerificationSend> {
+    public sealed class VerificationSendConfiguration: IEntityTypeConfiguration<VerificationSend> {
         public void Configure(EntityTypeBuilder<VerificationSend> builder) {
             builder.ToTable("AuthenticationVerificationSends");
             builder.HasKey(send => send.Id);

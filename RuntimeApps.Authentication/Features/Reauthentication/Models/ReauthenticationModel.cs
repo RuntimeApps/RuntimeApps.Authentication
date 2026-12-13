@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Reauthentication.Models;
+﻿namespace RuntimeApps.Authentication.Features.Reauthentication.Models;
 
 /// <summary>
 /// Fresh proof of control of the signed-in account, required before a sensitive change: the current password, or a

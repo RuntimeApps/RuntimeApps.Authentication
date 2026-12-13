@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;

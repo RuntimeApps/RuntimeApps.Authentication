@@ -1,4 +1,4 @@
-using MailKit.Net.Smtp;
+﻿using MailKit.Net.Smtp;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using RuntimeApps.Authentication.Features.Account.Contracts;
@@ -18,7 +18,7 @@ using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Identity.Models;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
-    public sealed class MailKitVerificationSender<TUser, TKey> : IVerificationSender<TUser, TKey>
+    public sealed class MailKitVerificationSender<TUser, TKey>: IVerificationSender<TUser, TKey>
         where TKey : IEquatable<TKey> {
         private readonly SmtpVerificationOptions _options;
 

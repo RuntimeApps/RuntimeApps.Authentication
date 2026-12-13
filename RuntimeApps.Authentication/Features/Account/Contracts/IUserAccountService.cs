@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Shared.Models;
+﻿using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Account.Contracts {
     /// <remarks>ASP.NET Core Identity lookup and sign-in methods currently used by this service do not accept cancellation tokens.</remarks>
     public interface IUserAccountService<TUser> {

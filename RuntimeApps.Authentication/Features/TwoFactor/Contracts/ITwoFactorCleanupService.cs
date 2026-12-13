@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 
 /// <summary>
 /// Removes expired two-factor challenges and used-code ledger entries. Scheduling is the application's

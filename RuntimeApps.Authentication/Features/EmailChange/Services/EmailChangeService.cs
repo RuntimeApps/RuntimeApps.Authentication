@@ -1,4 +1,4 @@
-using System.Net.Mail;
+﻿using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -39,7 +39,7 @@ public sealed class EmailChangeService<TUser, TKey>(
     IEmailChangeNotifier<TUser> notifier = null,
     ILogger<EmailChangeService<TUser, TKey>> logger = null,
     IOptions<EmailChangeOptions> emailChangeOptions = null,
-    IAuthenticationEventPublisher eventPublisher = null) : IEmailChangeService<TUser>
+    IAuthenticationEventPublisher eventPublisher = null): IEmailChangeService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaximumEmailLength = 256;
@@ -155,7 +155,8 @@ public sealed class EmailChangeService<TUser, TKey>(
             return;
         try {
             await notifier.NotifyEmailChangedAsync(user, previousEmail, user.Email, initiator, CancellationToken.None);
-        } catch(Exception exception) {
+        }
+        catch(Exception exception) {
             logger?.LogWarning(exception, "The email change notification could not be sent.");
         }
     }

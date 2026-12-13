@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 
 /// <summary>
 /// Carries the id of the session that was issued during the current request, so a login event can name it even in cookie

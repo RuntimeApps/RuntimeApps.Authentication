@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -22,7 +22,7 @@ public class TwoFactorManagementService<TUser, TKey>(
     TimeProvider timeProvider,
     ITwoFactorCodeHasher codeHasher,
     ISessionRevocationService<TUser> sessionRevocation = null,
-    IAuthenticationEventPublisher eventPublisher = null) : ITwoFactorManagementService<TUser>
+    IAuthenticationEventPublisher eventPublisher = null): ITwoFactorManagementService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     public virtual async Task<TwoFactorStatus> GetStatusAsync(TUser user, CancellationToken cancellationToken = default) {

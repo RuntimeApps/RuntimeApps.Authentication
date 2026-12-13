@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -60,8 +60,10 @@ public static class RateLimitingBuilderExtensions {
         where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
         ArgumentNullException.ThrowIfNull(builder);
         var options = builder.Services.AddOptions<AuthenticationRateLimitOptions>();
-        if(configuration != null) options.Bind(configuration.GetSection(AuthenticationRateLimitOptions.SectionName));
-        if(configure != null) options.Configure(configure);
+        if(configuration != null)
+            options.Bind(configuration.GetSection(AuthenticationRateLimitOptions.SectionName));
+        if(configure != null)
+            options.Configure(configure);
         options.ValidateOnStart();
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IValidateOptions<AuthenticationRateLimitOptions>, AuthenticationRateLimitOptionsValidator>());

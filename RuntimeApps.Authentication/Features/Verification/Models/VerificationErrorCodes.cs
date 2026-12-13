@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     /// <summary>
     /// Error codes returned by the verification workflow. One policy applies to every purpose:
     /// <list type="bullet">

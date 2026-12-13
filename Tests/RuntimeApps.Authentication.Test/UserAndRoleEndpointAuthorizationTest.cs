@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
@@ -14,7 +14,7 @@ namespace RuntimeApps.Authentication.Test;
 public sealed class UserAndRoleEndpointAuthorizationTest {
     public sealed class UserDto { }
 
-    private sealed class Builder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class Builder(IServiceProvider services): IEndpointRouteBuilder {
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IServiceProvider ServiceProvider { get; } = services;
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);
@@ -39,16 +39,35 @@ public sealed class UserAndRoleEndpointAuthorizationTest {
     private static Builder Map(string name, string policy) {
         var builder = new Builder(Services());
         switch(name) {
-            case "user-get": builder.MapUserGetApi<IdentityUser<int>, UserDto>(policy); break;
-            case "user-claim-get": builder.MapUserClaimGetApi<IdentityUser<int>>(policy); break;
-            case "user-claim-manage": builder.MapUserClaimManageApi<IdentityUser<int>>(policy); break;
-            case "user-role-get": builder.MapUserRoleGetApi<IdentityUser<int>>(policy); break;
-            case "user-role-manage": builder.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(policy); break;
-            case "role-get": builder.MapRoleGetApi<IdentityRole<int>>(policy); break;
-            case "role-manage": builder.MapRoleManageApi<IdentityRole<int>>(policy); break;
-            case "role-claim-get": builder.MapRoleClaimGetApi<IdentityRole<int>>(policy); break;
-            case "role-claim-manage": builder.MapRoleClaimManageApi<IdentityRole<int>>(policy); break;
-            default: throw new ArgumentOutOfRangeException(nameof(name));
+            case "user-get":
+                builder.MapUserGetApi<IdentityUser<int>, UserDto>(policy);
+                break;
+            case "user-claim-get":
+                builder.MapUserClaimGetApi<IdentityUser<int>>(policy);
+                break;
+            case "user-claim-manage":
+                builder.MapUserClaimManageApi<IdentityUser<int>>(policy);
+                break;
+            case "user-role-get":
+                builder.MapUserRoleGetApi<IdentityUser<int>>(policy);
+                break;
+            case "user-role-manage":
+                builder.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(policy);
+                break;
+            case "role-get":
+                builder.MapRoleGetApi<IdentityRole<int>>(policy);
+                break;
+            case "role-manage":
+                builder.MapRoleManageApi<IdentityRole<int>>(policy);
+                break;
+            case "role-claim-get":
+                builder.MapRoleClaimGetApi<IdentityRole<int>>(policy);
+                break;
+            case "role-claim-manage":
+                builder.MapRoleClaimManageApi<IdentityRole<int>>(policy);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(name));
         }
         return builder;
     }

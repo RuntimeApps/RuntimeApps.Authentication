@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 public enum TwoFactorChallengeStatus {
     /// <summary>Can still be answered, until it expires or its attempts are used up.</summary>

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -99,7 +99,8 @@ namespace RuntimeApps.Authentication.Endpoints.Session {
                         accessToken.RefreshTokenExpireDate = session.ExpiresAt;
                         accessToken.SessionId = session.SessionId;
                         return Results.Ok(accessToken);
-                    } catch {
+                    }
+                    catch {
                         await refreshTokenService.RevokeAsync(session.RefreshToken, CancellationToken.None);
                         throw;
                     }

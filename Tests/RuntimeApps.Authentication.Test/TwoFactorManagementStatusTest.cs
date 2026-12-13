@@ -1,4 +1,4 @@
-using Moq;
+﻿using Moq;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 namespace RuntimeApps.Authentication.Test;

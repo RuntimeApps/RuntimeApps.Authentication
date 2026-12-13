@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.EmailChange.Models;
+﻿namespace RuntimeApps.Authentication.Features.EmailChange.Models;
 
 /// <summary>Options of the self-service email change.</summary>
 public sealed class EmailChangeOptions {

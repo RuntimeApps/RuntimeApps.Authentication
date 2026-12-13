@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -50,7 +50,9 @@ namespace RuntimeApps.Authentication.Test {
         private void Validates(Mock<IExternalLoginProvider<IdentityUser>> provider, string token, string providerName, string subject, string email = null) =>
             provider.Setup(p => p.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ExternalLoginProviderResult<IdentityUser> {
-                    User = new IdentityUser { Email = email }, LoginInfo = new UserLoginInfo(providerName, subject, providerName), Email = email
+                    User = new IdentityUser { Email = email },
+                    LoginInfo = new UserLoginInfo(providerName, subject, providerName),
+                    Email = email
                 });
 
         private void PasswordIs(string password, bool correct) =>
@@ -147,7 +149,10 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
 
             var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
-                Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "fresh-google"
+                Provider = Microsoft,
+                Token = "new-token",
+                ReauthenticationProvider = Google,
+                ReauthenticationToken = "fresh-google"
             }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
@@ -161,7 +166,10 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
 
             var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
-                Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "someone-else"
+                Provider = Microsoft,
+                Token = "new-token",
+                ReauthenticationProvider = Google,
+                ReauthenticationToken = "someone-else"
             }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
@@ -174,7 +182,10 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
 
             var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
-                Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "fresh-google"
+                Provider = Microsoft,
+                Token = "new-token",
+                ReauthenticationProvider = Google,
+                ReauthenticationToken = "fresh-google"
             }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
@@ -186,10 +197,16 @@ namespace RuntimeApps.Authentication.Test {
             _google.Setup(p => p.ValidateAsync("bad", It.IsAny<CancellationToken>())).ReturnsAsync((ExternalLoginProviderResult<IdentityUser>)null);
 
             var invalidToken = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
-                Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "bad"
+                Provider = Microsoft,
+                Token = "new-token",
+                ReauthenticationProvider = Google,
+                ReauthenticationToken = "bad"
             }, TestContext.Current.CancellationToken);
             var unknownProvider = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
-                Provider = Microsoft, Token = "new-token", ReauthenticationProvider = "Nope", ReauthenticationToken = "x"
+                Provider = Microsoft,
+                Token = "new-token",
+                ReauthenticationProvider = "Nope",
+                ReauthenticationToken = "x"
             }, TestContext.Current.CancellationToken);
 
             AssertFailure(invalidToken, ResultCode.Forbidden, "ReauthenticationRequired");
@@ -492,7 +509,7 @@ namespace RuntimeApps.Authentication.Test {
             Assert.False(await manager.HasPasswordAsync(_user));
         }
 
-        private sealed class LegacyPasswordManager : IUserPasswordManager<IdentityUser> {
+        private sealed class LegacyPasswordManager: IUserPasswordManager<IdentityUser> {
             public Task<bool> CheckPasswordAsync(IdentityUser user, string password) => Task.FromResult(true);
             public Task<IdentityResult> AddPasswordAsync(IdentityUser user, string password) => Task.FromResult(IdentityResult.Success);
             public Task<IdentityResult> ChangePasswordAsync(IdentityUser user, string currentPassword, string newPassword) => Task.FromResult(IdentityResult.Success);

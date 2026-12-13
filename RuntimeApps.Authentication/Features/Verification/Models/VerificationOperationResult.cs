@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     public sealed class VerificationOperationResult {
         public bool Succeeded { get; init; }
         public string VerificationHandle { get; init; }

@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.Verification.Models;
+﻿using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Contracts {
     public interface IVerificationSender<TUser, TKey> where TKey : IEquatable<TKey> {
         Task SendAsync(

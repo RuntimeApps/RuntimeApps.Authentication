@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -89,7 +89,7 @@ public class SessionRevocationServiceTest {
 
     // The tests below use the real Identity manager and EF stores. They pin which operations rotate the stamp,
     // because the session behavior documented for this library depends on it.
-    private sealed class IdentityHost : IAsyncDisposable {
+    private sealed class IdentityHost: IAsyncDisposable {
         private readonly SqliteConnection _connection;
         public ServiceProvider Provider { get; }
         public IServiceScope Scope { get; }

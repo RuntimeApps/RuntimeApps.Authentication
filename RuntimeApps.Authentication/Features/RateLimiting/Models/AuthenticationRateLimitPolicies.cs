@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
+﻿namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
 
 /// <summary>
 /// Names of the abuse-control policies applied to the public authentication endpoints. The same names are used

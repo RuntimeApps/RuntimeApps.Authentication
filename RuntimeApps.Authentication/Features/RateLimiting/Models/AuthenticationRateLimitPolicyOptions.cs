@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
+﻿namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
 
 /// <summary>
 /// Limits for one policy. Each limit counts attempts within <see cref="Window"/>. A limit of zero turns that

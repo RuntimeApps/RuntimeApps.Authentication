@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 namespace RuntimeApps.Authentication.Test;
@@ -89,8 +89,10 @@ public class TwoFactorLoginOptionsTest {
     [InlineData(3, 30, 601)]
     public void SendLimits_RejectOutOfRangeValues(int maxSends, int cooldownSeconds, int userCooldownSeconds) =>
         Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
-            Issuer = "Acme", MaxSendsPerChallenge = maxSends,
-            SendCooldown = TimeSpan.FromSeconds(cooldownSeconds), UserSendCooldown = TimeSpan.FromSeconds(userCooldownSeconds)
+            Issuer = "Acme",
+            MaxSendsPerChallenge = maxSends,
+            SendCooldown = TimeSpan.FromSeconds(cooldownSeconds),
+            UserSendCooldown = TimeSpan.FromSeconds(userCooldownSeconds)
         }.Validate());
 
     [Fact]

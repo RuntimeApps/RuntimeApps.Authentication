@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RateLimiting.Services;

@@ -1,4 +1,4 @@
-using System.Net.Mail;
+﻿using System.Net.Mail;
 using MailKit.Security;
 
 namespace RuntimeApps.Authentication.Sample.EmailVerification.Model {
@@ -24,7 +24,8 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Model {
             try {
                 _ = new MailAddress(FromAddress);
                 return true;
-            } catch(FormatException) {
+            }
+            catch(FormatException) {
                 return false;
             }
         }

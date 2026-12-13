@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>The stable names of the library's events. They are part of the contract and do not change between versions.</summary>
 public static class AuthenticationEventNames {

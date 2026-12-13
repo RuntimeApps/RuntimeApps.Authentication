@@ -1,10 +1,10 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using RuntimeApps.Authentication.Features.Reauthentication.Models;
 
 namespace RuntimeApps.Authentication.Features.EmailChange.Models;
 
 /// <summary>Starts a change of the signed-in account's email address. Re-authentication is always required.</summary>
-public sealed class StartEmailChangeModel : ReauthenticationModel {
+public sealed class StartEmailChangeModel: ReauthenticationModel {
     [Required]
     [EmailAddress]
     [MaxLength(256)]

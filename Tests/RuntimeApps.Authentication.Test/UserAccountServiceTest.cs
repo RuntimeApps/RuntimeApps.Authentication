@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -22,8 +22,8 @@ namespace RuntimeApps.Authentication.Test {
     public class UserAccountServiceTest {
         private const IdentityUser nullUSer = null;
         private readonly Mock<IUserManager<IdentityUser>> _userManagerMock;
-                    private readonly Mock<IUserLoginManager<IdentityUser>> _loginManagerMock;
-                    private readonly Mock<IUserEmailManager<IdentityUser>> _emailManagerMock;
+        private readonly Mock<IUserLoginManager<IdentityUser>> _loginManagerMock;
+        private readonly Mock<IUserEmailManager<IdentityUser>> _emailManagerMock;
         private readonly Mock<ISignInManager<IdentityUser>> _signInManagerMock;
         private readonly Mock<IAuthenticationSessionIssuer<IdentityUser>> _sessionIssuerMock;
         private readonly Mock<IExternalLoginProvider<IdentityUser>> _externalLoginProvider1;
@@ -37,15 +37,15 @@ namespace RuntimeApps.Authentication.Test {
 
         public UserAccountServiceTest() {
             _userManagerMock = new Mock<IUserManager<IdentityUser>>();
-                        _loginManagerMock = new Mock<IUserLoginManager<IdentityUser>>();
-                        _emailManagerMock = new Mock<IUserEmailManager<IdentityUser>>();
+            _loginManagerMock = new Mock<IUserLoginManager<IdentityUser>>();
+            _emailManagerMock = new Mock<IUserEmailManager<IdentityUser>>();
             _signInManagerMock = new Mock<ISignInManager<IdentityUser>>();
             _sessionIssuerMock = new Mock<IAuthenticationSessionIssuer<IdentityUser>>();
             _externalLoginProvider1 = new Mock<IExternalLoginProvider<IdentityUser>>();
             _externalLoginProvider2 = new Mock<IExternalLoginProvider<IdentityUser>>();
             _externalLoginEmailTrustPolicyMock = new Mock<IExternalLoginEmailTrustPolicy<IdentityUser>>();
-            _authenticationHandlerProviderMock= new Mock<IAuthenticationHandlerProvider>();
-            _httpContextAccessorMock= new Mock<IHttpContextAccessor>();
+            _authenticationHandlerProviderMock = new Mock<IAuthenticationHandlerProvider>();
+            _httpContextAccessorMock = new Mock<IHttpContextAccessor>();
             _userClaimsPrincipalFactoryMock = new Mock<IUserClaimsPrincipalFactory<IdentityUser>>();
             _authenticationSchemeProviderMock = new Mock<IAuthenticationSchemeProvider>();
             _userAccountService = new UserAccountService<IdentityUser, string>(_userManagerMock.Object, _signInManagerMock.Object, new IExternalLoginProvider<IdentityUser>[] {
@@ -276,7 +276,10 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns(provider);
             _externalLoginProvider2.Setup(e => e.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
+                    User = user,
+                    LoginInfo = loginInfo,
+                    Email = user.Email,
+                    EmailVerified = false
                 });
             _externalLoginEmailTrustPolicyMock.Setup(policy => policy.IsEmailTrusted(provider, It.IsAny<RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser>>())).Returns(true);
             _loginManagerMock.Setup(u => u.FindByLoginAsync(provider, token))
@@ -315,7 +318,10 @@ namespace RuntimeApps.Authentication.Test {
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
             _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = created, LoginInfo = loginInfo, Email = existingUser.Email, EmailVerified = true
+                    User = created,
+                    LoginInfo = loginInfo,
+                    Email = existingUser.Email,
+                    EmailVerified = true
                 });
             _externalLoginEmailTrustPolicyMock.Setup(policy => policy.IsEmailTrusted(provider, It.IsAny<RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser>>())).Returns(false);
             _loginManagerMock.Setup(manager => manager.FindByLoginAsync(provider, token)).ReturnsAsync((IdentityUser)null);
@@ -345,7 +351,10 @@ namespace RuntimeApps.Authentication.Test {
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
             _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = true
+                    User = user,
+                    LoginInfo = loginInfo,
+                    Email = user.Email,
+                    EmailVerified = true
                 });
             _externalLoginEmailTrustPolicyMock.Setup(policy => policy.IsEmailTrusted(provider, It.IsAny<RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser>>())).Returns(true);
             _loginManagerMock.Setup(manager => manager.FindByLoginAsync(provider, token)).ReturnsAsync((IdentityUser)null);
@@ -374,7 +383,10 @@ namespace RuntimeApps.Authentication.Test {
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
             _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = true
+                    User = user,
+                    LoginInfo = loginInfo,
+                    Email = user.Email,
+                    EmailVerified = true
                 });
             _externalLoginEmailTrustPolicyMock.Setup(policy => policy.IsEmailTrusted(provider, It.IsAny<RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser>>())).Returns(true);
             _loginManagerMock.Setup(manager => manager.FindByLoginAsync(provider, token)).ReturnsAsync((IdentityUser)null);
@@ -403,8 +415,10 @@ namespace RuntimeApps.Authentication.Test {
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
             _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = new IdentityUser { Email = user.Email }, LoginInfo = loginInfo,
-                    Email = user.Email, EmailVerified = true
+                    User = new IdentityUser { Email = user.Email },
+                    LoginInfo = loginInfo,
+                    Email = user.Email,
+                    EmailVerified = true
                 });
             _externalLoginEmailTrustPolicyMock.Setup(policy => policy.IsEmailTrusted(provider, It.IsAny<RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser>>())).Returns(true);
             _loginManagerMock.Setup(manager => manager.FindByLoginAsync(provider, token)).ReturnsAsync((IdentityUser)null);
@@ -433,7 +447,10 @@ namespace RuntimeApps.Authentication.Test {
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
             _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
+                    User = user,
+                    LoginInfo = loginInfo,
+                    Email = user.Email,
+                    EmailVerified = false
                 });
             _loginManagerMock.Setup(manager => manager.FindByLoginAsync(provider, token)).ReturnsAsync(user);
             workflow.Setup(service => service.StartAsync(
@@ -479,7 +496,10 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns(provider);
             _externalLoginProvider2.Setup(e => e.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
+                    User = user,
+                    LoginInfo = loginInfo,
+                    Email = user.Email,
+                    EmailVerified = false
                 });
             _loginManagerMock.Setup(u => u.FindByLoginAsync(provider, token))
                 .ReturnsAsync(user);

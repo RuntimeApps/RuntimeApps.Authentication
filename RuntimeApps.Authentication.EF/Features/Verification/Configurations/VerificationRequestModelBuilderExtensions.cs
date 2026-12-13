@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 namespace RuntimeApps.Authentication.EF.Features.Verification.Configurations {
     public static class VerificationRequestModelBuilderExtensions {
         /// <summary>Adds the verification request and delivery-rate-limit entities to the consumer DbContext.</summary>

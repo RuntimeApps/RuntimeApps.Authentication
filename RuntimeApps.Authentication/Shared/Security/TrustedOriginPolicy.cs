@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 
 namespace RuntimeApps.Authentication.Shared.Security;
 
@@ -15,10 +15,13 @@ internal static class TrustedOriginPolicy {
     /// </summary>
     internal static bool TryNormalize(string origin, out string normalized) {
         normalized = null;
-        if(!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-        if(uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
+        if(!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+            return false;
+        if(uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            return false;
         if(!string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/" ||
-           !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)) return false;
+           !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            return false;
 
         normalized = uri.IsDefaultPort ? $"{uri.Scheme}://{uri.Host}" : $"{uri.Scheme}://{uri.Host}:{uri.Port}";
         return true;
@@ -30,7 +33,8 @@ internal static class TrustedOriginPolicy {
     /// </summary>
     internal static bool IsTrusted(HttpRequest request, IEnumerable<string> trustedOrigins) {
         var header = request.Headers.Origin;
-        if(header.Count != 1 || !TryNormalize(header[0], out var origin)) return false;
+        if(header.Count != 1 || !TryNormalize(header[0], out var origin))
+            return false;
 
         if(TryNormalize($"{request.Scheme}://{request.Host}", out var self) && string.Equals(origin, self, StringComparison.Ordinal))
             return true;

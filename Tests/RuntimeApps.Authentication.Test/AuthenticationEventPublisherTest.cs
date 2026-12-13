@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Net;
@@ -21,9 +21,9 @@ public class AuthenticationEventPublisherTest {
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(15);
 
     // An application's own event, published through the same publisher as the library's.
-    public sealed record TestEvent(string EventName, string Payload = null) : AuthenticationEvent(EventName);
+    public sealed record TestEvent(string EventName, string Payload = null): AuthenticationEvent(EventName);
 
-    public sealed class RecordingSink : IAuthenticationEventSink {
+    public sealed class RecordingSink: IAuthenticationEventSink {
         public ConcurrentQueue<AuthenticationEvent> Events { get; } = new();
         public ConcurrentQueue<CancellationToken> Tokens { get; } = new();
 
@@ -34,30 +34,31 @@ public class AuthenticationEventPublisherTest {
         }
     }
 
-    public sealed class AsyncThrowingSink : IAuthenticationEventSink {
+    public sealed class AsyncThrowingSink: IAuthenticationEventSink {
         public async Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             await Task.Yield();
             throw new InvalidOperationException("the sink failed");
         }
     }
 
-    public sealed class SyncThrowingSink : IAuthenticationEventSink {
+    public sealed class SyncThrowingSink: IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("the sink failed");
     }
 
-    public sealed class NullTaskSink : IAuthenticationEventSink {
+    public sealed class NullTaskSink: IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) => null;
     }
 
     /// <summary>Waits until it is cancelled, as a well-behaved slow sink does.</summary>
-    public sealed class HangingSink : IAuthenticationEventSink {
+    public sealed class HangingSink: IAuthenticationEventSink {
         public TaskCompletionSource<bool> SawCancellation { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             try {
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-            } catch(OperationCanceledException) {
+            }
+            catch(OperationCanceledException) {
                 SawCancellation.TrySetResult(true);
                 throw;
             }
@@ -65,25 +66,25 @@ public class AuthenticationEventPublisherTest {
     }
 
     /// <summary>Ignores its cancellation token and finishes only when the test says so.</summary>
-    public sealed class UncooperativeSink : IAuthenticationEventSink {
+    public sealed class UncooperativeSink: IAuthenticationEventSink {
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) => Release.Task;
     }
 
     /// <summary>Registers a cancellation callback that throws, then waits for cancellation.</summary>
-    public sealed class ThrowingCallbackSink : IAuthenticationEventSink {
+    public sealed class ThrowingCallbackSink: IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             cancellationToken.Register(() => throw new InvalidOperationException("a callback failed"));
             return Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider {
+    private sealed class FixedTimeProvider(DateTimeOffset now): TimeProvider {
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class ListLogger : ILogger<AuthenticationEventPublisher> {
+    private sealed class ListLogger: ILogger<AuthenticationEventPublisher> {
         public ConcurrentQueue<(LogLevel Level, string Message, Exception Exception)> Entries { get; } = new();
 
         public IDisposable BeginScope<TState>(TState state) => null;
@@ -95,7 +96,7 @@ public class AuthenticationEventPublisherTest {
     }
 
     /// <summary>Listens to the library's meter. Filter by event name: the meter is shared by every test in the process.</summary>
-    private sealed class MetricCapture : IDisposable {
+    private sealed class MetricCapture: IDisposable {
         private readonly MeterListener _listener = new();
         private readonly ConcurrentQueue<(string Instrument, long Value, Dictionary<string, object> Tags)> _measurements = new();
 

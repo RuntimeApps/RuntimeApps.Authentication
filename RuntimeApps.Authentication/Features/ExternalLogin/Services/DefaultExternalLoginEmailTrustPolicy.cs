@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
+﻿using RuntimeApps.Authentication.Features.ExternalLogin.Contracts;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
     /// <summary>

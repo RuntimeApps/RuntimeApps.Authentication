@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
+﻿namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
 
 /// <summary>The outcome of counting one attempt.</summary>
 /// <param name="IsAllowed">False when the request must be answered with 429 Too Many Requests.</param>

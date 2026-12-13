@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>Options for event delivery. Bound from <see cref="SectionName"/>.</summary>
 public sealed class AuthenticationEventOptions {

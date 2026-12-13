@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Models {
     public sealed class RefreshTokenOptions {

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -124,7 +124,7 @@ public class UserTwoFactorAdminTest {
 
     // ---- endpoint ----
 
-    private sealed class Builder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class Builder(IServiceProvider services): IEndpointRouteBuilder {
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IServiceProvider ServiceProvider { get; } = services;
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);

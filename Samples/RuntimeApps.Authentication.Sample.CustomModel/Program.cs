@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -102,7 +102,8 @@ if(app.Environment.IsDevelopment()) {
             var context = services.GetRequiredService<ApplicationDbContext>();
             context.Database.Migrate();
             context.Database.EnsureCreated();
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "An error occurred while seeding the database.");
         }

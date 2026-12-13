@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace RuntimeApps.Authentication.Features.Account.Models {
     /// <summary>Request body for assigning or removing roles from a user.</summary>

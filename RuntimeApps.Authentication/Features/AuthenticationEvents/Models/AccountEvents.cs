@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.AccountStatus.Models;
+﻿using RuntimeApps.Authentication.Features.AccountStatus.Models;
 
 namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 

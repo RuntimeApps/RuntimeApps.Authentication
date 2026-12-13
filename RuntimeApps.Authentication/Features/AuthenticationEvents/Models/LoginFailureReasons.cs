@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>
 /// The reasons a <see cref="LoginFailed"/> event can give. They are for audit only and are never sent to the client, whose

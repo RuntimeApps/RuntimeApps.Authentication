@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -44,7 +44,8 @@ public class AuthenticationSessionIssuerTest {
     public async Task JwtIssuer_PropagatesCancellationAndDoesNotIssue() {
         var jwt = new Mock<IJwtProvider<IdentityUser>>();
         var issuer = new JwtAuthenticationSessionIssuer<IdentityUser, string>(jwt.Object);
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => issuer.IssueAsync(new IdentityUser(), cancellation.Token));
         jwt.Verify(p => p.GenerateTokenAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }

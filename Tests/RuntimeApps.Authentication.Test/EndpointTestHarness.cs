@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -14,7 +14,7 @@ using RuntimeApps.Authentication.DependencyInjection;
 namespace RuntimeApps.Authentication.Test;
 
 /// <summary>Maps endpoints on a route builder backed by a real service provider and runs requests through their delegates.</summary>
-internal sealed class EndpointTestHarness : IDisposable {
+internal sealed class EndpointTestHarness: IDisposable {
     private readonly RouteBuilder _routes;
 
     private EndpointTestHarness(IServiceProvider services) {
@@ -75,17 +75,18 @@ internal sealed class EndpointTestHarness : IDisposable {
                 json.Remove("traceId");
                 return json.ToJsonString();
             }
-        } catch(System.Text.Json.JsonException) {
+        }
+        catch(System.Text.Json.JsonException) {
             // Not JSON: compare it as it is.
         }
         return body;
     }
 
-    private sealed class BodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+    private sealed class BodyDetectionFeature: IHttpRequestBodyDetectionFeature {
         public bool CanHaveBody => true;
     }
 
-    private sealed class RouteBuilder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class RouteBuilder(IServiceProvider services): IEndpointRouteBuilder {
         public IServiceProvider ServiceProvider { get; } = services;
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);

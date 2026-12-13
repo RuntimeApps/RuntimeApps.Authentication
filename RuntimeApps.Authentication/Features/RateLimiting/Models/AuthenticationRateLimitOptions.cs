@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
+﻿namespace RuntimeApps.Authentication.Features.RateLimiting.Models;
 
 /// <summary>
 /// Options for the built-in in-process limiter. Bound from <see cref="SectionName"/>. Every policy in

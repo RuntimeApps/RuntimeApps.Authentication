@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AccountStatus.Contracts;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
@@ -21,7 +21,7 @@ public class DefaultAccountStatusPolicy<TUser, TKey>(
     IUserLockoutManager<TUser> lockoutManager,
     IUserLoginManager<TUser> loginManager,
     ISignInManager<TUser> signInManager,
-    IOptions<VerificationOptions> verificationOptions) : IAccountStatusPolicy<TUser>
+    IOptions<VerificationOptions> verificationOptions): IAccountStatusPolicy<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
 

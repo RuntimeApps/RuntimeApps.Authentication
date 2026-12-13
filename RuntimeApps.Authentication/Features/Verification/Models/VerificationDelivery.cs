@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     /// <summary>How a purpose wants its credential presented to the <c>IVerificationSender</c>.</summary>
     public sealed class VerificationDelivery {
         /// <summary>Plain codes: no token type, no handle, no URL.</summary>

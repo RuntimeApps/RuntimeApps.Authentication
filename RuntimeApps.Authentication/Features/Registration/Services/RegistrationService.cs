@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,7 +14,7 @@ using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Registration.Services {
-    public sealed class RegistrationService<TUser, TKey> : IRegistrationService<TUser, TKey>
+    public sealed class RegistrationService<TUser, TKey>: IRegistrationService<TUser, TKey>
         where TUser : IdentityUser<TKey>, new()
         where TKey : IEquatable<TKey> {
         private readonly IUserManager<TUser> _userManager;
@@ -92,7 +92,8 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
                     ?? throw new InvalidOperationException("The Identity user manager has no password hasher.");
                 pendingPasswordHash = hasher.HashPassword(existingUser, password);
                 user = existingUser;
-            } else {
+            }
+            else {
                 user.EmailConfirmed = false;
                 var createResult = await _userManager.CreateAsync(user, password);
                 if(!createResult.Succeeded) {
@@ -114,9 +115,11 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
                 verificationResult = await _verification.StartAsync(
                     user, VerificationPurpose.Registration, VerificationChannel.Email, user.Email,
                     cancellationToken: cancellationToken);
-            } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 throw;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 // A failing sender must not make a new address answer differently from a registered one, which gets
                 // the generic answer without any send. The account keeps its data: nobody received a code for the
                 // request that failed, and the earlier codes for this address no longer work.

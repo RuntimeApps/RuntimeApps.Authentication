@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.EmailChange.Models;
+﻿namespace RuntimeApps.Authentication.Features.EmailChange.Models;
 
 public sealed class EmailChangeVerificationResponse {
     /// <summary>

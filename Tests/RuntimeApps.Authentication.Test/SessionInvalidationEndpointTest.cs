@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -94,11 +94,11 @@ public sealed class SessionInvalidationEndpointTest {
         }
     }
 
-    private sealed class BodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+    private sealed class BodyDetectionFeature: IHttpRequestBodyDetectionFeature {
         public bool CanHaveBody => true;
     }
 
-    private sealed class RouteBuilder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class RouteBuilder(IServiceProvider services): IEndpointRouteBuilder {
         public IServiceProvider ServiceProvider { get; } = services;
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);

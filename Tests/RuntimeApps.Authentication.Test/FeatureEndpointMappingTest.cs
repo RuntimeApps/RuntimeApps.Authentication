@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Builder;
+﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -261,7 +261,8 @@ public sealed class FeatureEndpointMappingTest {
 
     private static Action<HttpContext> Route(string method, string httpMethod = "POST") => context => {
         context.Request.Method = httpMethod;
-        if(method != null) context.Request.RouteValues["method"] = method;
+        if(method != null)
+            context.Request.RouteValues["method"] = method;
     };
 
     private static RouteEndpoint[] PasswordEndpoints(TestHost host) => Endpoints(host).OfType<RouteEndpoint>()
@@ -898,23 +899,23 @@ public sealed class FeatureEndpointMappingTest {
 
     public sealed class TestUserDto { }
 
-    private sealed class TestServiceProvider(IServiceProvider inner) : IServiceProvider, IServiceProviderIsService {
+    private sealed class TestServiceProvider(IServiceProvider inner): IServiceProvider, IServiceProviderIsService {
         public object GetService(Type serviceType) => serviceType == typeof(IServiceProviderIsService) ? this : inner.GetService(serviceType);
         public bool IsService(Type serviceType) => serviceType == typeof(IExternalLoginProvider<IdentityUser<int>>) ||
             inner.GetService<IServiceProviderIsService>()?.IsService(serviceType) == true;
     }
 
-    private sealed class TestBodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+    private sealed class TestBodyDetectionFeature: IHttpRequestBodyDetectionFeature {
         public bool CanHaveBody => true;
     }
 
-    private sealed class TestHost : IDisposable {
+    private sealed class TestHost: IDisposable {
         public TestHost(IServiceProvider services) => Endpoints = new TestEndpointRouteBuilder(services);
         public TestEndpointRouteBuilder Endpoints { get; }
         public void Dispose() => (Endpoints.ServiceProvider as IDisposable)?.Dispose();
     }
 
-    private sealed class TestEndpointRouteBuilder : IEndpointRouteBuilder {
+    private sealed class TestEndpointRouteBuilder: IEndpointRouteBuilder {
         public TestEndpointRouteBuilder(IServiceProvider services) => ServiceProvider = services;
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IServiceProvider ServiceProvider { get; }

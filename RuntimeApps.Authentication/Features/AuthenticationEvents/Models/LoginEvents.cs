@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>A session was issued: a login completed, a second step completed, or a registration was verified.</summary>
 /// <param name="Method">The step that completed the sign-in.</param>

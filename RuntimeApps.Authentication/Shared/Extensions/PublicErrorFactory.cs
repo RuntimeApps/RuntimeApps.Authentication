@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Shared.Models;
@@ -34,7 +34,7 @@ namespace RuntimeApps.Authentication.Shared.Extensions {
                 title: "Forbidden", detail: "The request origin is not allowed.",
                 extensions: new Dictionary<string, object> { ["code"] = "forbidden_origin" });
 
-        private sealed class TooManyRequestsResult(TimeSpan? retryAfter) : IResult {
+        private sealed class TooManyRequestsResult(TimeSpan? retryAfter): IResult {
             public Task ExecuteAsync(HttpContext httpContext) {
                 ArgumentNullException.ThrowIfNull(httpContext);
                 if(retryAfter is { } delay) {
@@ -65,10 +65,12 @@ namespace RuntimeApps.Authentication.Shared.Extensions {
                 foreach(var error in result.Errors ?? Enumerable.Empty<IdentityError>()) {
                     var key = SafeCode(error.Code);
                     var message = SafeIdentityMessage(error.Code);
-                    if(!errors.TryGetValue(key, out var messages)) messages = Array.Empty<string>();
+                    if(!errors.TryGetValue(key, out var messages))
+                        messages = Array.Empty<string>();
                     errors[key] = messages.Append(message).Distinct().ToArray();
                 }
-                if(errors.Count == 0) errors["request"] = new[] { "The request is invalid." };
+                if(errors.Count == 0)
+                    errors["request"] = new[] { "The request is invalid." };
                 return TypedResults.ValidationProblem(errors);
             }
 

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Moq;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -11,7 +11,7 @@ public class CodeDeliveryTwoFactorMethodTest {
 
     public sealed class TestDeliveryMethod(
         IUserTwoFactorManager<IdentityUser<int>> twoFactor,
-        IUserTokenManager<IdentityUser<int>> tokens) : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
+        IUserTokenManager<IdentityUser<int>> tokens): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
         public bool DestinationConfirmed { get; set; } = true;
         public List<string> Delivered { get; } = [];
         public override string Name => "email";

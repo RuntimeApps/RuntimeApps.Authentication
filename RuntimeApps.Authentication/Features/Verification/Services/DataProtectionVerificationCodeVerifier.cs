@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,7 +11,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
     /// Protects verification codes with ASP.NET Core Data Protection and binds them to
     /// the request, user, purpose, channel, and destination.
     /// </summary>
-    public sealed class DataProtectionVerificationCodeVerifier<TKey> : IVerificationCodeVerifier<TKey>
+    public sealed class DataProtectionVerificationCodeVerifier<TKey>: IVerificationCodeVerifier<TKey>
         where TKey : IEquatable<TKey> {
         private readonly IDataProtector _protector;
 
@@ -58,9 +58,11 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
                 var supplied = Encoding.UTF8.GetBytes(code);
                 return expected.Length == supplied.Length &&
                        CryptographicOperations.FixedTimeEquals(expected, supplied);
-            } catch(CryptographicException) {
+            }
+            catch(CryptographicException) {
                 return false;
-            } catch(JsonException) {
+            }
+            catch(JsonException) {
                 return false;
             }
         }

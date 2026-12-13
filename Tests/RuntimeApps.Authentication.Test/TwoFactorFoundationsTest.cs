@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
@@ -337,7 +337,8 @@ public class TwoFactorFoundationsTest {
     /// <summary>RFC 6238 TOTP (HMAC-SHA1, 30 s step, 6 digits) matching Identity's authenticator provider.</summary>
     private static string ComputeTotp(string base32Key, long step) {
         var counter = BitConverter.GetBytes(step);
-        if(BitConverter.IsLittleEndian) Array.Reverse(counter);
+        if(BitConverter.IsLittleEndian)
+            Array.Reverse(counter);
         using var hmac = new HMACSHA1(DecodeBase32(base32Key));
         var hash = hmac.ComputeHash(counter);
         var offset = hash[^1] & 0x0F;
@@ -364,13 +365,13 @@ public class TwoFactorFoundationsTest {
     public sealed class TwoFactorDbContext(DbContextOptions<TwoFactorDbContext> options)
         : IdentityDbContext<IdentityUser, IdentityRole, string>(options);
 
-    public sealed class CustomAuthenticatorProvider : IUserTwoFactorTokenProvider<IdentityUser> {
+    public sealed class CustomAuthenticatorProvider: IUserTwoFactorTokenProvider<IdentityUser> {
         public Task<bool> CanGenerateTwoFactorTokenAsync(UserManager<IdentityUser> manager, IdentityUser user) => Task.FromResult(false);
         public Task<string> GenerateAsync(string purpose, UserManager<IdentityUser> manager, IdentityUser user) => Task.FromResult("");
         public Task<bool> ValidateAsync(string purpose, string token, UserManager<IdentityUser> manager, IdentityUser user) => Task.FromResult(false);
     }
 
-    public abstract class StubMethod(string name, bool delivery = false) : ITwoFactorMethod<IdentityUser> {
+    public abstract class StubMethod(string name, bool delivery = false): ITwoFactorMethod<IdentityUser> {
         public string Name => name;
         public bool IsDeliveryBased => delivery;
         public Task<bool> IsEnrolledAsync(IdentityUser user, CancellationToken cancellationToken) => Task.FromResult(false);
@@ -381,7 +382,7 @@ public class TwoFactorFoundationsTest {
         public Task<bool> VerifyAsync(IdentityUser user, string code, CancellationToken cancellationToken) => Task.FromResult(false);
     }
 
-    public sealed class FakeSmsMethod() : StubMethod("sms", true);
-    public sealed class DuplicateAuthenticatorMethod() : StubMethod("authenticator");
-    public sealed class NamedMethod(string name) : StubMethod(name);
+    public sealed class FakeSmsMethod(): StubMethod("sms", true);
+    public sealed class DuplicateAuthenticatorMethod(): StubMethod("authenticator");
+    public sealed class NamedMethod(string name): StubMethod(name);
 }

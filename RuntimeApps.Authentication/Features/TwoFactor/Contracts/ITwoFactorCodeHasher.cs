@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 
 /// <summary>
 /// Computes the value stored in the used-code ledger so raw codes are never persisted. The default implementation

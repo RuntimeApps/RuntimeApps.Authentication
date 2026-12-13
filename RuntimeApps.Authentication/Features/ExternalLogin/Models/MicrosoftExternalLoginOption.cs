@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Shared.Models;
+﻿using RuntimeApps.Authentication.Shared.Models;
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Identity;
 

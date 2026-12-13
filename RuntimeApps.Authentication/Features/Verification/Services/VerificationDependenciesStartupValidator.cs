@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
@@ -6,7 +6,7 @@ using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Features.Verification.Services;
 
-internal sealed class VerificationDependenciesStartupValidator<TUser, TKey>(IServiceScopeFactory scopeFactory) : IHostedService
+internal sealed class VerificationDependenciesStartupValidator<TUser, TKey>(IServiceScopeFactory scopeFactory): IHostedService
     where TUser : class where TKey : IEquatable<TKey> {
     public Task StartAsync(CancellationToken cancellationToken) {
         using var scope = scopeFactory.CreateScope();
@@ -18,7 +18,7 @@ internal sealed class VerificationDependenciesStartupValidator<TUser, TKey>(ISer
     }
     private static void Require<TService>(IServiceProvider services, string guidance) where TService : notnull {
         try { _ = services.GetRequiredService<TService>(); }
-        catch (InvalidOperationException exception) {
+        catch(InvalidOperationException exception) {
             throw new InvalidOperationException($"The verification feature is enabled but required service '{typeof(TService).Name}' is missing. {guidance}", exception);
         }
     }

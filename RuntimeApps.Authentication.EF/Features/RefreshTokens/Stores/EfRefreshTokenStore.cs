@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
@@ -97,7 +97,8 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
                     await transaction.CommitAsync(cancellationToken);
                     committed = true;
                     return true;
-                } finally {
+                }
+                finally {
                     // A rolled-back or failed insert must not stay tracked as a persisted row in the
                     // shared scoped context (it is shared with the Identity stores).
                     if(!committed)

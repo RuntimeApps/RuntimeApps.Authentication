@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations {
     public static class RefreshTokenModelBuilderExtensions {
         /// <summary>Adds the refresh-token entity to the consumer application's DbContext model.</summary>

@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.RateLimiting.Models;
+﻿using RuntimeApps.Authentication.Features.RateLimiting.Models;
 
 namespace RuntimeApps.Authentication.Test;
 

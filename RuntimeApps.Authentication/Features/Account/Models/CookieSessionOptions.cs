@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Account.Models {
+﻿namespace RuntimeApps.Authentication.Features.Account.Models {
     public sealed class CookieSessionOptions {
         /// <summary>Whether the session cookie outlives the browser session. Defaults to <c>false</c>.</summary>
         public bool IsPersistent { get; set; }

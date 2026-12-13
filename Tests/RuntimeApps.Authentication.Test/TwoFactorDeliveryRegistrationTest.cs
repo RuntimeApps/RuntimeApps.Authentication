@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
@@ -18,9 +18,9 @@ public class TwoFactorDeliveryRegistrationTest {
         protected override Task DeliverAsync(IdentityUser user, string code, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public sealed class EmailMethod(IUserTwoFactorManager<IdentityUser> twoFactor, IUserTokenManager<IdentityUser> tokens) : EmailMethodBase(twoFactor, tokens);
+    public sealed class EmailMethod(IUserTwoFactorManager<IdentityUser> twoFactor, IUserTokenManager<IdentityUser> tokens): EmailMethodBase(twoFactor, tokens);
 
-    public sealed class LongLivedEmailMethod(IUserTwoFactorManager<IdentityUser> twoFactor, IUserTokenManager<IdentityUser> tokens) : EmailMethodBase(twoFactor, tokens) {
+    public sealed class LongLivedEmailMethod(IUserTwoFactorManager<IdentityUser> twoFactor, IUserTokenManager<IdentityUser> tokens): EmailMethodBase(twoFactor, tokens) {
         public override TimeSpan CodeValidity => TimeSpan.FromHours(1);
     }
 

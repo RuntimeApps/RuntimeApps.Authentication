@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Verification.Models {
+﻿namespace RuntimeApps.Authentication.Features.Verification.Models {
     public sealed class VerificationOptions {
         public const string SectionName = "Authentication:Verification";
 

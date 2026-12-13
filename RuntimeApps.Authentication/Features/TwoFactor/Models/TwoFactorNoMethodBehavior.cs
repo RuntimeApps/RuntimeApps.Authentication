@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 /// <summary>Login behavior for a user whose two-factor flag is on but who has no enrolled method.</summary>
 public enum TwoFactorNoMethodBehavior {

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 /// <summary>
 /// Persisted state of a login second-factor challenge. The raw public handle must never be stored;

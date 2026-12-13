@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
@@ -10,7 +10,7 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores;
 /// protect attempt limits, single use of a challenge and replay of codes against parallel requests.
 /// Transactions run inside the DbContext execution strategy, so retry-on-failure providers are supported.
 /// </summary>
-public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChallengeStore<TKey>
+public sealed class EfTwoFactorChallengeStore<TDbContext, TKey>: ITwoFactorChallengeStore<TKey>
     where TDbContext : DbContext
     where TKey : IEquatable<TKey> {
     private readonly TDbContext _dbContext;
@@ -85,7 +85,8 @@ public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChal
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 committed = true;
-            } finally {
+            }
+            finally {
                 // Keep the shared scoped context free of a row that was rolled back or failed.
                 if(!committed) {
                     Detach(challenge);
@@ -160,7 +161,11 @@ public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChal
         var strategy = _dbContext.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () => {
             var entry = new TwoFactorUsedCode<TKey> {
-                UserId = userId, Method = method, CodeHash = codeHash, UsedAt = usedAt, ExpiresAt = expiresAt
+                UserId = userId,
+                Method = method,
+                CodeHash = codeHash,
+                UsedAt = usedAt,
+                ExpiresAt = expiresAt
             };
             var committed = false;
             try {
@@ -175,22 +180,26 @@ public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChal
                 try {
                     await _dbContext.Set<TwoFactorUsedCode<TKey>>().AddAsync(entry, cancellationToken);
                     await _dbContext.SaveChangesAsync(cancellationToken);
-                } catch(DbUpdateException) {
+                }
+                catch(DbUpdateException) {
                     Detach(entry);
                     // Some providers abort the transaction on a constraint violation, so end it before querying.
                     await transaction.RollbackAsync(cancellationToken);
                     var alreadyUsed = await UsedCodes.AsNoTracking().AnyAsync(item =>
                         object.Equals(item.UserId, userId) && item.Method == method &&
                         item.CodeHash == codeHash && item.ExpiresAt > usedAt, cancellationToken);
-                    if(alreadyUsed) return false;
+                    if(alreadyUsed)
+                        return false;
                     throw;
                 }
 
                 await transaction.CommitAsync(cancellationToken);
                 committed = true;
                 return true;
-            } finally {
-                if(!committed) Detach(entry);
+            }
+            finally {
+                if(!committed)
+                    Detach(entry);
             }
         });
     }
@@ -213,7 +222,8 @@ public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChal
             .ExecuteDeleteAsync(cancellationToken);
 
         var remaining = batchSize - deleted;
-        if(remaining <= 0) return deleted;
+        if(remaining <= 0)
+            return deleted;
 
         // retention >= 0 keeps the cutoff at or before now, so a challenge that can still be answered never matches.
         var cutoff = now - retention;
@@ -223,7 +233,8 @@ public sealed class EfTwoFactorChallengeStore<TDbContext, TKey> : ITwoFactorChal
             .Select(item => item.Id)
             .Take(remaining)
             .ToListAsync(cancellationToken);
-        if(challengeIds.Count == 0) return deleted;
+        if(challengeIds.Count == 0)
+            return deleted;
         return deleted + await Challenges
             .Where(item => item.ExpiresAt < cutoff && challengeIds.Contains(item.Id))
             .ExecuteDeleteAsync(cancellationToken);

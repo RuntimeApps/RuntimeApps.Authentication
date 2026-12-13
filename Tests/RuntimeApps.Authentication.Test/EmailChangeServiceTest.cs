@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -372,7 +372,7 @@ public class EmailChangeServiceTest {
         _sessions.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider {
+    private sealed class FixedTime(DateTimeOffset now): TimeProvider {
         public override DateTimeOffset GetUtcNow() => now;
     }
 }

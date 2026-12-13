@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.RegularExpressions;
 using RuntimeApps.Authentication.Features.AccountStatus.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -144,5 +144,5 @@ public class AuthenticationEventCatalogTest {
                type == typeof(long) || type == typeof(Guid) || type == typeof(DateTimeOffset);
     }
 
-    private sealed record NamelessEvent(string EventName) : AuthenticationEvent(EventName);
+    private sealed record NamelessEvent(string EventName): AuthenticationEvent(EventName);
 }

@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
@@ -54,7 +54,8 @@ internal static class JwtTestHarness {
     public static ServiceProvider Build(Action<JwtBearerOptions> configure, ILoggerProvider logs = null) {
         var services = new ServiceCollection();
         services.AddLogging(logging => {
-            if(logs != null) logging.AddProvider(logs);
+            if(logs != null)
+                logging.AddProvider(logs);
         });
         // These tests are about signatures, keys and algorithms with tokens minted without a user store; the session check
         // (which loads the user) has its own tests in JwtSessionValidationTest.
@@ -98,14 +99,14 @@ internal static class JwtTestHarness {
 }
 
 /// <summary>Keeps log entries in memory so a test can assert that a warning was written.</summary>
-internal sealed class CapturingLoggerProvider : ILoggerProvider {
+internal sealed class CapturingLoggerProvider: ILoggerProvider {
     public List<(LogLevel Level, string Message)> Entries { get; } = new();
 
     public ILogger CreateLogger(string categoryName) => new CapturingLogger(Entries);
 
     public void Dispose() { }
 
-    private sealed class CapturingLogger : ILogger {
+    private sealed class CapturingLogger: ILogger {
         private readonly List<(LogLevel Level, string Message)> _entries;
 
         public CapturingLogger(List<(LogLevel Level, string Message)> entries) => _entries = entries;

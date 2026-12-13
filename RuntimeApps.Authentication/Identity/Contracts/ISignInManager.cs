@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 
@@ -17,7 +17,7 @@ namespace RuntimeApps.Authentication.Identity.Contracts {
         Task<SignInResult> PasswordSignInAsync(TUser user, string password, bool isPersistent, bool lockoutOnFailure);
         Task<SignInResult> PasswordSignInAsync(string userName, string password, bool isPersistent, bool lockoutOnFailure);
         Task<SignInResult> CheckPasswordSignInAsync(TUser user, string password, bool lockoutOnFailure);
-        
+
         Task<bool> IsTwoFactorClientRememberedAsync(TUser user);
         Task RememberTwoFactorClientAsync(TUser user);
         Task ForgetTwoFactorClientAsync();

@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
@@ -425,11 +425,13 @@ public sealed class RefreshTokenEndpointModeTest {
             if(asJson) {
                 context.Request.ContentType = "application/json";
                 context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new RefreshTokenRequest { RefreshToken = refreshToken })));
-            } else {
+            }
+            else {
                 context.Request.Headers.Cookie = "__Host-runtimeapps-refresh=" + refreshToken;
                 context.Request.Headers.Origin = "https://api.example.test";
             }
-        } else if(path == "logout/all") {
+        }
+        else if(path == "logout/all") {
             context.Request.Headers.Origin = "https://api.example.test";
         }
         return context;
@@ -443,7 +445,7 @@ public sealed class RefreshTokenEndpointModeTest {
         await requestDelegate(context);
     }
 
-    private sealed class EndpointHost : IDisposable {
+    private sealed class EndpointHost: IDisposable {
         public EndpointHost(IServiceProvider services, TestEndpointRouteBuilder endpoints) {
             Services = services;
             Endpoints = endpoints;
@@ -454,7 +456,7 @@ public sealed class RefreshTokenEndpointModeTest {
         public void Dispose() => (Services as IDisposable)?.Dispose();
     }
 
-    private sealed class TestEndpointRouteBuilder : IEndpointRouteBuilder {
+    private sealed class TestEndpointRouteBuilder: IEndpointRouteBuilder {
         public TestEndpointRouteBuilder(IServiceProvider services) => ServiceProvider = services;
 
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();

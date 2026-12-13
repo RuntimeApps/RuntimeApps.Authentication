@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -89,7 +89,8 @@ if(app.Environment.IsDevelopment()) {
             var userRoleManager = services.GetRequiredService<IUserRoleManager<IdentityUser<int>>>();
             var roleManager = services.GetRequiredService<IRoleManager<IdentityRole<int>>>();
             DbInitializer.Initialize(dbContext, userManager, userRoleManager, roleManager);
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             var logger = services.GetRequiredService<ILogger<Program>>();
             logger.LogError(ex, "An error occurred while seeding the database.");
         }

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AccountStatus.Models;
+﻿namespace RuntimeApps.Authentication.Features.AccountStatus.Models;
 
 /// <summary>
 /// The result of <c>IAccountStatusPolicy.EvaluateAsync</c>. <see cref="Reason"/> is for logs and audit events only and must

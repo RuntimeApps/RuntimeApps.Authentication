@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
@@ -14,7 +14,7 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 public sealed class AuthenticatorTwoFactorMethod<TUser>(
     IUserTwoFactorManager<TUser> twoFactorManager,
     UserManager<TUser> userManager,
-    IOptions<TwoFactorOptions> options) : ITwoFactorMethod<TUser> where TUser : class {
+    IOptions<TwoFactorOptions> options): ITwoFactorMethod<TUser> where TUser : class {
     public const string MethodName = "authenticator";
     public const string SharedKeyProperty = "sharedKey";
     public const string AuthenticatorUriProperty = "authenticatorUri";
@@ -71,29 +71,36 @@ public sealed class AuthenticatorTwoFactorMethod<TUser>(
     public async Task<bool> VerifyAsync(TUser user, string code, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(user);
         cancellationToken.ThrowIfCancellationRequested();
-        if(!TryNormalizeCode(code, out var normalized)) return false;
+        if(!TryNormalizeCode(code, out var normalized))
+            return false;
         return await twoFactorManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, normalized);
     }
 
     /// <summary>Removes spaces and hyphens and accepts exactly six ASCII digits.</summary>
     internal static bool TryNormalizeCode(string code, out string normalized) {
         normalized = null;
-        if(string.IsNullOrWhiteSpace(code) || code.Length > 32) return false;
+        if(string.IsNullOrWhiteSpace(code) || code.Length > 32)
+            return false;
         var builder = new StringBuilder(CodeLength);
         foreach(var c in code) {
-            if(c is ' ' or '-') continue;
-            if(c is < '0' or > '9') return false;
+            if(c is ' ' or '-')
+                continue;
+            if(c is < '0' or > '9')
+                return false;
             builder.Append(c);
         }
-        if(builder.Length != CodeLength) return false;
+        if(builder.Length != CodeLength)
+            return false;
         normalized = builder.ToString();
         return true;
     }
 
     private async Task<string> GetAccountNameAsync(TUser user) {
         var name = await userManager.GetEmailAsync(user);
-        if(string.IsNullOrWhiteSpace(name)) name = await userManager.GetUserNameAsync(user);
-        if(string.IsNullOrWhiteSpace(name)) name = await userManager.GetUserIdAsync(user);
+        if(string.IsNullOrWhiteSpace(name))
+            name = await userManager.GetUserNameAsync(user);
+        if(string.IsNullOrWhiteSpace(name))
+            name = await userManager.GetUserIdAsync(user);
         return name;
     }
 
@@ -101,7 +108,8 @@ public sealed class AuthenticatorTwoFactorMethod<TUser>(
     private static string FormatKey(string key) {
         var builder = new StringBuilder(key.Length + key.Length / 4);
         for(var i = 0; i < key.Length; i += 4) {
-            if(i > 0) builder.Append(' ');
+            if(i > 0)
+                builder.Append(' ');
             builder.Append(key, i, Math.Min(4, key.Length - i));
         }
         return builder.ToString();

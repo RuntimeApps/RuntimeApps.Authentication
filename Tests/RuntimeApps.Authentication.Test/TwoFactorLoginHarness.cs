@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +20,7 @@ namespace RuntimeApps.Authentication.Test;
 /// Wires the real EF challenge store (SQLite) and the real login service to mocked Identity managers and a
 /// recording session issuer, so security behavior can be asserted end to end without a web host.
 /// </summary>
-public sealed class TwoFactorLoginHarness : IAsyncDisposable {
+public sealed class TwoFactorLoginHarness: IAsyncDisposable {
     private readonly SqliteConnection _connection;
 
     private TwoFactorLoginHarness(SqliteConnection connection, LoginDbContext db, Action<TwoFactorOptions> configure) {
@@ -100,7 +100,7 @@ public sealed class TwoFactorLoginHarness : IAsyncDisposable {
         await _connection.DisposeAsync();
     }
 
-    public sealed class LoginDbContext(DbContextOptions<LoginDbContext> options) : DbContext(options) {
+    public sealed class LoginDbContext(DbContextOptions<LoginDbContext> options): DbContext(options) {
         protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.AddTwoFactorChallengeEntity<int>();
     }
 }

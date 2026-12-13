@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -115,7 +115,7 @@ namespace RuntimeApps.Authentication.Test {
             AbsoluteExpiresAt = now.AddDays(90)
         };
 
-        private sealed class TestDbContext : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
+        private sealed class TestDbContext: IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
             public TestDbContext(DbContextOptions<TestDbContext> options) : base(options) { }
 
             protected override void OnModelCreating(ModelBuilder modelBuilder) {

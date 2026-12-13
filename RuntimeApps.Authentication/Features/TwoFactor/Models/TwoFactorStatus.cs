@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 /// <summary>One registered second-factor method and whether the current user has enrolled it.</summary>
 /// <param name="Name">Method name used in routes, for example "authenticator".</param>

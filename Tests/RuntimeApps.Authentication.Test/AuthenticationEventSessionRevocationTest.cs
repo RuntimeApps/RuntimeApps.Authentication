@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Moq;
@@ -77,7 +77,7 @@ public class AuthenticationEventSessionRevocationTest {
 
     // ---- actor attribution in the real publisher ----
 
-    private sealed class CapturingSink : IAuthenticationEventSink {
+    private sealed class CapturingSink: IAuthenticationEventSink {
         public List<AuthenticationEvent> Events { get; } = [];
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             Events.Add(authenticationEvent);

@@ -1,11 +1,11 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Configurations;
 
-public sealed class TwoFactorUsedCodeConfiguration<TKey> : IEntityTypeConfiguration<TwoFactorUsedCode<TKey>>
+public sealed class TwoFactorUsedCodeConfiguration<TKey>: IEntityTypeConfiguration<TwoFactorUsedCode<TKey>>
     where TKey : IEquatable<TKey> {
     public void Configure(EntityTypeBuilder<TwoFactorUsedCode<TKey>> builder) {
         builder.ToTable("AuthenticationTwoFactorUsedCodes");

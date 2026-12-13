@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Shared.Models;
 
@@ -17,7 +17,8 @@ public class TwoFactorLoginModelsTest {
     [Fact]
     public void ContinuationResponse_WithChallenge_IncludesChallengeExpiryAndMethods() {
         var response = new AuthenticationContinuationResponse {
-            TwoFactorChallenge = "handle", ExpiresAt = Expires,
+            TwoFactorChallenge = "handle",
+            ExpiresAt = Expires,
             Methods = [new TwoFactorMethodInfo("authenticator", false), new TwoFactorMethodInfo("sms", true)]
         };
 

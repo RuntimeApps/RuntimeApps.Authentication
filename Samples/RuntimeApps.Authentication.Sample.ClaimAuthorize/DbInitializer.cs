@@ -20,7 +20,7 @@ namespace RuntimeApps.Authentication.Sample.ClaimAuthorize {
             var role = new IdentityRole<int>("Admin");
             var addRoleResult = roleManager.CreateAsync(role).Result;
             if(!addRoleResult.Succeeded)
-                    Console.WriteLine($"Cannot add role {role.Name}: {string.Join(',', addRoleResult.Errors.Select(e => e.Description))}");
+                Console.WriteLine($"Cannot add role {role.Name}: {string.Join(',', addRoleResult.Errors.Select(e => e.Description))}");
 
             var addRoleClaim = roleManager.AddClaimAsync(role, new Claim(ClaimConsts.UserManagerClaim.ClaimType, ClaimConsts.UserManagerClaim.ClaimValueDescription.Keys.Order().Last()));
 

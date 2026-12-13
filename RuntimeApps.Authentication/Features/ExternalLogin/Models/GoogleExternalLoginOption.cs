@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Shared.Models;
+﻿using RuntimeApps.Authentication.Shared.Models;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 

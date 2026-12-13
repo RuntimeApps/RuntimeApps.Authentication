@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
@@ -178,7 +178,8 @@ public sealed class EmailChangeEndpointTest {
     private static EndpointTestHarness CreateHost(out Mock<IEmailChangeService<TestUser>> email, out Mock<IUserManager<TestUser>> users, Action<IServiceCollection> configure = null) {
         var service = new Mock<IEmailChangeService<TestUser>>();
         var accepted = new Result<EmailChangeVerificationResponse>(new EmailChangeVerificationResponse {
-            VerificationHandle = "handle-1", ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10)
+            VerificationHandle = "handle-1",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10)
         });
         service.Setup(s => s.StartAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<ReauthenticationModel>(), It.IsAny<CancellationToken>())).ReturnsAsync(accepted);
         service.Setup(s => s.ResendAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(accepted);

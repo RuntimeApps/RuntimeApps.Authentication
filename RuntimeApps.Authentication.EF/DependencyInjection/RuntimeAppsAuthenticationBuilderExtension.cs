@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.DependencyInjection;
+﻿using RuntimeApps.Authentication.DependencyInjection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;

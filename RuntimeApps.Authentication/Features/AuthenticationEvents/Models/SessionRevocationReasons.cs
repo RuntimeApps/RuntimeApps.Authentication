@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>What caused a <see cref="SessionsRevoked"/> event.</summary>
 public static class SessionRevocationReasons {

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Sample.EmailVerification;

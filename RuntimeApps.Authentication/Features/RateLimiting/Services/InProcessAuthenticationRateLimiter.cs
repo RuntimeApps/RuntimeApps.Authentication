@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,7 +18,7 @@ namespace RuntimeApps.Authentication.Features.RateLimiting.Services;
 /// without use, so memory follows the recent attempt rate rather than the number of names ever seen.
 /// </para>
 /// </summary>
-public sealed class InProcessAuthenticationRateLimiter : IAuthenticationRateLimiter, IDisposable {
+public sealed class InProcessAuthenticationRateLimiter: IAuthenticationRateLimiter, IDisposable {
     private const int MaxSubjectLength = 256;
     private const string UnknownClient = "unknown";
 
@@ -108,7 +108,7 @@ public sealed class InProcessAuthenticationRateLimiter : IAuthenticationRateLimi
                     AutoReplenishment = true
                 }));
 
-    private sealed class PolicyLimiters : IDisposable {
+    private sealed class PolicyLimiters: IDisposable {
         public PolicyLimiters(AuthenticationRateLimitPolicyOptions options) {
             Window = options.Window;
             Client = CreateLimiter(options.ClientPermitLimit, options.Window);

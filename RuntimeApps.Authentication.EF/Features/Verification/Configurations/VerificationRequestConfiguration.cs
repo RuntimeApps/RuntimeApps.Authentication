@@ -1,9 +1,9 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.EF.Features.Verification.Configurations {
-    public sealed class VerificationRequestConfiguration<TKey> : IEntityTypeConfiguration<VerificationRequest<TKey>>
+    public sealed class VerificationRequestConfiguration<TKey>: IEntityTypeConfiguration<VerificationRequest<TKey>>
         where TKey : IEquatable<TKey> {
         public void Configure(EntityTypeBuilder<VerificationRequest<TKey>> builder) {
             builder.ToTable("AuthenticationVerificationRequests");

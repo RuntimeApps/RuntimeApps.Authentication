@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 

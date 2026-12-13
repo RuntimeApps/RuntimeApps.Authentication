@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,14 +14,14 @@ namespace RuntimeApps.Authentication.Test;
 public class AuthenticationEventRegistrationTest {
     public sealed class ScopedCounter { }
 
-    public sealed class QueueSink(ConcurrentQueue<AuthenticationEvent> queue) : IAuthenticationEventSink {
+    public sealed class QueueSink(ConcurrentQueue<AuthenticationEvent> queue): IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             queue.Enqueue(authenticationEvent);
             return Task.CompletedTask;
         }
     }
 
-    public sealed class SecondQueueSink(ConcurrentQueue<AuthenticationEvent> queue) : IAuthenticationEventSink {
+    public sealed class SecondQueueSink(ConcurrentQueue<AuthenticationEvent> queue): IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             queue.Enqueue(authenticationEvent);
             return Task.CompletedTask;
@@ -29,7 +29,7 @@ public class AuthenticationEventRegistrationTest {
     }
 
     /// <summary>A sink that uses a scoped service, as an audit sink using the request's DbContext does.</summary>
-    public sealed class ScopedDependencySink(ScopedCounter counter, ConcurrentQueue<ScopedCounter> seen) : IAuthenticationEventSink {
+    public sealed class ScopedDependencySink(ScopedCounter counter, ConcurrentQueue<ScopedCounter> seen): IAuthenticationEventSink {
         public Task PublishAsync(AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
             seen.Enqueue(counter);
             return Task.CompletedTask;

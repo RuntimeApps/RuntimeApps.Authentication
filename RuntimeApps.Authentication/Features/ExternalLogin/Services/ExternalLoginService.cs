@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -232,7 +232,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 if(string.Equals(user.UserName, providerResult.Email, StringComparison.OrdinalIgnoreCase))
                     user.UserName = null;
                 user.Email = null;
-            } else if(string.IsNullOrWhiteSpace(user.Email)) {
+            }
+            else if(string.IsNullOrWhiteSpace(user.Email)) {
                 user.Email = trustedEmail;
             }
 
@@ -265,7 +266,8 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
                 var deleted = await _userManager.DeleteAsync(user);
                 if(deleted?.Succeeded != true)
                     _logger?.LogWarning("Removing an account whose external login could not be attached did not succeed.");
-            } catch(Exception exception) when(exception is not OperationCanceledException) {
+            }
+            catch(Exception exception) when(exception is not OperationCanceledException) {
                 _logger?.LogWarning("Removing an account whose external login could not be attached failed. Exception type: {ExceptionType}.",
                     exception.GetType().FullName);
             }

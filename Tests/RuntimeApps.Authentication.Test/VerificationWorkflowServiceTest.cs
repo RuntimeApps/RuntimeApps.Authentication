@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
@@ -399,13 +399,13 @@ public class VerificationWorkflowServiceTest {
 
     private static string Different(string code) => code[0] == '0' ? "1" + code[1..] : "0" + code[1..];
 
-    private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider {
+    private sealed class ManualTimeProvider(DateTimeOffset start): TimeProvider {
         private DateTimeOffset _now = start;
         public override DateTimeOffset GetUtcNow() => _now;
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private sealed class CapturingSender : IVerificationSender<TestUser, int> {
+    private sealed class CapturingSender: IVerificationSender<TestUser, int> {
         public List<(VerificationCodeContext<TestUser, int> Context, string Code)> Sent { get; } = [];
         public string LastCode => Sent[^1].Code;
 
@@ -416,7 +416,7 @@ public class VerificationWorkflowServiceTest {
     }
 
     /// <summary>Forwards to the real store, and lets a test act just before the first consume.</summary>
-    private sealed class InterceptingStore(IVerificationRequestStore<int> inner) : IVerificationRequestStore<int> {
+    private sealed class InterceptingStore(IVerificationRequestStore<int> inner): IVerificationRequestStore<int> {
         private bool _fired;
         public Func<Task> BeforeFirstConsume { get; init; }
 
@@ -526,7 +526,7 @@ public class VerificationWorkflowServiceTest {
         Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationStarted>(Assert.Single(events.Events));
     }
 
-    private sealed class Harness : IAsyncDisposable {
+    private sealed class Harness: IAsyncDisposable {
         public const string IdentityToken = "identity-change-email-token";
 
         private readonly SqliteConnection _connection;

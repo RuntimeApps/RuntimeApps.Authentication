@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 
 namespace RuntimeApps.Authentication.Shared.Security;
 
@@ -26,10 +26,14 @@ internal static class CookiePolicyRules {
             yield return $"The cookie name '{name}' contains characters that are not allowed in a cookie name (whitespace, control characters or any of {Separators}).";
 
         if(name.StartsWith(HostPrefix, StringComparison.OrdinalIgnoreCase)) {
-            if(!secure) yield return "A __Host- cookie must be Secure.";
-            if(!string.Equals(path, "/", StringComparison.Ordinal)) yield return "A __Host- cookie requires the path to be set to '/'.";
-            if(!string.IsNullOrEmpty(domain)) yield return "A __Host- cookie must not set a Domain.";
-        } else if(name.StartsWith(SecurePrefix, StringComparison.OrdinalIgnoreCase) && !secure) {
+            if(!secure)
+                yield return "A __Host- cookie must be Secure.";
+            if(!string.Equals(path, "/", StringComparison.Ordinal))
+                yield return "A __Host- cookie requires the path to be set to '/'.";
+            if(!string.IsNullOrEmpty(domain))
+                yield return "A __Host- cookie must not set a Domain.";
+        }
+        else if(name.StartsWith(SecurePrefix, StringComparison.OrdinalIgnoreCase) && !secure) {
             yield return "A __Secure- cookie must be Secure.";
         }
 
@@ -38,12 +42,14 @@ internal static class CookiePolicyRules {
         else if(sameSite == SameSiteMode.None && !secure)
             yield return "SameSite=None requires a Secure cookie.";
 
-        if(!httpOnly) yield return "The cookie must be HttpOnly.";
+        if(!httpOnly)
+            yield return "The cookie must be HttpOnly.";
     }
 
     private static bool IsToken(string name) {
         foreach(var c in name) {
-            if(c <= ' ' || c >= '\u007f' || Separators.IndexOf(c) >= 0) return false;
+            if(c <= ' ' || c >= '\u007f' || Separators.IndexOf(c) >= 0)
+                return false;
         }
         return true;
     }

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.TwoFactor.Services;
 using RuntimeApps.Authentication.Identity.Contracts;
 
@@ -11,7 +11,7 @@ namespace RuntimeApps.Authentication.Sample.TwoFactor.Services;
 /// </summary>
 public sealed class EmailTwoFactorMethod(
     IUserTwoFactorManager<IdentityUser<int>> twoFactorManager,
-    IUserTokenManager<IdentityUser<int>> tokenManager) : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
+    IUserTokenManager<IdentityUser<int>> tokenManager): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
     public override string Name => "email";
 
     // Must match the provider name passed to AddTwoFactorMethod<TMethod, TProvider>; startup fails otherwise.

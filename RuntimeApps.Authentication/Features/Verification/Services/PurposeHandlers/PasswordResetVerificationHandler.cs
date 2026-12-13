@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
@@ -10,7 +10,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services.PurposeHandl
     /// Password recovery. Only a confirmed email address can recover an account. Link mode delivers an Identity reset
     /// token instead of a code. Completing the request does not change the user: <c>ResetPasswordAsync</c> does that.
     /// </summary>
-    public sealed class PasswordResetVerificationHandler<TUser, TKey> : IVerificationPurposeHandler<TUser, TKey>
+    public sealed class PasswordResetVerificationHandler<TUser, TKey>: IVerificationPurposeHandler<TUser, TKey>
         where TUser : IdentityUser<TKey> where TKey : IEquatable<TKey> {
         private readonly IUserPasswordManager<TUser> _passwordManager;
         private readonly ILookupNormalizer _normalizer;

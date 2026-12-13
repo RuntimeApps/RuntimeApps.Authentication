@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>An administrator added a user to a role. <c>ActorUserId</c> is the administrator.</summary>
 public sealed record RoleAssigned(string Role)

@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
+﻿using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.PasswordRecovery.Contracts {
     public interface IForgotPasswordService<TUser, TKey> where TKey : IEquatable<TKey> {

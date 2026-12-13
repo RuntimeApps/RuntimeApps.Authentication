@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -49,8 +49,10 @@ public static class TwoFactorBuilderExtensions {
         where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
         ArgumentNullException.ThrowIfNull(builder);
         var options = builder.Services.AddOptions<TwoFactorOptions>();
-        if(configuration != null) options.Bind(configuration.GetSection(TwoFactorOptions.SectionName));
-        if(configure != null) options.Configure(configure);
+        if(configuration != null)
+            options.Bind(configuration.GetSection(TwoFactorOptions.SectionName));
+        if(configure != null)
+            options.Configure(configure);
         options.Validate(o => { try { o.Validate(); return true; } catch(InvalidOperationException) { return false; } },
             "Two-factor options are invalid. An Issuer is required; check the challenge, retention, cleanup and attempt settings.").ValidateOnStart();
 

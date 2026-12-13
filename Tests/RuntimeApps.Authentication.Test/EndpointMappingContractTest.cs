@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -363,32 +363,83 @@ public sealed class EndpointMappingContractTest {
         string map,
         string policy) {
         switch(map) {
-            case "admin-create-user": routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>(policy); break;
-            case "admin-session": routes.MapAdminSessionApi<IdentityUser<int>>(policy); break;
-            case "user-by-id": routes.MapUserByIdApi<IdentityUser<int>, UserDto>(policy); break;
-            case "user-by-name": routes.MapUserByNameApi<IdentityUser<int>, UserDto>(policy); break;
-            case "add-user-claim": routes.MapAddUserClaimApi<IdentityUser<int>>(policy); break;
-            case "remove-user-claim": routes.MapRemoveUserClaimApi<IdentityUser<int>>(policy); break;
-            case "add-user-claims": routes.MapAddUserClaimsApi<IdentityUser<int>>(policy); break;
-            case "remove-user-claims": routes.MapRemoveUserClaimsApi<IdentityUser<int>>(policy); break;
-            case "add-user-roles": routes.MapAddUserRolesApi<IdentityUser<int>, IdentityRole<int>>(policy); break;
-            case "remove-user-roles": routes.MapRemoveUserRolesApi<IdentityUser<int>>(policy); break;
-            case "add-user-role": routes.MapAddUserRoleApi<IdentityUser<int>, IdentityRole<int>>(policy); break;
-            case "remove-user-role": routes.MapRemoveUserRoleApi<IdentityUser<int>>(policy); break;
-            case "role-by-id": routes.MapRoleByIdApi<IdentityRole<int>>(policy); break;
-            case "role-by-name": routes.MapRoleByNameApi<IdentityRole<int>>(policy); break;
-            case "role-list": routes.MapRoleListApi<IdentityRole<int>>(policy); break;
-            case "create-role": routes.MapCreateRoleApi<IdentityRole<int>>(policy); break;
-            case "update-role": routes.MapUpdateRoleApi<IdentityRole<int>>(policy); break;
-            case "delete-role": routes.MapDeleteRoleApi<IdentityRole<int>>(policy); break;
-            case "add-role-claim": routes.MapAddRoleClaimApi<IdentityRole<int>>(policy); break;
-            case "remove-role-claim": routes.MapRemoveRoleClaimApi<IdentityRole<int>>(policy); break;
-            case "admin-two-factor": routes.MapAdminTwoFactorApi<IdentityUser<int>>(policy); break;
-            case "admin-email": routes.MapUpdateUserEmailApi<IdentityUser<int>>(policy); break;
-            case "user-claim-get": routes.MapUserClaimGetApi<IdentityUser<int>>(policy); break;
-            case "user-role-get": routes.MapUserRoleGetApi<IdentityUser<int>>(policy); break;
-            case "role-claim-get": routes.MapRoleClaimGetApi<IdentityRole<int>>(policy); break;
-            default: throw new ArgumentOutOfRangeException(nameof(map));
+            case "admin-create-user":
+                routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>(policy);
+                break;
+            case "admin-session":
+                routes.MapAdminSessionApi<IdentityUser<int>>(policy);
+                break;
+            case "user-by-id":
+                routes.MapUserByIdApi<IdentityUser<int>, UserDto>(policy);
+                break;
+            case "user-by-name":
+                routes.MapUserByNameApi<IdentityUser<int>, UserDto>(policy);
+                break;
+            case "add-user-claim":
+                routes.MapAddUserClaimApi<IdentityUser<int>>(policy);
+                break;
+            case "remove-user-claim":
+                routes.MapRemoveUserClaimApi<IdentityUser<int>>(policy);
+                break;
+            case "add-user-claims":
+                routes.MapAddUserClaimsApi<IdentityUser<int>>(policy);
+                break;
+            case "remove-user-claims":
+                routes.MapRemoveUserClaimsApi<IdentityUser<int>>(policy);
+                break;
+            case "add-user-roles":
+                routes.MapAddUserRolesApi<IdentityUser<int>, IdentityRole<int>>(policy);
+                break;
+            case "remove-user-roles":
+                routes.MapRemoveUserRolesApi<IdentityUser<int>>(policy);
+                break;
+            case "add-user-role":
+                routes.MapAddUserRoleApi<IdentityUser<int>, IdentityRole<int>>(policy);
+                break;
+            case "remove-user-role":
+                routes.MapRemoveUserRoleApi<IdentityUser<int>>(policy);
+                break;
+            case "role-by-id":
+                routes.MapRoleByIdApi<IdentityRole<int>>(policy);
+                break;
+            case "role-by-name":
+                routes.MapRoleByNameApi<IdentityRole<int>>(policy);
+                break;
+            case "role-list":
+                routes.MapRoleListApi<IdentityRole<int>>(policy);
+                break;
+            case "create-role":
+                routes.MapCreateRoleApi<IdentityRole<int>>(policy);
+                break;
+            case "update-role":
+                routes.MapUpdateRoleApi<IdentityRole<int>>(policy);
+                break;
+            case "delete-role":
+                routes.MapDeleteRoleApi<IdentityRole<int>>(policy);
+                break;
+            case "add-role-claim":
+                routes.MapAddRoleClaimApi<IdentityRole<int>>(policy);
+                break;
+            case "remove-role-claim":
+                routes.MapRemoveRoleClaimApi<IdentityRole<int>>(policy);
+                break;
+            case "admin-two-factor":
+                routes.MapAdminTwoFactorApi<IdentityUser<int>>(policy);
+                break;
+            case "admin-email":
+                routes.MapUpdateUserEmailApi<IdentityUser<int>>(policy);
+                break;
+            case "user-claim-get":
+                routes.MapUserClaimGetApi<IdentityUser<int>>(policy);
+                break;
+            case "user-role-get":
+                routes.MapUserRoleGetApi<IdentityUser<int>>(policy);
+                break;
+            case "role-claim-get":
+                routes.MapRoleClaimGetApi<IdentityRole<int>>(policy);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(map));
         }
     }
 
@@ -396,72 +447,203 @@ public sealed class EndpointMappingContractTest {
 
     private static void Map(IEndpointRouteBuilder routes, string map) {
         switch(map) {
-            case "authentication": routes.MapAuthenticationApi<IdentityUser<int>, UserDto, int>(); break;
-            case "registration": routes.MapRegistrationApi<IdentityUser<int>, UserDto, int>(); break;
-            case "verification": routes.MapVerificationApi<IdentityUser<int>, UserDto, int>(); break;
-            case "admin-user": routes.MapAdminUserApi<IdentityUser<int>, UserDto, int>(); break;
-            case "admin-user-create-only": routes.MapAdminUserApi<IdentityUser<int>, UserDto, int>(mapTwoFactorReset: false, mapSessionRevocation: false); break;
-            case "account": routes.MapAccountManagementApi<IdentityUser<int>, UserDto, int>(); break;
-            case "account-without-password": routes.MapAccountManagementApi<IdentityUser<int>, UserDto, int>(mapChangePassword: false, mapAddPassword: false); break;
-            case "password-recovery": routes.MapPasswordRecoveryApi<IdentityUser<int>, int>(); break;
-            case "session": routes.MapSessionApi<IdentityUser<int>, int>(); break;
-            case "email-change": routes.MapUpdateEmailApi<IdentityUser<int>, int>(); break;
-            case "admin-email": routes.MapUpdateUserEmailApi<IdentityUser<int>>(); break;
-            case "admin-two-factor": routes.MapAdminTwoFactorApi<IdentityUser<int>>(); break;
-            case "user-get": routes.MapUserGetApi<IdentityUser<int>, UserDto>(); break;
-            case "user-claim-get": routes.MapUserClaimGetApi<IdentityUser<int>>(); break;
-            case "user-claim-manage": routes.MapUserClaimManageApi<IdentityUser<int>>(); break;
-            case "user-role-get": routes.MapUserRoleGetApi<IdentityUser<int>>(); break;
-            case "user-role-manage": routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>(); break;
-            case "role-get": routes.MapRoleGetApi<IdentityRole<int>>(); break;
-            case "role-manage": routes.MapRoleManageApi<IdentityRole<int>>(); break;
-            case "role-claim-get": routes.MapRoleClaimGetApi<IdentityRole<int>>(); break;
-            case "role-claim-manage": routes.MapRoleClaimManageApi<IdentityRole<int>>(); break;
-            case "password-login": routes.MapPasswordLoginApi<IdentityUser<int>, UserDto, int>(); break;
-            case "external-login": routes.MapExternalLoginApi<IdentityUser<int>, UserDto, int>(); break;
-            case "two-factor-login": routes.MapTwoFactorLoginApi<IdentityUser<int>, UserDto, int>(); break;
-            case "two-factor-send": routes.MapTwoFactorSendApi<IdentityUser<int>>(); break;
-            case "get-account": routes.MapGetAccountApi<IdentityUser<int>, UserDto>(); break;
-            case "change-password": routes.MapChangePasswordApi<IdentityUser<int>, int>(); break;
-            case "add-password": routes.MapAddPasswordApi<IdentityUser<int>, int>(); break;
-            case "list-external-logins": routes.MapListExternalLoginsApi<IdentityUser<int>>(); break;
-            case "link-external-login": routes.MapLinkExternalLoginApi<IdentityUser<int>>(); break;
-            case "unlink-external-login": routes.MapUnlinkExternalLoginApi<IdentityUser<int>>(); break;
-            case "get-two-factor": routes.MapGetTwoFactorApi<IdentityUser<int>>(); break;
-            case "two-factor-setup": routes.MapTwoFactorSetupApi<IdentityUser<int>>(); break;
-            case "two-factor-confirm": routes.MapTwoFactorConfirmApi<IdentityUser<int>>(); break;
-            case "two-factor-disable": routes.MapTwoFactorDisableApi<IdentityUser<int>>(); break;
-            case "forgot-password": routes.MapForgotPasswordApi<IdentityUser<int>, int>(); break;
-            case "reset-password": routes.MapResetPasswordApi<IdentityUser<int>, int>(); break;
-            case "verify-registration": routes.MapVerifyRegistrationApi<IdentityUser<int>, UserDto, int>(); break;
-            case "resend-registration": routes.MapResendRegistrationApi<IdentityUser<int>, int>(); break;
-            case "refresh": routes.MapRefreshApi<IdentityUser<int>, int>(); break;
-            case "logout": routes.MapLogoutApi<IdentityUser<int>, int>(); break;
-            case "logout-all": routes.MapLogoutAllApi<IdentityUser<int>, int>(); break;
-            case "start-email-change": routes.MapStartEmailChangeApi<IdentityUser<int>, int>(); break;
-            case "verify-email-change": routes.MapVerifyEmailChangeApi<IdentityUser<int>, int>(); break;
-            case "resend-email-change": routes.MapResendEmailChangeApi<IdentityUser<int>, int>(); break;
-            case "admin-create-user": routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>(); break;
-            case "admin-session": routes.MapAdminSessionApi<IdentityUser<int>>(); break;
-            case "user-by-id": routes.MapUserByIdApi<IdentityUser<int>, UserDto>(); break;
-            case "user-by-name": routes.MapUserByNameApi<IdentityUser<int>, UserDto>(); break;
-            case "add-user-claim": routes.MapAddUserClaimApi<IdentityUser<int>>(); break;
-            case "remove-user-claim": routes.MapRemoveUserClaimApi<IdentityUser<int>>(); break;
-            case "add-user-claims": routes.MapAddUserClaimsApi<IdentityUser<int>>(); break;
-            case "remove-user-claims": routes.MapRemoveUserClaimsApi<IdentityUser<int>>(); break;
-            case "add-user-roles": routes.MapAddUserRolesApi<IdentityUser<int>, IdentityRole<int>>(); break;
-            case "remove-user-roles": routes.MapRemoveUserRolesApi<IdentityUser<int>>(); break;
-            case "add-user-role": routes.MapAddUserRoleApi<IdentityUser<int>, IdentityRole<int>>(); break;
-            case "remove-user-role": routes.MapRemoveUserRoleApi<IdentityUser<int>>(); break;
-            case "role-by-id": routes.MapRoleByIdApi<IdentityRole<int>>(); break;
-            case "role-by-name": routes.MapRoleByNameApi<IdentityRole<int>>(); break;
-            case "role-list": routes.MapRoleListApi<IdentityRole<int>>(); break;
-            case "create-role": routes.MapCreateRoleApi<IdentityRole<int>>(); break;
-            case "update-role": routes.MapUpdateRoleApi<IdentityRole<int>>(); break;
-            case "delete-role": routes.MapDeleteRoleApi<IdentityRole<int>>(); break;
-            case "add-role-claim": routes.MapAddRoleClaimApi<IdentityRole<int>>(); break;
-            case "remove-role-claim": routes.MapRemoveRoleClaimApi<IdentityRole<int>>(); break;
-            default: throw new ArgumentOutOfRangeException(nameof(map));
+            case "authentication":
+                routes.MapAuthenticationApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "registration":
+                routes.MapRegistrationApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "verification":
+                routes.MapVerificationApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "admin-user":
+                routes.MapAdminUserApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "admin-user-create-only":
+                routes.MapAdminUserApi<IdentityUser<int>, UserDto, int>(mapTwoFactorReset: false, mapSessionRevocation: false);
+                break;
+            case "account":
+                routes.MapAccountManagementApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "account-without-password":
+                routes.MapAccountManagementApi<IdentityUser<int>, UserDto, int>(mapChangePassword: false, mapAddPassword: false);
+                break;
+            case "password-recovery":
+                routes.MapPasswordRecoveryApi<IdentityUser<int>, int>();
+                break;
+            case "session":
+                routes.MapSessionApi<IdentityUser<int>, int>();
+                break;
+            case "email-change":
+                routes.MapUpdateEmailApi<IdentityUser<int>, int>();
+                break;
+            case "admin-email":
+                routes.MapUpdateUserEmailApi<IdentityUser<int>>();
+                break;
+            case "admin-two-factor":
+                routes.MapAdminTwoFactorApi<IdentityUser<int>>();
+                break;
+            case "user-get":
+                routes.MapUserGetApi<IdentityUser<int>, UserDto>();
+                break;
+            case "user-claim-get":
+                routes.MapUserClaimGetApi<IdentityUser<int>>();
+                break;
+            case "user-claim-manage":
+                routes.MapUserClaimManageApi<IdentityUser<int>>();
+                break;
+            case "user-role-get":
+                routes.MapUserRoleGetApi<IdentityUser<int>>();
+                break;
+            case "user-role-manage":
+                routes.MapUserRoleManageApi<IdentityUser<int>, IdentityRole<int>>();
+                break;
+            case "role-get":
+                routes.MapRoleGetApi<IdentityRole<int>>();
+                break;
+            case "role-manage":
+                routes.MapRoleManageApi<IdentityRole<int>>();
+                break;
+            case "role-claim-get":
+                routes.MapRoleClaimGetApi<IdentityRole<int>>();
+                break;
+            case "role-claim-manage":
+                routes.MapRoleClaimManageApi<IdentityRole<int>>();
+                break;
+            case "password-login":
+                routes.MapPasswordLoginApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "external-login":
+                routes.MapExternalLoginApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "two-factor-login":
+                routes.MapTwoFactorLoginApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "two-factor-send":
+                routes.MapTwoFactorSendApi<IdentityUser<int>>();
+                break;
+            case "get-account":
+                routes.MapGetAccountApi<IdentityUser<int>, UserDto>();
+                break;
+            case "change-password":
+                routes.MapChangePasswordApi<IdentityUser<int>, int>();
+                break;
+            case "add-password":
+                routes.MapAddPasswordApi<IdentityUser<int>, int>();
+                break;
+            case "list-external-logins":
+                routes.MapListExternalLoginsApi<IdentityUser<int>>();
+                break;
+            case "link-external-login":
+                routes.MapLinkExternalLoginApi<IdentityUser<int>>();
+                break;
+            case "unlink-external-login":
+                routes.MapUnlinkExternalLoginApi<IdentityUser<int>>();
+                break;
+            case "get-two-factor":
+                routes.MapGetTwoFactorApi<IdentityUser<int>>();
+                break;
+            case "two-factor-setup":
+                routes.MapTwoFactorSetupApi<IdentityUser<int>>();
+                break;
+            case "two-factor-confirm":
+                routes.MapTwoFactorConfirmApi<IdentityUser<int>>();
+                break;
+            case "two-factor-disable":
+                routes.MapTwoFactorDisableApi<IdentityUser<int>>();
+                break;
+            case "forgot-password":
+                routes.MapForgotPasswordApi<IdentityUser<int>, int>();
+                break;
+            case "reset-password":
+                routes.MapResetPasswordApi<IdentityUser<int>, int>();
+                break;
+            case "verify-registration":
+                routes.MapVerifyRegistrationApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "resend-registration":
+                routes.MapResendRegistrationApi<IdentityUser<int>, int>();
+                break;
+            case "refresh":
+                routes.MapRefreshApi<IdentityUser<int>, int>();
+                break;
+            case "logout":
+                routes.MapLogoutApi<IdentityUser<int>, int>();
+                break;
+            case "logout-all":
+                routes.MapLogoutAllApi<IdentityUser<int>, int>();
+                break;
+            case "start-email-change":
+                routes.MapStartEmailChangeApi<IdentityUser<int>, int>();
+                break;
+            case "verify-email-change":
+                routes.MapVerifyEmailChangeApi<IdentityUser<int>, int>();
+                break;
+            case "resend-email-change":
+                routes.MapResendEmailChangeApi<IdentityUser<int>, int>();
+                break;
+            case "admin-create-user":
+                routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>();
+                break;
+            case "admin-session":
+                routes.MapAdminSessionApi<IdentityUser<int>>();
+                break;
+            case "user-by-id":
+                routes.MapUserByIdApi<IdentityUser<int>, UserDto>();
+                break;
+            case "user-by-name":
+                routes.MapUserByNameApi<IdentityUser<int>, UserDto>();
+                break;
+            case "add-user-claim":
+                routes.MapAddUserClaimApi<IdentityUser<int>>();
+                break;
+            case "remove-user-claim":
+                routes.MapRemoveUserClaimApi<IdentityUser<int>>();
+                break;
+            case "add-user-claims":
+                routes.MapAddUserClaimsApi<IdentityUser<int>>();
+                break;
+            case "remove-user-claims":
+                routes.MapRemoveUserClaimsApi<IdentityUser<int>>();
+                break;
+            case "add-user-roles":
+                routes.MapAddUserRolesApi<IdentityUser<int>, IdentityRole<int>>();
+                break;
+            case "remove-user-roles":
+                routes.MapRemoveUserRolesApi<IdentityUser<int>>();
+                break;
+            case "add-user-role":
+                routes.MapAddUserRoleApi<IdentityUser<int>, IdentityRole<int>>();
+                break;
+            case "remove-user-role":
+                routes.MapRemoveUserRoleApi<IdentityUser<int>>();
+                break;
+            case "role-by-id":
+                routes.MapRoleByIdApi<IdentityRole<int>>();
+                break;
+            case "role-by-name":
+                routes.MapRoleByNameApi<IdentityRole<int>>();
+                break;
+            case "role-list":
+                routes.MapRoleListApi<IdentityRole<int>>();
+                break;
+            case "create-role":
+                routes.MapCreateRoleApi<IdentityRole<int>>();
+                break;
+            case "update-role":
+                routes.MapUpdateRoleApi<IdentityRole<int>>();
+                break;
+            case "delete-role":
+                routes.MapDeleteRoleApi<IdentityRole<int>>();
+                break;
+            case "add-role-claim":
+                routes.MapAddRoleClaimApi<IdentityRole<int>>();
+                break;
+            case "remove-role-claim":
+                routes.MapRemoveRoleClaimApi<IdentityRole<int>>();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(map));
         }
     }
 
@@ -514,7 +696,8 @@ public sealed class EndpointMappingContractTest {
 
         try {
             await endpoint.RequestDelegate(context);
-        } catch(Exception) {
+        }
+        catch(Exception) {
             // A handler without an origin check or rate limit runs against empty mocks; what it does there is not recorded.
         }
 
@@ -561,7 +744,7 @@ public sealed class EndpointMappingContractTest {
 
     public sealed class UserDto { }
 
-    private sealed class RecordingLimiter : IAuthenticationRateLimiter {
+    private sealed class RecordingLimiter: IAuthenticationRateLimiter {
         public List<string> Policies { get; } = [];
 
         public ValueTask<AuthenticationRateLimitResult> AcquireAsync(AuthenticationRateLimitRequest request, CancellationToken cancellationToken = default) {
@@ -570,11 +753,11 @@ public sealed class EndpointMappingContractTest {
         }
     }
 
-    private sealed class BodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+    private sealed class BodyDetectionFeature: IHttpRequestBodyDetectionFeature {
         public bool CanHaveBody => true;
     }
 
-    private sealed class RouteBuilder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class RouteBuilder(IServiceProvider services): IEndpointRouteBuilder {
         public IServiceProvider ServiceProvider { get; } = services;
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);

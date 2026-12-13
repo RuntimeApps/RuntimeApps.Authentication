@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AccountStatus.Models;
+﻿namespace RuntimeApps.Authentication.Features.AccountStatus.Models;
 
 /// <summary>
 /// The decision of an account status policy. The numeric order is deliberate: <c>default(AccountStatusOutcome)</c> is

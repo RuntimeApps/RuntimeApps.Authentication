@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -10,7 +10,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services;
 /// Fails startup when the cookie session issuer points at a scheme that is not a registered cookie scheme, and makes the
 /// application's cookie settings for that scheme run through <see cref="CookieSessionValidator"/>.
 /// </summary>
-internal sealed class CookieSessionStartupValidator : IHostedService {
+internal sealed class CookieSessionStartupValidator: IHostedService {
     private readonly IOptions<CookieSessionOptions> _session;
     private readonly IAuthenticationSchemeProvider _schemes;
     private readonly IOptionsMonitor<CookieAuthenticationOptions> _cookies;

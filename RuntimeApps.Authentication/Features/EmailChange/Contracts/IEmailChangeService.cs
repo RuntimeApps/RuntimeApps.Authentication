@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.EmailChange.Models;
+﻿using RuntimeApps.Authentication.Features.EmailChange.Models;
 using RuntimeApps.Authentication.Features.Reauthentication.Models;
 using RuntimeApps.Authentication.Shared.Models;
 

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AccountStatus.Models;
+﻿namespace RuntimeApps.Authentication.Features.AccountStatus.Models;
 
 /// <summary>Why an account status is being evaluated. A policy may apply different rules to different purposes.</summary>
 public enum AccountStatusPurpose {

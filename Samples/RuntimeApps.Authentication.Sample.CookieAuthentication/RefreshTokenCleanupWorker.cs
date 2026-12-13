@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 
@@ -23,7 +23,8 @@ public sealed class RefreshTokenCleanupWorker(
             do {
                 await RunOnceAsync(stoppingToken);
             } while(await timer.WaitForNextTickAsync(stoppingToken));
-        } catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
+        }
+        catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
             // Normal shutdown.
         }
     }
@@ -42,9 +43,11 @@ public sealed class RefreshTokenCleanupWorker(
             } while(deleted >= batchSize);
 
             logger.LogInformation("Refresh-token cleanup removed {Count} record(s).", total);
-        } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             // A failed run must not stop the worker; the next interval tries again.
             logger.LogError(ex, "Refresh-token cleanup failed.");
         }

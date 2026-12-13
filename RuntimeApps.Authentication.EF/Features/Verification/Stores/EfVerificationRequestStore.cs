@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using RuntimeApps.Authentication.Features.Verification.Contracts;
 using RuntimeApps.Authentication.Features.Verification.Models;
@@ -113,7 +113,8 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
                     await transaction.CommitAsync(cancellationToken);
                     committed = true;
                     return true;
-                } finally {
+                }
+                finally {
                     // Keep the shared scoped context free of rows that were rolled back or failed.
                     if(!committed) {
                         ResetRequest(request, originalId);
@@ -225,7 +226,8 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
                     await transaction.CommitAsync(cancellationToken);
                     committed = true;
                     return true;
-                } finally {
+                }
+                finally {
                     if(!committed && send != null)
                         Detach(send);
                 }

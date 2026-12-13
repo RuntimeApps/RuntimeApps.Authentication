@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -18,7 +18,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             ArgumentNullException.ThrowIfNull(configuration);
             var configuredOptions = builder.Services.AddOptions<RefreshTokenOptions>()
                 .Bind(configuration.GetSection(RefreshTokenOptions.SectionName));
-            if (configure != null) configuredOptions.Configure(configure);
+            if(configure != null)
+                configuredOptions.Configure(configure);
             AddServices(builder, configuredOptions);
             return builder;
         }

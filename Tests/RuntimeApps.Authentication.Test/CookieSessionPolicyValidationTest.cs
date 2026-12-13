@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -29,7 +29,8 @@ public class CookieSessionPolicyValidationTest {
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         var authentication = services.AddAuthentication(Scheme);
         authentication.AddCookie(Scheme, options => {
-            if(applyBaseline) SecureBaseline(options);
+            if(applyBaseline)
+                SecureBaseline(options);
             configure?.Invoke(options);
         });
         extra?.Invoke(authentication);

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,7 +16,7 @@ namespace RuntimeApps.Authentication.Shared.Models {
                 Description = errorDescription
             }
         })) { }
-        public ApiResult(IdentityResult result): base(new Result(result.Succeeded ? ResultCode.Success : ResultCode.BadRequest, result.Errors)) {
+        public ApiResult(IdentityResult result) : base(new Result(result.Succeeded ? ResultCode.Success : ResultCode.BadRequest, result.Errors)) {
         }
 
         public override void OnFormatting(ActionContext context) {
@@ -40,7 +40,7 @@ namespace RuntimeApps.Authentication.Shared.Models {
     public class ApiResult<T>: ApiResult {
         public ApiResult(T result) : base(new Result<T>(result)) {
         }
-        public ApiResult(IdentityResult result, T data): base(new Result<T>(result.Succeeded ? ResultCode.Success : ResultCode.BadRequest, result.Errors) {
+        public ApiResult(IdentityResult result, T data) : base(new Result<T>(result.Succeeded ? ResultCode.Success : ResultCode.BadRequest, result.Errors) {
             Data = data
         }) {
         }

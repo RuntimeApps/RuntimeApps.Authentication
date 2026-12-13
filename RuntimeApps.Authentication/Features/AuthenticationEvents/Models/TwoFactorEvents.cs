@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>Two-factor authentication was turned on after the first method was confirmed.</summary>
 /// <param name="Method">The registered method name.</param>

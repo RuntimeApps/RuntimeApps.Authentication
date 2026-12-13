@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 /// <summary>Options for API-based two-factor authentication. Bound from <see cref="SectionName"/>.</summary>
 public sealed class TwoFactorOptions {

@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+﻿using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
     public interface IRefreshTokenService<TKey>
         where TKey : IEquatable<TKey> {

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {
+﻿namespace RuntimeApps.Authentication.Features.ExternalLogin.Models {
     /// <summary>
     /// Controls whether <see cref="Services.DefaultExternalLoginEmailTrustPolicy{TUser}"/> accepts the
     /// email claim returned by an external provider. A trusted email may be used to link the external

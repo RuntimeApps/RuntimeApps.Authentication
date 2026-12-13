@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -9,7 +9,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services;
 /// misconfigured application reports all of them at once. Token validation is never switched off silently: a setting that
 /// weakens validation is an error, in every environment.
 /// </summary>
-internal sealed class JwtBearerOptionsValidator : IValidateOptions<JwtBearerOptions> {
+internal sealed class JwtBearerOptionsValidator: IValidateOptions<JwtBearerOptions> {
     /// <summary>Access tokens living longer than this are allowed, but logged as a warning.</summary>
     internal static readonly TimeSpan LongLifetimeWarningThreshold = TimeSpan.FromHours(1);
 
@@ -25,7 +25,8 @@ internal sealed class JwtBearerOptionsValidator : IValidateOptions<JwtBearerOpti
 
     public ValidateOptionsResult Validate(string name, JwtBearerOptions options) {
         // Other JwtBearer schemes of the application are not ours to judge.
-        if(!string.Equals(name, _scheme, StringComparison.Ordinal)) return ValidateOptionsResult.Skip;
+        if(!string.Equals(name, _scheme, StringComparison.Ordinal))
+            return ValidateOptionsResult.Skip;
 
         var failures = new List<string>();
         void Add(string message) => failures.Add($"JWT scheme '{_scheme}': {message}");
@@ -37,7 +38,8 @@ internal sealed class JwtBearerOptionsValidator : IValidateOptions<JwtBearerOpti
         }
 
         var activeKey = parameters.IssuerSigningKey;
-        if(activeKey == null) Add("IssuerSigningKey must be set. It is the active key that signs issued tokens.");
+        if(activeKey == null)
+            Add("IssuerSigningKey must be set. It is the active key that signs issued tokens.");
 
         var keys = JwtSigningAlgorithms.AllKeys(parameters);
         foreach(var key in keys) {
@@ -70,7 +72,8 @@ internal sealed class JwtBearerOptionsValidator : IValidateOptions<JwtBearerOpti
             Add("ValidAlgorithms must contain an algorithm that the active signing key supports.");
 
         void Require(bool value, string setting) {
-            if(!value) Add($"{setting} must be true. Turning off token validation is not supported.");
+            if(!value)
+                Add($"{setting} must be true. Turning off token validation is not supported.");
         }
         Require(parameters.ValidateIssuerSigningKey, nameof(parameters.ValidateIssuerSigningKey));
         Require(parameters.ValidateIssuer, nameof(parameters.ValidateIssuer));
@@ -101,7 +104,8 @@ internal sealed class JwtBearerOptionsValidator : IValidateOptions<JwtBearerOpti
         // RefreshInterval is also the lifetime of issued access tokens.
         if(options.RefreshInterval <= TimeSpan.Zero) {
             Add("RefreshInterval is the lifetime of issued access tokens and must be greater than zero.");
-        } else if(options.RefreshInterval > LongLifetimeWarningThreshold) {
+        }
+        else if(options.RefreshInterval > LongLifetimeWarningThreshold) {
             _logger?.LogWarning(
                 "JWT scheme '{Scheme}': RefreshInterval is {Lifetime}, so issued access tokens stay valid that long. A stateless access token cannot be revoked before it expires; prefer a short RefreshInterval together with refresh tokens.",
                 _scheme, options.RefreshInterval);

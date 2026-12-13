@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -202,11 +202,11 @@ public sealed class AccountExternalLoginEndpointTest {
 
     public sealed class Dto { }
 
-    private sealed class BodyFeature : IHttpRequestBodyDetectionFeature {
+    private sealed class BodyFeature: IHttpRequestBodyDetectionFeature {
         public bool CanHaveBody => true;
     }
 
-    private sealed class Builder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class Builder(IServiceProvider services): IEndpointRouteBuilder {
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IServiceProvider ServiceProvider { get; } = services;
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);

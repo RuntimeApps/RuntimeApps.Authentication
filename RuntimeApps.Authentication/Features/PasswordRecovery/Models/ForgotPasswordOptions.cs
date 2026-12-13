@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.PasswordRecovery.Models {
+﻿namespace RuntimeApps.Authentication.Features.PasswordRecovery.Models {
     public sealed class ForgotPasswordOptions {
         public const string SectionName = "Authentication:ForgotPassword";
         public ForgotPasswordMethod Method { get; set; } = ForgotPasswordMethod.VerificationCode;

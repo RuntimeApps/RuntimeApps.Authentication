@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using RuntimeApps.Authentication.Features.Verification.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -12,7 +12,7 @@ using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
-    public sealed class ForgotPasswordService<TUser, TKey> : IForgotPasswordService<TUser, TKey>
+    public sealed class ForgotPasswordService<TUser, TKey>: IForgotPasswordService<TUser, TKey>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
         private readonly IUserEmailManager<TUser> _emailManager;
@@ -64,9 +64,11 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
                     return new ForgotPasswordResponse {
                         VerificationHandle = operation.VerificationHandle
                     };
-            } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 throw;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 // Do not expose delivery failures or account state to the caller.
                 _logger.LogError(exception, "Password recovery delivery failed.");
             }

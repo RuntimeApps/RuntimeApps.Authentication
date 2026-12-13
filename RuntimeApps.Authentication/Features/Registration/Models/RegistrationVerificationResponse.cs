@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.Registration.Models {
+﻿namespace RuntimeApps.Authentication.Features.Registration.Models {
     public sealed class RegistrationVerificationResponse {
         /// <summary>
         /// A generic client-facing message returned for registration and resend requests.

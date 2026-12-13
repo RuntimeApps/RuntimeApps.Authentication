@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 

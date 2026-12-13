@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
@@ -27,7 +27,7 @@ public class TwoFactorLoginService<TUser, TKey>(
     IUserTwoFactorManager<TUser> twoFactorManager,
     ITwoFactorCodeHasher codeHasher,
     IAuthenticationEventPublisher eventPublisher = null,
-    AuthenticationSessionContext sessionContext = null) : ITwoFactorLoginService<TUser>
+    AuthenticationSessionContext sessionContext = null): ITwoFactorLoginService<TUser>
     where TUser : IdentityUser<TKey>
     where TKey : IEquatable<TKey> {
     private const int MaxChallengeLength = 256;
@@ -182,7 +182,8 @@ public class TwoFactorLoginService<TUser, TKey>(
     /// override this method, to add application rules.
     /// </summary>
     public virtual async Task<bool> IsEligibleAsync(TUser user, CancellationToken cancellationToken = default) {
-        if(user == null) return false;
+        if(user == null)
+            return false;
         cancellationToken.ThrowIfCancellationRequested();
         var status = await accountStatusPolicy.EvaluateAsync(user, AccountStatusPurpose.TwoFactor, cancellationToken);
         return status.IsAllowed;

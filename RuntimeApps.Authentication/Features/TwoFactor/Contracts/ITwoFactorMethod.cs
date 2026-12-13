@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 
@@ -57,7 +57,8 @@ public interface ITwoFactorMethod<TUser> where TUser : class {
     /// to the same string. The default removes whitespace and rejects empty input and codes longer than 32 characters.
     /// </summary>
     string NormalizeCode(string code) {
-        if(string.IsNullOrWhiteSpace(code) || code.Length > 64) return null;
+        if(string.IsNullOrWhiteSpace(code) || code.Length > 64)
+            return null;
         var normalized = string.Concat(code.Where(c => !char.IsWhiteSpace(c)));
         return normalized.Length == 0 || normalized.Length > 32 ? null : normalized;
     }

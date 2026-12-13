@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
+﻿namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
     /// <summary>
     /// Optional capability of an <see cref="IRefreshTokenStore{TKey}"/>: permanently removes refresh-token
     /// records that can no longer be used. Existing custom stores are unaffected until they implement it.

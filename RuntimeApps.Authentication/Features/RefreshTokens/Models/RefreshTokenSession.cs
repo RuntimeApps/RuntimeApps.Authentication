@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RefreshTokens.Models {
+﻿namespace RuntimeApps.Authentication.Features.RefreshTokens.Models {
     /// <summary>
     /// Result of creating or rotating a refresh-token session. Contains the raw token exactly once;
     /// callers must return it securely and must not log or persist it.

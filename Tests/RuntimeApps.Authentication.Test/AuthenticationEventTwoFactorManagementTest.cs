@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 namespace RuntimeApps.Authentication.Test;

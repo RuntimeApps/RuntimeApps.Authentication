@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Identity.Contracts;
+﻿using RuntimeApps.Authentication.Identity.Contracts;
 namespace RuntimeApps.Authentication.Identity {
     /// <summary>
     /// <see cref="IUserMapper{TUser, TUserDto}"/> backed by two delegates.

@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.Verification.Models;
+﻿using RuntimeApps.Authentication.Features.Verification.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Contracts {
     /// <summary>
     /// Persistence contract for verification requests. State-changing methods must be atomic;

@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Shared.Models;
+﻿using RuntimeApps.Authentication.Shared.Models;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 

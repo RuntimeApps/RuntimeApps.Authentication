@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -99,7 +99,7 @@ public class TwoFactorServiceGraphTest {
         IUserTwoFactorManager<IdentityUser<int>> twoFactor,
         IUserTokenManager<IdentityUser<int>> tokens,
         UserManager<IdentityUser<int>> users,
-        GraphMailbox mailbox) : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
+        GraphMailbox mailbox): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
         public override string Name => "email";
         public override string TokenProvider => TokenOptions.DefaultEmailProvider;
         protected override Task<bool> IsDestinationConfirmedAsync(IdentityUser<int> user, CancellationToken cancellationToken) => users.IsEmailConfirmedAsync(user);
@@ -163,7 +163,8 @@ public class TwoFactorServiceGraphTest {
     [Fact]
     public async Task CodeHasher_DefaultsToSha256_AndADeveloperSuppliedOneIsKept() {
         var (provider, connection) = await BuildAsync();
-        await using(provider) await using(connection) {
+        await using(provider)
+        await using(connection) {
             using var scope = provider.CreateScope();
             Assert.IsType<TwoFactorCodeHasher>(scope.ServiceProvider.GetRequiredService<ITwoFactorCodeHasher>());
         }

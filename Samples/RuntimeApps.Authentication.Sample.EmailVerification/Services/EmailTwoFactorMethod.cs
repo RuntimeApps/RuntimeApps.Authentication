@@ -1,4 +1,4 @@
-using MailKit.Net.Smtp;
+﻿using MailKit.Net.Smtp;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -16,7 +16,7 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Services;
 public sealed class EmailTwoFactorMethod(
     IUserTwoFactorManager<IdentityUser<int>> twoFactorManager,
     IUserTokenManager<IdentityUser<int>> tokenManager,
-    IOptions<SmtpVerificationOptions> smtpOptions) : CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
+    IOptions<SmtpVerificationOptions> smtpOptions): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
     private readonly SmtpVerificationOptions _smtp = smtpOptions.Value;
 
     public override string Name => "email";

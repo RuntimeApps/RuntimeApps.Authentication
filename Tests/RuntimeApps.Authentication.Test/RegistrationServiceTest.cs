@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.Account.Contracts;
@@ -82,8 +82,12 @@ namespace RuntimeApps.Authentication.Test {
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
             var existing = new IdentityUser {
-                Email = "pending@example.com", UserName = "old-name", PhoneNumber = "111", PhoneNumberConfirmed = true,
-                PasswordHash = "attacker-hash", SecurityStamp = "old-stamp"
+                Email = "pending@example.com",
+                UserName = "old-name",
+                PhoneNumber = "111",
+                PhoneNumberConfirmed = true,
+                PasswordHash = "attacker-hash",
+                SecurityStamp = "old-stamp"
             };
             var requested = new IdentityUser { Email = existing.Email, UserName = "new-name", PhoneNumber = "222" };
             var calls = new List<string>();

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 /// <summary>The outcome of asking for a login code to be delivered. It deliberately says little about why a request was rejected.</summary>
 public enum TwoFactorSendOutcome {

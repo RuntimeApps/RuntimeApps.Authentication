@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
@@ -52,8 +52,10 @@ public class TwoFactorDependenciesValidatorTest {
         services.AddSingleton<IRoleStore<IdentityRole>>(Mock.Of<IRoleStore<IdentityRole>>());
         services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>()
             .AddTwoFactor(o => o.Issuer = "Acme");
-        if(addStore) services.AddScoped(_ => Mock.Of<ITwoFactorChallengeStore<string>>());
-        if(addIssuer) services.AddScoped(_ => Mock.Of<IAuthenticationSessionIssuer<IdentityUser>>());
+        if(addStore)
+            services.AddScoped(_ => Mock.Of<ITwoFactorChallengeStore<string>>());
+        if(addIssuer)
+            services.AddScoped(_ => Mock.Of<IAuthenticationSessionIssuer<IdentityUser>>());
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 

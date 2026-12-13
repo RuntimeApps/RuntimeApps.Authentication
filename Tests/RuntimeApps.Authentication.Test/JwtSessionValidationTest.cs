@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -29,7 +29,7 @@ public sealed class JwtSessionValidationTest {
     private const string Password = "P@ssw0rd!Test1";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private sealed class Env : IAsyncDisposable {
+    private sealed class Env: IAsyncDisposable {
         public required WebApplication App { get; init; }
         public required SqliteConnection Connection { get; init; }
         public required SymmetricSecurityKey Key { get; init; }
@@ -109,10 +109,10 @@ public sealed class JwtSessionValidationTest {
             Results.Text((await jwt.GenerateTokenAsync(await users.FindByNameAsync("alice"))).AuthenticationToken));
         app.MapPost("/token-with-domain", async (string domain, UserManager<IdentityUser> users, IUserClaimsPrincipalFactory<IdentityUser> factory,
             IOptionsMonitor<JwtBearerOptions> jwt, IOptions<IdentityOptions> identity) => {
-            var provider = new JwtProvider<IdentityUser, string>(jwt.Get(JwtTestHarness.Scheme), factory, identity.Value, "session_version",
-                string.IsNullOrEmpty(domain) ? null : domain);
-            return Results.Text((await provider.GenerateTokenAsync(await users.FindByNameAsync("alice"))).AuthenticationToken);
-        });
+                var provider = new JwtProvider<IdentityUser, string>(jwt.Get(JwtTestHarness.Scheme), factory, identity.Value, "session_version",
+                    string.IsNullOrEmpty(domain) ? null : domain);
+                return Results.Text((await provider.GenerateTokenAsync(await users.FindByNameAsync("alice"))).AuthenticationToken);
+            });
         app.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(user.Identity?.Name)).RequireAuthorization();
 
         await app.StartAsync(Token);

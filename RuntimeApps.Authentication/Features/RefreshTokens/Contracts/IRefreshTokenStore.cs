@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.RefreshTokens.Models;
+﻿using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 namespace RuntimeApps.Authentication.Features.RefreshTokens.Contracts {
     /// <summary>
     /// Persistence contract for refresh tokens. Implementations must make TryRotateAsync atomic:

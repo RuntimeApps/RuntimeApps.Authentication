@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
@@ -63,7 +63,7 @@ public sealed class PublicRequestContractTest {
         public string DisplayName { get; set; }
     }
 
-    private sealed class TestEndpointRouteBuilder : IEndpointRouteBuilder {
+    private sealed class TestEndpointRouteBuilder: IEndpointRouteBuilder {
         public TestEndpointRouteBuilder(IServiceProvider services) => ServiceProvider = services;
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IServiceProvider ServiceProvider { get; }

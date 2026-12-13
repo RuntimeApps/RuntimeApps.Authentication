@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.RateLimiting.Services;
+﻿namespace RuntimeApps.Authentication.Features.RateLimiting.Services;
 
 /// <summary>
 /// Registered by <c>UseAspNetCoreRateLimiting</c>. When present, the authentication endpoints carry the policy names

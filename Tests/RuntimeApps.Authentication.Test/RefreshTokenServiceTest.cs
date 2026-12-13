@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Contracts;
@@ -337,14 +337,14 @@ namespace RuntimeApps.Authentication.Test {
             Assert.All(_store.Tokens, token => Assert.True(token.ExpiresAt <= token.AbsoluteExpiresAt));
         }
 
-        internal sealed class MutableTimeProvider : TimeProvider {
+        internal sealed class MutableTimeProvider: TimeProvider {
             private DateTimeOffset _now;
             public MutableTimeProvider(DateTimeOffset now) => _now = now;
             public override DateTimeOffset GetUtcNow() => _now;
             public void Advance(TimeSpan duration) => _now = _now.Add(duration);
         }
 
-        internal sealed class InMemoryRefreshTokenStore<T> : IRefreshTokenStore<T>
+        internal sealed class InMemoryRefreshTokenStore<T>: IRefreshTokenStore<T>
             where T : IEquatable<T> {
             private readonly object _sync = new();
             private readonly List<RefreshToken<T>> _tokens = new();
@@ -362,7 +362,8 @@ namespace RuntimeApps.Authentication.Test {
             }
 
             public Task<RefreshToken<T>> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default) {
-                lock(_sync) return Task.FromResult(_tokens.Where(token => token.TokenHash == tokenHash).Select(Clone).SingleOrDefault());
+                lock(_sync)
+                    return Task.FromResult(_tokens.Where(token => token.TokenHash == tokenHash).Select(Clone).SingleOrDefault());
             }
 
             public Task<bool> TryRotateAsync(T tokenId, string expectedTokenHash, RefreshToken<T> replacement,

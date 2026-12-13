@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
@@ -205,7 +205,8 @@ public sealed class LoginRateLimitEndpointTest {
                 json.Remove("traceId");
                 return json.ToJsonString();
             }
-        } catch(System.Text.Json.JsonException) {
+        }
+        catch(System.Text.Json.JsonException) {
             // Not JSON: compare it as it is.
         }
         return body;
@@ -213,11 +214,11 @@ public sealed class LoginRateLimitEndpointTest {
 
     public sealed class TestUserDto { }
 
-    private sealed class BodyDetectionFeature : IHttpRequestBodyDetectionFeature {
+    private sealed class BodyDetectionFeature: IHttpRequestBodyDetectionFeature {
         public bool CanHaveBody => true;
     }
 
-    private sealed class Host(IServiceProvider services, Mock<IUserAccountService<IdentityUser<int>>> account) : IDisposable {
+    private sealed class Host(IServiceProvider services, Mock<IUserAccountService<IdentityUser<int>>> account): IDisposable {
         public IServiceProvider Services { get; } = services;
         public Mock<IUserAccountService<IdentityUser<int>>> Account { get; } = account;
         public RouteBuilder Routes { get; } = new(services);
@@ -225,7 +226,7 @@ public sealed class LoginRateLimitEndpointTest {
         public void Dispose() => (Services as IDisposable)?.Dispose();
     }
 
-    private sealed class RouteBuilder(IServiceProvider services) : IEndpointRouteBuilder {
+    private sealed class RouteBuilder(IServiceProvider services): IEndpointRouteBuilder {
         public IServiceProvider ServiceProvider { get; } = services;
         public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
         public IApplicationBuilder CreateApplicationBuilder() => new ApplicationBuilder(ServiceProvider);

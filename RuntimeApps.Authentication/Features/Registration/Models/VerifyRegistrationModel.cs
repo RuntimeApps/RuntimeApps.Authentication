@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace RuntimeApps.Authentication.Features.Registration.Models {
     public sealed class VerifyRegistrationModel {

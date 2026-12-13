@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Builder;
+﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
@@ -38,7 +38,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
 
             return endpoints;
         }
-        
+
         /// <summary>Maps the endpoints that add and remove a user's claims.</summary>
         /// <param name="authorizationPolicy">
         /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
@@ -77,7 +77,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 await events.PublishForAsync(new ClaimAdded(claim.Type), userId);
                 if(sessionRevocationService != null)
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
-                
+
                 return TypedResults.Ok();
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
@@ -137,7 +137,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await claimManager.AddClaimsAsync(user, request.Claims.Select(c => c.ToClaim()));
                 if(!result.Succeeded)
                     return result.CreatePublicError();
-                
+
                 foreach(var type in request.Claims.Select(c => c.Type).Distinct())
                     await events.PublishForAsync(new ClaimAdded(type), userId);
                 if(sessionRevocationService != null)

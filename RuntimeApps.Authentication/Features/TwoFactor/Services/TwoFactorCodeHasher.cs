@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 
@@ -8,7 +8,7 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 /// Default <see cref="ITwoFactorCodeHasher"/>: SHA-256 (upper-case hex, 64 characters) over the user key, method and
 /// code. The user key is length-prefixed so different combinations cannot produce the same input.
 /// </summary>
-public class TwoFactorCodeHasher : ITwoFactorCodeHasher {
+public class TwoFactorCodeHasher: ITwoFactorCodeHasher {
     public virtual string Compute(string userKey, string method, string code) {
         ArgumentException.ThrowIfNullOrEmpty(userKey);
         ArgumentException.ThrowIfNullOrEmpty(method);

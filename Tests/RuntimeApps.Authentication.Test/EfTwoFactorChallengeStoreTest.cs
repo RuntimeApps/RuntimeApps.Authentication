@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -396,8 +396,11 @@ public class EfTwoFactorChallengeStoreTest {
     private static TwoFactorChallenge<int> NewChallenge(int userId, string hash, DateTimeOffset? createdAt = null, TimeSpan? lifetime = null) {
         var created = createdAt ?? Now;
         return new TwoFactorChallenge<int> {
-            UserId = userId, HandleHash = hash, Status = TwoFactorChallengeStatus.Pending,
-            CreatedAt = created, ExpiresAt = created + (lifetime ?? TimeSpan.FromMinutes(5))
+            UserId = userId,
+            HandleHash = hash,
+            Status = TwoFactorChallengeStatus.Pending,
+            CreatedAt = created,
+            ExpiresAt = created + (lifetime ?? TimeSpan.FromMinutes(5))
         };
     }
 
@@ -406,11 +409,11 @@ public class EfTwoFactorChallengeStoreTest {
         return (await fixture.Store.FindByHandleHashAsync(hash, fixture.Token)).Id;
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider {
+    private sealed class FixedTimeProvider(DateTimeOffset now): TimeProvider {
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class Fixture : IAsyncDisposable {
+    private sealed class Fixture: IAsyncDisposable {
         private readonly SqliteConnection _connection;
         private Fixture(SqliteConnection connection, StoreContext db) {
             _connection = connection;
@@ -436,7 +439,7 @@ public class EfTwoFactorChallengeStoreTest {
     }
 
     /// <summary>File-backed database so each parallel operation gets its own connection and context.</summary>
-    private sealed class FileDatabase : IAsyncDisposable {
+    private sealed class FileDatabase: IAsyncDisposable {
         private readonly string _path = Path.Combine(Path.GetTempPath(), $"runtimeapps-2fa-{Guid.NewGuid():N}.db");
         private bool _created;
 
@@ -459,7 +462,8 @@ public class EfTwoFactorChallengeStoreTest {
 
         public ValueTask DisposeAsync() {
             SqliteConnection.ClearAllPools();
-            if(File.Exists(_path)) File.Delete(_path);
+            if(File.Exists(_path))
+                File.Delete(_path);
             return ValueTask.CompletedTask;
         }
     }
@@ -472,5 +476,5 @@ public class EfTwoFactorChallengeStoreTest {
         }
     }
 
-    private sealed class PlainContext(DbContextOptions<PlainContext> options) : DbContext(options);
+    private sealed class PlainContext(DbContextOptions<PlainContext> options): DbContext(options);
 }

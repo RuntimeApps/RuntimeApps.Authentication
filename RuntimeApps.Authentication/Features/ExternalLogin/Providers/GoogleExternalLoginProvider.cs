@@ -1,4 +1,4 @@
-using Google.Apis.Auth;
+﻿using Google.Apis.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -57,9 +57,11 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
                     HostedDomain = payload.HostedDomain,
                     EmailTrustMode = option.EmailTrust
                 };
-            } catch(OperationCanceledException) {
+            }
+            catch(OperationCanceledException) {
                 throw;
-            } catch(Exception exception) {
+            }
+            catch(Exception exception) {
                 // Log the validation reason, but never log the supplied identity token.
                 _logger.LogWarning(
                     "Google external token validation failed. {ExceptionType}: {Reason}",

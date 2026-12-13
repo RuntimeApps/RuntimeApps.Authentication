@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.Account.Services;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
@@ -10,7 +10,7 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services;
 /// Validates the attributes of the refresh-token cookie with the same rules as the session cookie. The cookie is always
 /// HttpOnly and never sets a Domain, so those two attributes cannot be misconfigured here.
 /// </summary>
-internal sealed class RefreshTokenOptionsValidator : IValidateOptions<RefreshTokenOptions> {
+internal sealed class RefreshTokenOptionsValidator: IValidateOptions<RefreshTokenOptions> {
     private readonly bool _validateCookie;
 
     public RefreshTokenOptionsValidator(IServiceProvider services) {

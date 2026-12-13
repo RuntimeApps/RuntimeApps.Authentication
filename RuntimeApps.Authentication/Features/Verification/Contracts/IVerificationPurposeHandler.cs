@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.Verification.Models;
+﻿using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Contracts {
     /// <summary>

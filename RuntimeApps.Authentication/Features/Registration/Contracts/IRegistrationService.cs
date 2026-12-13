@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.Registration.Models;
+﻿using RuntimeApps.Authentication.Features.Registration.Models;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Registration.Contracts {
     public interface IRegistrationService<TUser, TKey> where TKey : IEquatable<TKey> {

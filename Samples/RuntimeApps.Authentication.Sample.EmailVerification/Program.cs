@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -87,7 +87,8 @@ if(app.Environment.IsDevelopment()) {
             // directly from the EF model; real applications should use EF Core migrations.
             services.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
             await DevelopmentAdminSeeder.SeedAsync(services, app.Configuration, logger);
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             logger.LogError(ex, "An error occurred while initializing the sample database.");
         }
     }

@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 using RuntimeApps.Authentication.Identity.Contracts;
@@ -26,7 +26,7 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 /// </remarks>
 public abstract class CodeDeliveryTwoFactorMethod<TUser>(
     IUserTwoFactorManager<TUser> twoFactorManager,
-    IUserTokenManager<TUser> tokenManager) : ITwoFactorMethod<TUser> where TUser : class {
+    IUserTokenManager<TUser> tokenManager): ITwoFactorMethod<TUser> where TUser : class {
     private const string MarkerProvider = "RuntimeApps.TwoFactor";
     private const string MarkerValue = "1";
 

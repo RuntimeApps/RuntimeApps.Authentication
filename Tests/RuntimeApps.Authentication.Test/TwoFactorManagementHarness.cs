@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +17,7 @@ namespace RuntimeApps.Authentication.Test;
 /// The real management service over the real EF challenge/ledger store (SQLite), with mocked Identity managers,
 /// a switchable re-authentication result and recording fake methods.
 /// </summary>
-public sealed class TwoFactorManagementHarness : IAsyncDisposable {
+public sealed class TwoFactorManagementHarness: IAsyncDisposable {
     public static readonly DateTimeOffset Start = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
     private readonly SqliteConnection _connection;
 
@@ -78,7 +78,7 @@ public sealed class TwoFactorManagementHarness : IAsyncDisposable {
         await _connection.DisposeAsync();
     }
 
-    public sealed class ManagementDbContext(DbContextOptions<ManagementDbContext> options) : DbContext(options) {
+    public sealed class ManagementDbContext(DbContextOptions<ManagementDbContext> options): DbContext(options) {
         protected override void OnModelCreating(ModelBuilder modelBuilder) => modelBuilder.AddTwoFactorChallengeEntity<int>();
     }
 }

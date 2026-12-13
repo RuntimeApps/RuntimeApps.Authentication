@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.EmailChange.Models;
+﻿namespace RuntimeApps.Authentication.Features.EmailChange.Models;
 
 /// <summary>Who changed an account's email address.</summary>
 public enum EmailChangeInitiator {

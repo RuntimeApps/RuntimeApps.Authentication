@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using RuntimeApps.Authentication.Shared.Models;
 
 namespace RuntimeApps.Authentication.Features.Account.Models {

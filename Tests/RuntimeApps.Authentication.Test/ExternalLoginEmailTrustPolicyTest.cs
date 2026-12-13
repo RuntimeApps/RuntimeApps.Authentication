@@ -1,4 +1,4 @@
-using RuntimeApps.Authentication.Features.Account.Models;
+﻿using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.ExternalLogin.Models;
 using RuntimeApps.Authentication.Features.PasswordRecovery.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;

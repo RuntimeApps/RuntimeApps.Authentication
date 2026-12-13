@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -95,23 +95,23 @@ namespace RuntimeApps.Authentication.Test {
         private static VerificationRequest<int> CreateRequest(
             int userId, string handleHash, DateTimeOffset now,
             VerificationPurpose purpose = VerificationPurpose.Registration, string destination = "person@example.com") => new() {
-            UserId = userId,
-            Purpose = purpose,
-            Channel = VerificationChannel.Email,
-            Destination = destination,
-            NormalizedDestination = destination.ToUpperInvariant(),
-            PublicHandleHash = handleHash,
-            CodeVerifier = string.Empty,
-            CodeVersion = 0,
-            FailedAttempts = 0,
-            SendCount = 1,
-            CreatedAt = now,
-            LastSentAt = now,
-            ExpiresAt = now.AddMinutes(10),
-            Status = VerificationRequestStatus.Pending
-        };
+                UserId = userId,
+                Purpose = purpose,
+                Channel = VerificationChannel.Email,
+                Destination = destination,
+                NormalizedDestination = destination.ToUpperInvariant(),
+                PublicHandleHash = handleHash,
+                CodeVerifier = string.Empty,
+                CodeVersion = 0,
+                FailedAttempts = 0,
+                SendCount = 1,
+                CreatedAt = now,
+                LastSentAt = now,
+                ExpiresAt = now.AddMinutes(10),
+                Status = VerificationRequestStatus.Pending
+            };
 
-        private sealed class TestDbContext : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
+        private sealed class TestDbContext: IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int> {
             public TestDbContext(DbContextOptions<TestDbContext> options) : base(options) { }
 
             protected override void OnModelCreating(ModelBuilder modelBuilder) {

@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
+﻿namespace RuntimeApps.Authentication.Features.TwoFactor.Models;
 
 /// <summary>Whether signing in through an external provider also requires the local second factor.</summary>
 public enum TwoFactorExternalLoginPolicy {

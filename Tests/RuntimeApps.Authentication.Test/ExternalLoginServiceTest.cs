@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
@@ -55,7 +55,10 @@ namespace RuntimeApps.Authentication.Test {
             var user = mapped ?? new IdentityUser { Email = email, UserName = email };
             _provider.Setup(p => p.ValidateAsync("token", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ExternalLoginProviderResult<IdentityUser> {
-                    User = user, LoginInfo = _loginInfo, Email = email, EmailVerified = trusted
+                    User = user,
+                    LoginInfo = _loginInfo,
+                    Email = email,
+                    EmailVerified = trusted
                 });
             _trustPolicy.Setup(p => p.IsEmailTrusted(Provider, It.IsAny<ExternalLoginProviderResult<IdentityUser>>())).Returns(trusted);
             return user;

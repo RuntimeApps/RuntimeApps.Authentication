@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication;
+﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -100,7 +100,7 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Same(services.GetRequiredService<ISignInManager<IdentityUser>>(), services.GetRequiredService<SignInManager<IdentityUser>>());
         }
 
-        public sealed class CustomUserManager : RuntimeAppsUserManager<IdentityUser> {
+        public sealed class CustomUserManager: RuntimeAppsUserManager<IdentityUser> {
             public CustomUserManager(
                 IUserStore<IdentityUser> store,
                 IOptions<IdentityOptions> optionsAccessor,

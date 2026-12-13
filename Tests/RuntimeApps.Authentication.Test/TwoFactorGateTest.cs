@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -136,7 +136,7 @@ public class TwoFactorGateTest {
         Assert.Equal(0, await harness.Users.GetAccessFailedCountAsync(user));
     }
 
-    private sealed class Harness : IAsyncDisposable {
+    private sealed class Harness: IAsyncDisposable {
         private readonly SqliteConnection _connection;
         private readonly ServiceProvider _provider;
         private readonly IServiceScope _scope;

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -27,7 +27,7 @@ public sealed class CookieSessionValidationTest {
     private const string CookieName = "__Host-test-session";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private sealed class Env : IAsyncDisposable {
+    private sealed class Env: IAsyncDisposable {
         public required WebApplication App { get; init; }
         public required SqliteConnection Connection { get; init; }
         public HttpClient Client => App.GetTestClient();
@@ -81,7 +81,8 @@ public sealed class CookieSessionValidationTest {
                 configureCookie?.Invoke(options);
             });
             runtime.AddCookieAuthenticationSessionIssuer(configure);
-        } else {
+        }
+        else {
             runtime.AddCookieSession(configure, configureCookie);
         }
         builder.Services.AddAuthorization();
@@ -91,10 +92,10 @@ public sealed class CookieSessionValidationTest {
         app.UseAuthorization();
         app.MapPost("/login", async (HttpContext context, UserManager<IdentityUser> users, IUserClaimsPrincipalFactory<IdentityUser> factory,
             IOptions<CookieSessionOptions> session) => {
-            var user = await users.FindByNameAsync("alice");
-            await context.SignInAsync(session.Value.Scheme, await factory.CreateAsync(user));
-            return Results.NoContent();
-        });
+                var user = await users.FindByNameAsync("alice");
+                await context.SignInAsync(session.Value.Scheme, await factory.CreateAsync(user));
+                return Results.NoContent();
+            });
         app.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(user.Identity?.Name)).RequireAuthorization();
 
         await app.StartAsync(Token);

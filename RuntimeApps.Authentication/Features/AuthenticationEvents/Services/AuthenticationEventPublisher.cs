@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,7 +18,7 @@ namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 /// the sinks are asked to stop through their cancellation token; a sink that ignores it keeps running in the background and
 /// is no longer waited for. Nothing a sink does later is reported again.
 /// </remarks>
-public sealed class AuthenticationEventPublisher : IAuthenticationEventPublisher {
+public sealed class AuthenticationEventPublisher: IAuthenticationEventPublisher {
     private readonly IAuthenticationEventSink[] _sinks;
     private readonly AuthenticationEventOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -76,7 +76,8 @@ public sealed class AuthenticationEventPublisher : IAuthenticationEventPublisher
         // Cancellation callbacks are the sinks' code, so an exception from one of them must not reach the caller.
         try {
             sinkCancellation.Cancel();
-        } catch(Exception exception) {
+        }
+        catch(Exception exception) {
             _logger.LogDebug(exception, "A sink's cancellation callback threw while {EventName} ({EventId}) timed out.", stamped.Name, stamped.EventId);
         }
 
@@ -89,9 +90,11 @@ public sealed class AuthenticationEventPublisher : IAuthenticationEventPublisher
     private async Task InvokeSinkAsync(IAuthenticationEventSink sink, AuthenticationEvent authenticationEvent, CancellationToken cancellationToken) {
         try {
             await sink.PublishAsync(authenticationEvent, cancellationToken).ConfigureAwait(false);
-        } catch(Exception exception) when(!cancellationToken.IsCancellationRequested) {
+        }
+        catch(Exception exception) when(!cancellationToken.IsCancellationRequested) {
             ReportFailure(sink, authenticationEvent, exception);
-        } catch(Exception) {
+        }
+        catch(Exception) {
             // The time limit has passed: the publisher already reported this sink as timed out, once.
         }
     }

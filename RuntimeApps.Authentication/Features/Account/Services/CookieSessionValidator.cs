@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -13,7 +13,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services;
 /// <c>AddCookieSession</c> or the application's own <c>AddCookie</c>. Other cookie schemes of the application are not judged.
 /// Every problem is reported at once, in every environment.
 /// </summary>
-internal sealed class CookieSessionValidator : IValidateOptions<CookieSessionOptions>, IValidateOptions<CookieAuthenticationOptions> {
+internal sealed class CookieSessionValidator: IValidateOptions<CookieSessionOptions>, IValidateOptions<CookieAuthenticationOptions> {
     private readonly IServiceProvider _services;
 
     // Resolved lazily: building IOptions<CookieSessionOptions> runs this validator, so asking for it here would be circular.
@@ -35,7 +35,8 @@ internal sealed class CookieSessionValidator : IValidateOptions<CookieSessionOpt
 
         if(options.TrustedOrigins == null) {
             failures.Add("Cookie session: TrustedOrigins must not be null.");
-        } else {
+        }
+        else {
             foreach(var origin in options.TrustedOrigins) {
                 if(!TrustedOriginPolicy.TryNormalize(origin, out _))
                     failures.Add($"Cookie session: TrustedOrigins entry '{origin}' is not valid. Use an absolute http or https origin without a path, query, fragment or user info, for example https://app.example.com.");
@@ -47,7 +48,8 @@ internal sealed class CookieSessionValidator : IValidateOptions<CookieSessionOpt
 
     public ValidateOptionsResult Validate(string name, CookieAuthenticationOptions options) {
         var scheme = _services.GetRequiredService<IOptions<CookieSessionOptions>>().Value.Scheme;
-        if(!string.Equals(name, scheme, StringComparison.Ordinal)) return ValidateOptionsResult.Skip;
+        if(!string.Equals(name, scheme, StringComparison.Ordinal))
+            return ValidateOptionsResult.Skip;
 
         var failures = new List<string>();
         void Add(string message) => failures.Add($"Cookie scheme '{scheme}': {message}");

@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,7 +15,7 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services;
 /// method is registered, a method has an invalid or duplicate name, or a delivery method's token provider or code
 /// retention is wrong.
 /// </summary>
-internal sealed class TwoFactorStartupValidator<TUser, TKey>(IServiceProviderIsService availability, IServiceScopeFactory scopeFactory) : IHostedService
+internal sealed class TwoFactorStartupValidator<TUser, TKey>(IServiceProviderIsService availability, IServiceScopeFactory scopeFactory): IHostedService
     where TUser : class
     where TKey : IEquatable<TKey> {
     // \z, not $: "$" would also accept a trailing newline.

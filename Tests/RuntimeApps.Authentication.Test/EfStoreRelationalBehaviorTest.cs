@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -39,7 +39,8 @@ namespace RuntimeApps.Authentication.Test {
                 var rows = await verify.Set<RefreshToken<int>>().AsNoTracking().ToListAsync(cancellationToken);
                 Assert.Equal(2, rows.Count);
                 Assert.Single(rows, token => token.RevokedAt != null);
-            } finally {
+            }
+            finally {
                 SqliteConnection.ClearAllPools();
                 if(File.Exists(path))
                     File.Delete(path);

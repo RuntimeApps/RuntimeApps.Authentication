@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.TwoFactor.Contracts;
 using RuntimeApps.Authentication.Features.TwoFactor.Models;
 
@@ -12,7 +12,7 @@ namespace RuntimeApps.Authentication.Sample.TwoFactor;
 /// </summary>
 public sealed class TwoFactorCleanupWorker(
     IServiceScopeFactory scopeFactory,
-    ILogger<TwoFactorCleanupWorker> logger) : BackgroundService {
+    ILogger<TwoFactorCleanupWorker> logger): BackgroundService {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
 
@@ -23,7 +23,8 @@ public sealed class TwoFactorCleanupWorker(
             do {
                 await RunOnceAsync(stoppingToken);
             } while(await timer.WaitForNextTickAsync(stoppingToken));
-        } catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
+        }
+        catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested) {
             // Normal shutdown.
         }
     }
@@ -42,9 +43,11 @@ public sealed class TwoFactorCleanupWorker(
             } while(deleted >= batchSize);
 
             logger.LogInformation("Two-factor cleanup removed {Count} record(s).", total);
-        } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
             throw;
-        } catch(Exception ex) {
+        }
+        catch(Exception ex) {
             // A failed run must not stop the worker; the next interval tries again.
             logger.LogError(ex, "Two-factor cleanup failed.");
         }

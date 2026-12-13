@@ -1,11 +1,11 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 namespace RuntimeApps.Authentication.Test;
 
 /// <summary>Records what the library publishes, so a flow test can assert on the events and on what they do not contain.</summary>
-public sealed class RecordingEventPublisher : IAuthenticationEventPublisher {
+public sealed class RecordingEventPublisher: IAuthenticationEventPublisher {
     private readonly List<AuthenticationEvent> _events = [];
 
     public IReadOnlyList<AuthenticationEvent> Events => _events;

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
@@ -12,7 +12,7 @@ using RuntimeApps.Authentication.Features.Verification.Models;
 using RuntimeApps.Authentication.Features.Verification.Services.PurposeHandlers;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Verification.Services {
-    public sealed class VerificationWorkflowService<TUser, TKey> : IForgotPasswordVerificationWorkflow<TUser, TKey>
+    public sealed class VerificationWorkflowService<TUser, TKey>: IForgotPasswordVerificationWorkflow<TUser, TKey>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
         private readonly IVerificationRequestStore<TKey> _store;
@@ -83,11 +83,21 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
                 : destination.Trim();
             var handle = VerificationHandle.Create();
             var request = new VerificationRequest<TKey> {
-                UserId = user.Id, Purpose = purpose, Channel = channel, CustomPurpose = customPurpose,
-                CustomChannel = customChannel, Destination = destination.Trim(),
-                NormalizedDestination = normalizedDestination, PublicHandleHash = VerificationHandle.ComputeHash(handle),
-                CodeVerifier = string.Empty, CodeVersion = 0, FailedAttempts = 0, SendCount = 1,
-                CreatedAt = now, LastSentAt = now, ExpiresAt = now.Add(_options.CodeLifetime),
+                UserId = user.Id,
+                Purpose = purpose,
+                Channel = channel,
+                CustomPurpose = customPurpose,
+                CustomChannel = customChannel,
+                Destination = destination.Trim(),
+                NormalizedDestination = normalizedDestination,
+                PublicHandleHash = VerificationHandle.ComputeHash(handle),
+                CodeVerifier = string.Empty,
+                CodeVersion = 0,
+                FailedAttempts = 0,
+                SendCount = 1,
+                CreatedAt = now,
+                LastSentAt = now,
+                ExpiresAt = now.Add(_options.CodeLifetime),
                 Status = VerificationRequestStatus.Pending
             };
 
@@ -95,7 +105,8 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             try {
                 requestCreated = await _store.TryCreateAsync(
                     request, now.AddHours(-1), _options.MaximumSendsPerHour, cancellationToken);
-            } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 // A relational commit may win the race with cancellation. If the request is
                 // present, finish its verifier and delivery so it is not left unusable.
                 var persisted = await _store.FindByHandleHashAsync(request.PublicHandleHash, CancellationToken.None);
@@ -153,7 +164,8 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             try {
                 resendCommitted = await _store.TryResendAsync(request.Id, request.CodeVersion, newVerifier, now, expiresAt,
                     _options.ResendCooldown, now.AddHours(-1), _options.MaximumSendsPerHour, cancellationToken);
-            } catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+            }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
                 // If the atomic version update committed while cancellation was racing with
                 // the database response, finish delivery using the credential for that version.
                 var persisted = await _store.FindByHandleHashAsync(
@@ -266,8 +278,13 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             TUser user, VerificationRequest<TKey> request, string handle, string credential) {
             var delivery = HandlerFor(request.Purpose).GetDelivery(request) ?? VerificationDelivery.Default;
             return new VerificationCodeContext<TUser, TKey> {
-                User = user, UserId = user.Id, RequestId = request.Id, Purpose = request.Purpose,
-                Channel = request.Channel, CustomPurpose = request.CustomPurpose, CustomChannel = request.CustomChannel,
+                User = user,
+                UserId = user.Id,
+                RequestId = request.Id,
+                Purpose = request.Purpose,
+                Channel = request.Channel,
+                CustomPurpose = request.CustomPurpose,
+                CustomChannel = request.CustomChannel,
                 Destination = request.Destination,
                 VerificationHandle = delivery.IncludeHandle ? handle : null,
                 TokenGeneratorType = delivery.TokenType,

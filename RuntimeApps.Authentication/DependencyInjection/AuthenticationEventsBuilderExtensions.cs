@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -47,8 +47,10 @@ public static class AuthenticationEventsBuilderExtensions {
         ArgumentNullException.ThrowIfNull(builder);
         AddPublisher(builder.Services);
         var options = builder.Services.AddOptions<AuthenticationEventOptions>();
-        if(configuration != null) options.Bind(configuration.GetSection(AuthenticationEventOptions.SectionName));
-        if(configure != null) options.Configure(configure);
+        if(configuration != null)
+            options.Bind(configuration.GetSection(AuthenticationEventOptions.SectionName));
+        if(configure != null)
+            options.Configure(configure);
         return builder;
     }
 

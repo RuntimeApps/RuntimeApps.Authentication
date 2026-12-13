@@ -1,4 +1,4 @@
-namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
+﻿namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 
 /// <summary>A refresh token that was already used came back. This is the sign of a stolen token.</summary>
 /// <param name="SessionId">The refresh-token session (family) the token belonged to.</param>
