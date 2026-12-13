@@ -73,7 +73,8 @@ builder.Services.AddRateLimiter(options => {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     // Define EVERY policy of the endpoints you map. A tagged but undefined name makes ASP.NET Core fail the request.
     foreach(var name in new[] {
-        AuthenticationRateLimitPolicies.Login, AuthenticationRateLimitPolicies.ExternalLogin /* ... */ }) {
+        AuthenticationRateLimitPolicies.Login, AuthenticationRateLimitPolicies.ExternalLogin,
+        AuthenticationRateLimitPolicies.Refresh /* "auth-refresh", used by POST refresh */ /* ... */ }) {
         options.AddPolicy(name, httpContext => RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));

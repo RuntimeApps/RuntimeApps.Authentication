@@ -11,6 +11,7 @@ Planned as **3.0.0**. This release is a large step and contains breaking changes
 ### Added
 
 - Feature-oriented layout: `Features`, `Identity`, `Endpoints`, `DependencyInjection` and `Shared` namespaces. See [Identity integration](docs/identity-integration.md).
+- [Endpoint mapping](docs/endpoint-mapping.md): every endpoint has its own `Map...Api` method, so an application can expose only some endpoints of a feature. The group methods call them.
 - `MapAccountManagementApi` can leave out the password endpoints: `mapChangePassword: false` removes `POST password/change` and `mapAddPassword: false` removes `POST password`. Both default to `true`, so nothing changes unless you opt out.
 - Target frameworks `net10.0` and `net11.0` for the `RuntimeApps.Authentication` and `RuntimeApps.Authentication.EF` packages.
 - [Session issuers](docs/authentication-sessions.md): JWT and cookie sessions behind one abstraction, with [JWT options validation](docs/jwt.md) at startup and [cookie sessions](docs/cookie-sessions.md) with a request origin check for cookie-authenticated endpoints.
@@ -34,6 +35,7 @@ Planned as **3.0.0**. This release is a large step and contains breaking changes
 - **Breaking:** login failures answer one uniform `401`, and a failed password now counts toward account lockout.
 - **Breaking:** the token model (`Token`) gained refresh, session, verification and two-factor members. Members that do not apply are omitted from the JSON.
 - `UseJwt` now validates the JWT bearer options at startup and rejects unsafe settings. See [JWT](docs/jwt.md).
+- The user, claim and role `Map...Api` methods throw at startup when a service they need is not registered.
 - `RuntimeAppsUserManager<TUser>` is the single scoped implementation behind `IUserManager<TUser>` and its focused interfaces.
 
 ### Security

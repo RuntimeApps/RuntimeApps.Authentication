@@ -49,7 +49,7 @@ Types keep their names but live in new namespaces. Update your `using` directive
 | `IExternalLoginProvider<>`, `ExternalAuthModel`, `GoogleExternalLoginOption<>` and the other provider options | `Interface` / `Model` | `RuntimeApps.Authentication.Features.ExternalLogin.*` |
 | `Token`, `Result`, `Result<>`, `ApiResult`, `ResultCode`, `ClaimDto` | `RuntimeApps.Authentication.Model` | `RuntimeApps.Authentication.Shared.Models` |
 | `IdentityResultExtensions`, `ValidationProblemFactory` | `RuntimeApps.Authentication.Extensions` | `RuntimeApps.Authentication.Shared.Extensions` |
-| Endpoint registration classes | `RuntimeApps.Authentication.Controller` | `RuntimeApps.Authentication.Endpoints.*` |
+| Endpoint registration classes | `RuntimeApps.Authentication.Controller` | `RuntimeApps.Authentication.Endpoints.*` (one namespace per area, see [Endpoint mapping](endpoint-mapping.md)) |
 
 The extension methods are in the same places by name, so after fixing the `using` lines they resolve as before. Use your IDE's "add missing using" to do most of the work.
 
@@ -62,7 +62,7 @@ The extension methods are in the same places by name, so after fixing the `using
 | `MapAccountApi<TUser, TUserDto, TKey>` | `MapAccountManagementApi<TUser, TUserDto, TKey>` | Same area (profile, password), with more endpoints. See [Account management](account-management.md). `POST password/change` and `POST password` are mapped by default and can be left out with `mapChangePassword: false` and `mapAddPassword: false`. |
 | `MapUserGetApi`, `MapRoleGetApi`, `MapRoleManageApi`, `MapRoleClaimGetApi`, `MapRoleClaimManageApi`, `MapUserRoleGetApi`, `MapUserRoleManageApi`, `MapUserClaimGetApi`, `MapUserClaimManageApi` | Same names | See [User and role management](user-and-role-management.md). They now require the `Administrator` role or a policy you pass. `MapUserRoleManageApi` gained a second type argument, the role type: `MapUserRoleManageApi<TUser, TRole>`. |
 
-New registration methods exist for features you may want: `MapSessionApi` (refresh, logout), `MapPasswordRecoveryApi`, `MapUpdateEmailApi`, `MapUpdateUserEmailApi`, `MapAdminUserApi`. Nothing new is mapped unless you map it.
+New registration methods exist for features you may want: `MapSessionApi` (refresh, logout), `MapPasswordRecoveryApi`, `MapUpdateEmailApi`, `MapUpdateUserEmailApi`, `MapAdminUserApi`. Nothing new is mapped unless you map it. Each endpoint of a group method can also be mapped on its own; see [Endpoint mapping](endpoint-mapping.md).
 
 For example, a 2.x group that mapped login and registration:
 
@@ -104,6 +104,7 @@ Tell the people who write your frontend about these.
 - **Email must be confirmed to sign in.** Accounts you seed or import with `EmailConfirmed = false` cannot sign in. Set it when you seed. The README quick start shows this.
 - **JWT options are validated at startup.** The application fails to start if signing or validation settings are missing or unsafe. Read [JWT](jwt.md) and fix the reported settings rather than turning the checks off.
 - **Account status policy.** A default policy decides which accounts may sign in, refresh and complete registration. See [Account status and session revocation](account-status-and-session-revocation.md).
+- **User and role endpoints check their services at startup.** Mapping them now fails when a manager (or, for user lookup, the user mapper) they need is not registered, instead of failing on a later request.
 - **One scoped user manager.** `IUserManager<TUser>` and the focused interfaces resolve to the same scoped `RuntimeAppsUserManager<TUser>`. If you registered your own manager, see [Extensibility](extensibility.md) for the registration rules.
 - **Registration of an unconfirmed address replaces its password.** Registering again for an address whose account is not confirmed now replaces the account's password, user name and phone number with the new submission once the new code exists, and earlier codes stop working. This closes pre-registration takeover. Delete unconfirmed accounts that an earlier version created. If you use a custom user store, it must enforce `ConcurrencyStamp`. See [Registration](registration.md#security-notes).
 - **Registration hides sender failures.** A failing mail sender no longer produces a `500` from `register`; the failure is logged and the caller gets the standard `202`. Monitor the log, because clients can no longer see the failure. See [Registration](registration.md#security-notes).

@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using RuntimeApps.Authentication.DependencyInjection;
-using RuntimeApps.Authentication.Endpoints.Account;
+using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Endpoints.Users;
 using RuntimeApps.Authentication.Features.Account.Contracts;
 using RuntimeApps.Authentication.Features.Account.Models;

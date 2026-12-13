@@ -1,42 +1,51 @@
-using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using RuntimeApps.Authentication.Endpoints.Common;
 using RuntimeApps.Authentication.Endpoints.RateLimiting;
 using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
-using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Features.RateLimiting.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 using RuntimeApps.Authentication.Features.RefreshTokens.Models;
-using RuntimeApps.Authentication.Features.RefreshTokens.Services;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Features.Account.Contracts;
+using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Shared.Models;
-namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
-    public static class RefreshTokenApiEndpointRouteBuilderExtensions {
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace RuntimeApps.Authentication.Endpoints.Session {
+    public static class SessionApiEndpointRouteBuilderExtensions {
         /// <summary>
-        /// Maps refresh, current-session logout, and logout-all endpoints.
+        /// Maps refresh, current-session logout, and logout-all endpoints. Call <c>MapRefreshApi</c>, <c>MapLogoutApi</c> or
+        /// <c>MapLogoutAllApi</c> instead to expose only some of them.
         /// </summary>
         public static IEndpointRouteBuilder MapSessionApi<TUser, TKey>(this IEndpointRouteBuilder endpoints)
             where TUser : IdentityUser<TKey>
             where TKey : IEquatable<TKey> {
-            var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
-            if(availability?.IsService(typeof(IRefreshTokenService<TKey>)) != true)
-                throw new InvalidOperationException("Session endpoints require the refresh-token service. Register refresh-token functionality first.");
-            if(availability.IsService(typeof(IAuthenticationSessionIssuer<TUser>)) != true)
-                throw new InvalidOperationException("Session endpoints require exactly one explicitly registered authentication session issuer.");
+            RequireSessionServices<TUser, TKey>(endpoints);
+            endpoints.MapRefreshApi<TUser, TKey>();
+            endpoints.MapLogoutApi<TUser, TKey>();
+            endpoints.MapLogoutAllApi<TUser, TKey>();
+            return endpoints;
+        }
 
+        /// <summary>Maps <c>POST refresh</c>, which rotates the refresh token and renews the session.</summary>
+        public static IEndpointRouteBuilder MapRefreshApi<TUser, TKey>(this IEndpointRouteBuilder endpoints)
+            where TUser : IdentityUser<TKey>
+            where TKey : IEquatable<TKey> {
+            RequireSessionServices<TUser, TKey>(endpoints);
             // Cookie sessions: a state-changing request must come from this origin or a trusted one, before any other work.
-            var routes = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
 
-            routes.MapPost("refresh", async Task<IResult> (HttpContext context,
+            routeGroup.MapPost("refresh", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
                 IUserClaimsPrincipalFactory<TUser> principalFactory,
                 IRefreshTokenService<TKey> refreshTokenService,
@@ -107,9 +116,21 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status429TooManyRequests)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .WithAuthenticationRateLimit(endpoints, AuthenticationRateLimitPolicies.Refresh);
 
-            routes.MapPost("logout", async Task<IResult> (HttpContext context,
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST logout</c>, which ends the current session.</summary>
+        public static IEndpointRouteBuilder MapLogoutApi<TUser, TKey>(this IEndpointRouteBuilder endpoints)
+            where TUser : IdentityUser<TKey>
+            where TKey : IEquatable<TKey> {
+            RequireSessionServices<TUser, TKey>(endpoints);
+            // Cookie sessions: a state-changing request must come from this origin or a trusted one, before any other work.
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
+
+            routeGroup.MapPost("logout", async Task<IResult> (HttpContext context,
                 IRefreshTokenService<TKey> refreshTokenService,
                 IOptions<RefreshTokenOptions> options,
                 IOptions<CookieSessionOptions> cookieOptions,
@@ -140,7 +161,18 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
-            routes.MapPost("logout/all", async Task<IResult> (HttpContext context,
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST logout/all</c>, which ends every session of the signed-in account.</summary>
+        public static IEndpointRouteBuilder MapLogoutAllApi<TUser, TKey>(this IEndpointRouteBuilder endpoints)
+            where TUser : IdentityUser<TKey>
+            where TKey : IEquatable<TKey> {
+            RequireSessionServices<TUser, TKey>(endpoints);
+            // Cookie sessions: a state-changing request must come from this origin or a trusted one, before any other work.
+            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints);
+
+            routeGroup.MapPost("logout/all", async Task<IResult> (HttpContext context,
                 IUserManager<TUser> userManager,
                 ISessionRevocationService<TUser> sessionRevocation,
                 IOptions<RefreshTokenOptions> options,
@@ -164,6 +196,46 @@ namespace RuntimeApps.Authentication.Endpoints.RefreshTokens {
                   .ProducesProblem(StatusCodes.Status403Forbidden);
 
             return endpoints;
+        }
+
+        /// <summary>
+        /// Maps the administrator-only <c>DELETE admin/users/{userId}/sessions</c>. It ends every session of the user: refresh
+        /// tokens are revoked and the security stamp is rotated, so issued access tokens and cookie sessions stop working as
+        /// well. It returns 204 on success (also when the user had no session) and 404 for an unknown user, and never returns a
+        /// token. <c>MapAdminUserApi</c> already maps it, so do not call both for the same route group.
+        /// </summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAdminSessionApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("Admin session", typeof(IUserManager<TUser>), typeof(ISessionRevocationService<TUser>));
+            var routeGroup = endpoints.MapAdminUsersGroup(authorizationPolicy);
+
+            routeGroup.MapDelete("{userId}/sessions", async Task<IResult> ([FromRoute] string userId, IUserManager<TUser> userManager, ISessionRevocationService<TUser> sessionRevocation, CancellationToken cancellationToken) => {
+                cancellationToken.ThrowIfCancellationRequested();
+                var user = await userManager.FindByIdAsync(userId);
+                if(user == null)
+                    return TypedResults.NotFound();
+
+                cancellationToken.ThrowIfCancellationRequested();
+                await sessionRevocation.RevokeAllSessionsAsync(user, SessionRevocationReasons.AdministratorRevoked, cancellationToken);
+                return TypedResults.NoContent();
+            }).WithName("AdminUserSessions_Revoke").WithTags("Administrator APIs").WithSummary("End every session of a user (administrators only)")
+              .Produces(StatusCodes.Status204NoContent)
+              .Produces(StatusCodes.Status401Unauthorized)
+              .Produces(StatusCodes.Status403Forbidden)
+              .Produces(StatusCodes.Status404NotFound);
+
+            return endpoints;
+        }
+
+        private static void RequireSessionServices<TUser, TKey>(IEndpointRouteBuilder endpoints)
+            where TUser : IdentityUser<TKey>
+            where TKey : IEquatable<TKey> {
+            var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
+            if(availability?.IsService(typeof(IRefreshTokenService<TKey>)) != true)
+                throw new InvalidOperationException("Session endpoints require the refresh-token service. Register refresh-token functionality first.");
+            if(availability.IsService(typeof(IAuthenticationSessionIssuer<TUser>)) != true)
+                throw new InvalidOperationException("Session endpoints require exactly one explicitly registered authentication session issuer.");
         }
 
         private static AuthenticationSessionMode GetSessionMode<TUser>(IEnumerable<IAuthenticationSessionIssuer<TUser>> issuers) where TUser : class {

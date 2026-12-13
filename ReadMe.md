@@ -103,6 +103,7 @@ using Microsoft.IdentityModel.Tokens;
 using RuntimeApps.Authentication.DependencyInjection;
 using RuntimeApps.Authentication.EF.DependencyInjection;
 using RuntimeApps.Authentication.Endpoints.Account;
+using RuntimeApps.Authentication.Endpoints.Authentication;
 using RuntimeApps.Authentication.Identity.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -247,6 +248,7 @@ Each sample is a runnable project with its own `ReadMe.md`. See the [samples gui
 ## Documentation
 
 - [Documentation index](docs/README.md): the feature documents in reading order.
+- [Endpoint mapping](docs/endpoint-mapping.md): every `Map...Api` method, and how to expose only some endpoints.
 - [API conventions](docs/api-conventions.md): the shared error format, status codes and rate-limit responses.
 - [Security](docs/security.md): the secure defaults and what stays your responsibility.
 - [Extensibility](docs/extensibility.md): every interface you can implement or replace.

@@ -1,15 +1,15 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using RuntimeApps.Authentication.Endpoints.Common;
+using RuntimeApps.Authentication.Endpoints.Security;
+using RuntimeApps.Authentication.Features.Account.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Models;
 using RuntimeApps.Authentication.Features.AuthenticationEvents.Services;
 using RuntimeApps.Authentication.Features.SessionRevocation.Contracts;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
 using RuntimeApps.Authentication.Identity.Contracts;
-using RuntimeApps.Authentication.Features.Account.Models;
-using RuntimeApps.Authentication.Endpoints.Security;
 using RuntimeApps.Authentication.Shared.Extensions;
 using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Endpoints.Users {
@@ -44,9 +44,22 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
         /// Name of the authorization policy for these endpoints. When omitted, the caller must be in the <c>Administrator</c> role.
         /// Authorization on a parent group still applies in addition.
         /// </param>
+        /// <remarks>Call one of <c>MapAddUserClaimApi</c>, <c>MapRemoveUserClaimApi</c>, <c>MapAddUserClaimsApi</c> or <c>MapRemoveUserClaimsApi</c> instead to expose only some of these endpoints.</remarks>
         public static IEndpointRouteBuilder MapUserClaimManageApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
             where TUser : class {
-            var routeGroup = endpoints.MapGroup("").RequireTrustedOriginInCookieMode(endpoints).RequireAdministratorOrPolicy(authorizationPolicy);
+            endpoints.MapAddUserClaimApi<TUser>(authorizationPolicy);
+            endpoints.MapRemoveUserClaimApi<TUser>(authorizationPolicy);
+            endpoints.MapAddUserClaimsApi<TUser>(authorizationPolicy);
+            endpoints.MapRemoveUserClaimsApi<TUser>(authorizationPolicy);
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST {userId}/claim</c>, which adds a claim to a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAddUserClaimApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("User claim", typeof(IUserManager<TUser>), typeof(IUserClaimManager<TUser>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapPost("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!IsValidClaim(claim))
@@ -70,6 +83,16 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>DELETE {userId}/claim</c>, which removes a claim from a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapRemoveUserClaimApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("User claim", typeof(IUserManager<TUser>), typeof(IUserClaimManager<TUser>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
+
             routeGroup.MapDelete("{userId}/claim", async Task<IResult> ([FromRoute] string userId, [FromBody] ClaimDto claim, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!IsValidClaim(claim))
                     return ValidationProblemFactory.CreateValidationProblem("InvalidClaim", "Claim type and value are required.");
@@ -91,6 +114,16 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
+
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>POST {userId}/claim/bulk</c>, which adds several claims to a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapAddUserClaimsApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("User claim", typeof(IUserManager<TUser>), typeof(IUserClaimManager<TUser>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapPost("{userId}/claim/bulk", async Task<IResult> ([FromRoute] string userId, [FromBody] BulkClaimsRequest request, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!HasValidClaims(request?.Claims))
@@ -114,6 +147,16 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             }).Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
+
+            return endpoints;
+        }
+
+        /// <summary>Maps <c>DELETE {userId}/claim/bulk</c>, which removes several claims from a user.</summary>
+        /// <param name="authorizationPolicy">Name of the authorization policy. When omitted, the caller must be in the <c>Administrator</c> role.</param>
+        public static IEndpointRouteBuilder MapRemoveUserClaimsApi<TUser>(this IEndpointRouteBuilder endpoints, string authorizationPolicy = null)
+            where TUser : class {
+            endpoints.RequireServices("User claim", typeof(IUserManager<TUser>), typeof(IUserClaimManager<TUser>));
+            var routeGroup = endpoints.MapAdministratorChangeGroup(authorizationPolicy);
 
             routeGroup.MapDelete("{userId}/claim/bulk", async Task<IResult> ([FromRoute] string userId, [FromBody] BulkClaimsRequest request, IUserManager<TUser> userManager, IUserClaimManager<TUser> claimManager, CancellationToken cancellationToken, [FromServices] ISessionRevocationService<TUser> sessionRevocationService = null, [FromServices] IAuthenticationEventPublisher events = null) => {
                 if(!HasValidClaims(request?.Claims))
@@ -148,6 +191,5 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
 
         private static bool HasValidClaims(IReadOnlyCollection<ClaimDto> claims) =>
             claims is { Count: > 0 } && claims.All(IsValidClaim);
-
     }
 }
