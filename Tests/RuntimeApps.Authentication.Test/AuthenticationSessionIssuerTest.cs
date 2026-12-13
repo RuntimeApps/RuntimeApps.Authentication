@@ -182,9 +182,9 @@ public class AuthenticationSessionIssuerTest {
     public void IssuerRegistration_IsExplicitAndRejectsConflict() {
         var services = new ServiceCollection();
         var builder = services.AddAuthentication().AddRuntimeAppsAuthentication<IdentityUser, IdentityRole, string>();
-        Assert.False(services.Any(d => d.ServiceType == typeof(IAuthenticationSessionIssuer<IdentityUser>)));
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(IAuthenticationSessionIssuer<IdentityUser>));
         builder.AddCookieAuthenticationSessionIssuer();
-        Assert.Single(services.Where(d => d.ServiceType == typeof(IAuthenticationSessionIssuer<IdentityUser>)));
+        Assert.Single(services, d => d.ServiceType == typeof(IAuthenticationSessionIssuer<IdentityUser>));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IAuthenticationSessionIssuer<IdentityUser>) &&
             descriptor.ImplementationType == typeof(CookieAuthenticationSessionIssuer<IdentityUser, string>));
         Assert.Throws<InvalidOperationException>(() => builder.AddJwtAuthenticationSessionIssuer());

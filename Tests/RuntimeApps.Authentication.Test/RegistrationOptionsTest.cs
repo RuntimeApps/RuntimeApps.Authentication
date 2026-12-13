@@ -174,7 +174,7 @@ public class RegistrationOptionsTest {
 
     [Fact]
     public void RefreshTokenConfiguration_CanBeOverriddenInCode() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             [$"{RefreshTokenOptions.SectionName}:TokenLifetime"] = "10.00:00:00",
             [$"{RefreshTokenOptions.SectionName}:RevokeFamilyOnReuse"] = "false"
         }).Build();

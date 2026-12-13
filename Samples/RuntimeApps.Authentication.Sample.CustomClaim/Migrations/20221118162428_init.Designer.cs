@@ -13,7 +13,7 @@ namespace RuntimeApps.Authentication.Sample.CustomClaim.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     [Migration("20221118162428_init")]
-    partial class init
+    partial class Init
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

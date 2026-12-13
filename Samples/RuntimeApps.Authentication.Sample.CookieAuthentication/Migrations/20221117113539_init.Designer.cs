@@ -13,7 +13,7 @@ namespace RuntimeApps.Authentication.Sample.CookieAuthentication.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     [Migration("20221117113539_init")]
-    partial class init
+    partial class Init
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
