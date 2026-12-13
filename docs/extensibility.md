@@ -59,7 +59,7 @@ Every interface is in the `Features/<Feature>/Contracts` folder of the `RuntimeA
 
 | Interface | Responsibility | Default |
 | --- | --- | --- |
-| `IUserManager<TUser>` | Aggregate of the focused user-management interfaces below. | `RuntimeAppsUserManager<TUser>` |
+| `IUserManager<TUser>` | Create, update, delete and find users. | `RuntimeAppsUserManager<TUser>` |
 | `IUserClaimManager<TUser>`, `IUserEmailManager<TUser>`, `IUserLockoutManager<TUser>`, `IUserLoginManager<TUser>`, `IUserPasswordManager<TUser>`, `IUserPhoneNumberManager<TUser>`, `IUserRoleManager<TUser>`, `IUserSecurityStampManager<TUser>`, `IUserTokenManager<TUser>`, `IUserTwoFactorManager<TUser>` | One focused area of user management each, so a service depends only on what it uses. All resolve to the same scoped `RuntimeAppsUserManager<TUser>` instance as `IUserManager<TUser>` and `UserManager<TUser>`. | `RuntimeAppsUserManager<TUser>` |
 | `ISignInManager<TUser>` | Password and external sign-in checks (`CanSignInAsync` and friends). Kept separate from user management. | `RuntimeAppsSignInManager<TUser>` |
 | `IRoleManager<TRole>` | Role management. | `RuntimeAppsRoleManager<TRole>` |

@@ -13,7 +13,7 @@ namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts {
     /// must not lose a record has to write it in its own transaction (for example an outbox next to the change it audits).
     /// </para>
     /// <para>
-    /// A sink must honor <paramref name="cancellationToken"/>, which is cancelled when the time limit passes, and must not block
+    /// A sink must honor the cancellation token, which is cancelled when the time limit passes, and must not block
     /// a thread synchronously. Sinks resolved from the request scope run at the same time, so two sinks must not share a
     /// non-thread-safe scoped object such as one <c>DbContext</c>. The event is immutable and contains no secrets by design; a
     /// sink must not add any, for example by looking up and logging a password or token.

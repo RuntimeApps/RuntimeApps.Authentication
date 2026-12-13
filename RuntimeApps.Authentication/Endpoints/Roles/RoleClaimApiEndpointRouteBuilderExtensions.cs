@@ -28,7 +28,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                 var result = await roleManager.GetClaimsAsync(role);
                 cancellationToken.ThrowIfCancellationRequested();
                 return TypedResults.Ok<IEnumerable<ClaimDto>>(result.Select(c => new ClaimDto(c)));
-            }).Produces<IEnumerable<ClaimDto>>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+            }).WithTags("Role claims").WithSummary("List the claims of a role").Produces<IEnumerable<ClaimDto>>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
         }
@@ -66,7 +66,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("Role claims").WithSummary("Add a claim to a role").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -93,7 +93,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                 if(!result.Succeeded)
                     return result.CreatePublicError();
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("Role claims").WithSummary("Remove a claim from a role").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 

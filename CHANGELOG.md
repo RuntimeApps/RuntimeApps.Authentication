@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Planned as **3.0.0**. This release is a large step and contains breaking changes. Read [Upgrading](docs/upgrading.md) before moving an existing application to it.
+## [3.0.0] - 2026-12-13
+
+This release is a large step and contains breaking changes. Read [Upgrading](docs/upgrading.md) before moving an existing application to it.
 
 ### Added
 
@@ -25,12 +27,16 @@ Planned as **3.0.0**. This release is a large step and contains breaking changes
 - [Authentication events](docs/authentication-events.md): event sinks, a stable event envelope and metrics.
 - [User and role management](docs/user-and-role-management.md): endpoints for claims, roles and administrator provisioning, plus administrator endpoints to reset two-factor and end sessions.
 - `EmailVerification` sample with MailKit; the other samples print outgoing messages to the console.
+- NuGet package metadata (description, license, readme, repository) and XML documentation in both packages.
 - A documentation set under [`docs`](docs/README.md), a rewritten [ReadMe](ReadMe.md), [Security policy](SECURITY.md) and [Contributing guide](CONTRIBUTING.md).
 
 ### Changed
 
+- The user, role and claim endpoints have Swagger tags and summaries.
 - **Breaking:** types moved to new namespaces. See the mapping in [Upgrading](docs/upgrading.md#namespace-changes).
 - **Breaking:** the endpoint registration methods changed: `MapLoginApi` is now part of `MapAuthenticationApi`, `MapRegisterApi` became `MapRegistrationApi`, and `MapAccountApi` became `MapAccountManagementApi`. See [Upgrading](docs/upgrading.md#endpoint-registration).
+- **Breaking:** `IUserManager<TUser>` keeps only the user lifecycle methods; the others moved to focused interfaces. See [Upgrading](docs/upgrading.md#manager-interfaces).
+- **Breaking:** signatures changed on `IUserAccountService<TUser>`, `IExternalLoginProvider<TUser>`, `IJwtProvider<TUser>`, `JwtProvider<TUser, TKey>` and `ISignInManager<TUser>`. See [Upgrading](docs/upgrading.md#changed-signatures).
 - **Breaking:** registration now starts an email verification instead of returning a session immediately.
 - **Breaking:** login failures answer one uniform `401`, and a failed password now counts toward account lockout.
 - **Breaking:** the token model (`Token`) gained refresh, session, verification and two-factor members. Members that do not apply are omitted from the JSON.
@@ -74,7 +80,8 @@ Planned as **3.0.0**. This release is a large step and contains breaking changes
 
 - First release: ASP.NET Core Identity integration with minimal API endpoints for login, registration, external login (Google, Facebook, Microsoft), password management, users, roles and claims, with JWT authentication. Target framework `net7.0`.
 
-[Unreleased]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/2.1.0...HEAD
+[Unreleased]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/3.0.0...HEAD
+[3.0.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/2.1.0...3.0.0
 [2.1.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/compare/1.0.0...2.0.0
 [1.0.0]: https://github.com/RuntimeApps/RuntimeApps.Authentication/releases/tag/1.0.0

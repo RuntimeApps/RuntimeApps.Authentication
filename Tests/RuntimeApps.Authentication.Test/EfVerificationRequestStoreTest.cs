@@ -43,6 +43,35 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         [Fact]
+        public async Task TryConsume_ParallelAttemptsWithSameCode_OnlyOneSucceeds() {
+            var path = Path.Combine(Path.GetTempPath(), $"verification-{Guid.NewGuid():N}.db");
+            var options = new DbContextOptionsBuilder<TestDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+            var token = TestContext.Current.CancellationToken;
+            var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            try {
+                var request = CreateRequest(10, "handle-hash", now);
+                await using(var db = new TestDbContext(options)) {
+                    await db.Database.EnsureCreatedAsync(token);
+                    var store = new EfVerificationRequestStore<TestDbContext, int>(db);
+                    Assert.True(await store.TryCreateAsync(request, now.AddHours(-1), 5, token));
+                    Assert.True(await store.TrySetInitialVerifierAsync(request.Id, "protected-v1", now, now.AddMinutes(10), token));
+                }
+
+                // Each attempt has its own context and connection, like separate HTTP requests.
+                var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () => {
+                    await using var db = new TestDbContext(options);
+                    var store = new EfVerificationRequestStore<TestDbContext, int>(db);
+                    return await store.TryConsumeAsync(request.Id, 1, now.AddSeconds(1), token);
+                }, token)));
+
+                Assert.Single(results, consumed => consumed);
+            }
+            finally {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
         public async Task SendRateLimitIsSharedAcrossRequestsForSameDestination() {
             await using var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync(TestContext.Current.CancellationToken);

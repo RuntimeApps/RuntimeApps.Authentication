@@ -33,7 +33,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await claimManager.GetClaimsAsync(user);
                 cancellationToken.ThrowIfCancellationRequested();
                 return TypedResults.Ok(result?.Select(c => new ClaimDto(c)));
-            }).Produces<IEnumerable<ClaimDto>>(StatusCodes.Status200OK)
+            }).WithTags("User claims").WithSummary("List the claims of a user").Produces<IEnumerable<ClaimDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
@@ -79,7 +79,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User claims").WithSummary("Add a claim to a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -111,7 +111,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User claims").WithSummary("Remove a claim from a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -144,7 +144,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User claims").WithSummary("Add several claims to a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -177,7 +177,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.ClaimsChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User claims").WithSummary("Remove several claims from a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 

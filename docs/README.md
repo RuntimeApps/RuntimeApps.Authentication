@@ -41,6 +41,7 @@ A typical API uses steps 1 and 2, then adds registration and rate limiting, and 
 | [Upgrading](upgrading.md) | Migration steps between versions. |
 | [Samples](samples.md) | What each sample shows and how to run it. |
 | [Changelog](../CHANGELOG.md) | What changed in each release. |
+| [Release checklist](release-checklist.md) | For maintainers: compatibility, known limitations and publishing steps. |
 
 ## How each feature document is organized
 
