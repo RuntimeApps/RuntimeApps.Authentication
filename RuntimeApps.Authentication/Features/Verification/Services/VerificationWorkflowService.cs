@@ -62,9 +62,10 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             };
             if(userManager is IUserEmailManager<TUser> emailManager)
                 _handlers[VerificationPurpose.EmailChange] = new EmailChangeVerificationHandler<TUser, TKey>(emailManager, normalizer);
-            if(purposeHandlers != null)
+            if(purposeHandlers != null) {
                 foreach(var handler in purposeHandlers)
                     _handlers[handler.Purpose] = handler;
+            }
         }
 
         private IVerificationPurposeHandler<TUser, TKey> HandlerFor(VerificationPurpose purpose) =>
@@ -148,8 +149,9 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             var request = await _store.FindByHandleHashAsync(VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
             if(request == null || request.Status != VerificationRequestStatus.Pending ||
-               request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now)
+               request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now) {
                 return VerificationOperationResult.Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
+            }
 
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
             if(user == null || !HandlerFor(request.Purpose).IsRequestCurrent(user, request))

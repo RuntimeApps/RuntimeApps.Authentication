@@ -74,9 +74,10 @@ namespace RuntimeApps.Authentication.Endpoints.Password {
                     var limited = await httpContext.CheckRateLimitAsync(AuthenticationRateLimitPolicies.ResetPassword, request?.VerificationHandle);
                     if(limited != null)
                         return limited;
-                    if(request == null)
+                    if(request == null) {
                         return ValidationProblemFactory.CreateValidationProblem(
                             "InvalidPasswordReset", "The password reset request is invalid.");
+                    }
 
                     var result = await service.ResetAsync(
                         request.VerificationHandle, request.Credential, request.NewPassword,
@@ -188,11 +189,12 @@ namespace RuntimeApps.Authentication.Endpoints.Password {
                 typeof(UserManager<TUser>)
             };
             var missing = requiredServices.Where(type => !availability.IsService(type)).ToArray();
-            if(missing.Length > 0)
+            if(missing.Length > 0) {
                 throw new InvalidOperationException(
                     "Forgot-password endpoints require AddVerificationServices(), AddForgotPassword(), " +
                     "a persistent verification request store, and a verification sender. Missing: " +
                     string.Join(", ", missing.Select(type => type.Name)));
+            }
         }
     }
 }

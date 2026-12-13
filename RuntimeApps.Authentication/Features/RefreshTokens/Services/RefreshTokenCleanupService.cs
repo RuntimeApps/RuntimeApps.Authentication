@@ -18,10 +18,11 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
         }
 
         public async Task<int> CleanupAsync(CancellationToken cancellationToken = default) {
-            if(_store is not IRefreshTokenCleanupStore<TKey> cleanupStore)
+            if(_store is not IRefreshTokenCleanupStore<TKey> cleanupStore) {
                 throw new InvalidOperationException(
                     $"The registered refresh-token store '{_store.GetType().Name}' does not support cleanup. " +
                     $"Implement {nameof(IRefreshTokenCleanupStore<TKey>)} on it or use the EF Core store.");
+            }
 
             return await cleanupStore.DeleteInactiveAsync(
                 _timeProvider.GetUtcNow(), _options.CleanupRetention, _options.CleanupBatchSize, cancellationToken);

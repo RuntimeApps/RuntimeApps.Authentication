@@ -29,8 +29,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
             cancellationToken.ThrowIfCancellationRequested();
             var option = _options.Value;
             if(string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(option.ClientId) ||
-               string.IsNullOrWhiteSpace(option.IssuerEndpoint) || string.IsNullOrWhiteSpace(option.ConfigurationAddress))
+               string.IsNullOrWhiteSpace(option.IssuerEndpoint) || string.IsNullOrWhiteSpace(option.ConfigurationAddress)) {
                 return null;
+            }
 
             try {
                 var issuerEndpoint = option.IssuerEndpoint.EndsWith("/", StringComparison.Ordinal)

@@ -46,8 +46,9 @@ namespace RuntimeApps.Authentication.Features.Verification.Services.PurposeHandl
             var oldConfirmed = user.EmailConfirmed;
             var oldUserName = user.UserName;
             if(!string.IsNullOrEmpty(oldUserName) && !string.IsNullOrEmpty(oldEmail) &&
-               string.Equals(normalizer.NormalizeName(oldUserName), normalizer.NormalizeName(oldEmail), StringComparison.Ordinal))
+               string.Equals(normalizer.NormalizeName(oldUserName), normalizer.NormalizeName(oldEmail), StringComparison.Ordinal)) {
                 user.UserName = newEmail;
+            }
 
             var token = await emailManager.GenerateChangeEmailTokenAsync(user, newEmail);
             var change = await emailManager.ChangeEmailAsync(user, newEmail, token);

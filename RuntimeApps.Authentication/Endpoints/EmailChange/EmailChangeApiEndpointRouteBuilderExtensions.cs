@@ -191,8 +191,9 @@ namespace RuntimeApps.Authentication.Endpoints.EmailChange {
             var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
             if(availability == null ||
                !availability.IsService(typeof(IUserManager<TUser>)) ||
-               !availability.IsService(typeof(IEmailChangeService<TUser>)))
+               !availability.IsService(typeof(IEmailChangeService<TUser>))) {
                 throw new InvalidOperationException("Admin email change endpoints require these registered services: IUserManager, IEmailChangeService. Call AddVerificationServices and AddEmailChange first.");
+            }
 
             var routeGroup = endpoints.MapGroup("admin/users").RequireTrustedOriginInCookieMode(endpoints);
             if(string.IsNullOrWhiteSpace(authorizationPolicy))
@@ -240,10 +241,11 @@ namespace RuntimeApps.Authentication.Endpoints.EmailChange {
                 typeof(IVerificationSender<TUser, TKey>),
                 typeof(IUserManager<TUser>)
             }.Where(type => !availability.IsService(type)).ToArray();
-            if(missing.Length > 0)
+            if(missing.Length > 0) {
                 throw new InvalidOperationException(
                     "Email change endpoints require AddVerificationServices(), AddEmailChange(), a persistent verification request " +
                     "store, and a verification sender. Missing: " + string.Join(", ", missing.Select(type => type.Name)));
+            }
         }
     }
 }

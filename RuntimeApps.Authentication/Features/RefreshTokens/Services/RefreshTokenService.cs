@@ -178,9 +178,10 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
         private async Task ReportReuseAsync(RefreshToken<TKey> reused) {
             await _events.PublishForAsync(
                 new RefreshTokenReuseDetected(reused.FamilyId, _options.RevokeFamilyOnReuse), (object)reused.UserId);
-            if(_options.RevokeFamilyOnReuse)
+            if(_options.RevokeFamilyOnReuse) {
                 await _events.PublishForAsync(
                     new SessionsRevoked(SessionRevocationScope.SingleSession, SessionRevocationReasons.RefreshTokenReuse, reused.FamilyId), (object)reused.UserId);
+            }
         }
 
         public Task<int> RevokeAllAsync(TKey userId, CancellationToken cancellationToken = default) {

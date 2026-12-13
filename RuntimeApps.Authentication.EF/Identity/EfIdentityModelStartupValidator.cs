@@ -21,11 +21,13 @@ namespace RuntimeApps.Authentication.EF.Identity {
             using var scope = _scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<TDbContext>();
             var missing = GetMissingEntityTypes(dbContext.Model).ToList();
-            if(missing.Count > 0)
+            if(missing.Count > 0) {
                 throw new InvalidOperationException(
                     $"{typeof(TDbContext).Name} does not map the Identity entities required by AddEfStores: " +
                     $"{string.Join(", ", missing)}. Derive from IdentityDbContext<{typeof(TUser).Name}, {typeof(TRole).Name}, {typeof(TKey).Name}> " +
                     "or map these entities in OnModelCreating. Custom claim, login, token or user-role entity types are not supported by the built-in stores.");
+            }
+
             return Task.CompletedTask;
         }
 

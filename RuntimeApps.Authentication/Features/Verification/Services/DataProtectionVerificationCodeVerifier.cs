@@ -50,8 +50,9 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
                    payload.Channel != request.Channel ||
                    payload.CustomPurpose != request.CustomPurpose ||
                    payload.CustomChannel != request.CustomChannel ||
-                   payload.Destination != request.NormalizedDestination)
+                   payload.Destination != request.NormalizedDestination) {
                     return false;
+                }
 
                 var expected = Encoding.UTF8.GetBytes(payload.Code);
                 var supplied = Encoding.UTF8.GetBytes(code);

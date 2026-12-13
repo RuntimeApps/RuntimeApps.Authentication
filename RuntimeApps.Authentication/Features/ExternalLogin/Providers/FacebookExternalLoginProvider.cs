@@ -29,8 +29,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
         public async Task<ExternalLoginProviderResult<TUser>> ValidateAsync(string token, CancellationToken cancellationToken = default) {
             var option = _options.Value;
             if(string.IsNullOrWhiteSpace(token) ||
-               !long.TryParse(option.ClientId, NumberStyles.None, CultureInfo.InvariantCulture, out var configuredAppId))
+               !long.TryParse(option.ClientId, NumberStyles.None, CultureInfo.InvariantCulture, out var configuredAppId)) {
                 return null;
+            }
 
             var graphApiVersion = string.IsNullOrWhiteSpace(option.GraphApiVersion) ? "v27.0" : option.GraphApiVersion;
             if(!Regex.IsMatch(graphApiVersion, "^v[0-9]+\\.0$", RegexOptions.CultureInvariant))
@@ -51,8 +52,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Providers {
                 var debugData = JsonConvert.DeserializeObject<FacebookUserAccessTokenValidation>(debugResponse)?.Data;
                 if(debugData == null || !debugData.Is_valid || debugData.App_id != configuredAppId ||
                    debugData.User_Id == null ||
-                   (debugData.Expires_at is > 0 && DateTimeOffset.FromUnixTimeSeconds(debugData.Expires_at.Value) <= DateTimeOffset.UtcNow))
+                   (debugData.Expires_at is > 0 && DateTimeOffset.FromUnixTimeSeconds(debugData.Expires_at.Value) <= DateTimeOffset.UtcNow)) {
                     return null;
+                }
 
                 var userUrl = $"https://graph.facebook.com/{graphApiVersion}/me?fields=id,email,first_name,last_name,name,gender,locale,birthday,picture&access_token={Uri.EscapeDataString(token)}";
                 var userResponse = await client.GetStringAsync(userUrl, cancellationToken);

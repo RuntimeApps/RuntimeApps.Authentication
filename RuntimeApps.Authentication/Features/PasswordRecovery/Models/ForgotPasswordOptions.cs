@@ -11,8 +11,9 @@
                (!Uri.TryCreate(FrontendResetUrl, UriKind.Absolute, out var uri) ||
                 uri.Scheme != Uri.UriSchemeHttps ||
                 string.IsNullOrEmpty(uri.Host) ||
-                !string.IsNullOrEmpty(uri.UserInfo)))
+                !string.IsNullOrEmpty(uri.UserInfo))) {
                 throw new InvalidOperationException("A valid absolute frontend reset URL is required for link-based password recovery.");
+            }
         }
     }
 }

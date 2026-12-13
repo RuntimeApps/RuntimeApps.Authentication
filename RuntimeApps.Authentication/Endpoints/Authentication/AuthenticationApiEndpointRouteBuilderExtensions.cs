@@ -32,8 +32,9 @@ namespace RuntimeApps.Authentication.Endpoints.Authentication {
             endpoints.MapPasswordLoginApi<TUser, TUserDto, TKey>();
 
             if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()
-                ?.IsService(typeof(IExternalLoginProvider<TUser>)) == true)
+                ?.IsService(typeof(IExternalLoginProvider<TUser>)) == true) {
                 endpoints.MapExternalLoginApi<TUser, TUserDto, TKey>();
+            }
 
             // Mapped only when API two-factor login is registered (AddTwoFactor), like external login above.
             if(endpoints.ServiceProvider.GetService<IServiceProviderIsService>()

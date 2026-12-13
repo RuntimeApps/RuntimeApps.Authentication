@@ -25,8 +25,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
             }
 
             if(!result.EmailVerified ||
-               !string.Equals(provider, "GOOGLE", StringComparison.OrdinalIgnoreCase))
+               !string.Equals(provider, "GOOGLE", StringComparison.OrdinalIgnoreCase)) {
                 return false;
+            }
 
             var at = result.Email.LastIndexOf('@');
             if(at <= 0 || at == result.Email.Length - 1)
@@ -34,8 +35,9 @@ namespace RuntimeApps.Authentication.Features.ExternalLogin.Services {
 
             var emailDomain = result.Email[(at + 1)..];
             if(emailDomain.Equals("gmail.com", StringComparison.OrdinalIgnoreCase) ||
-               emailDomain.Equals("googlemail.com", StringComparison.OrdinalIgnoreCase))
+               emailDomain.Equals("googlemail.com", StringComparison.OrdinalIgnoreCase)) {
                 return true;
+            }
 
             return !string.IsNullOrWhiteSpace(result.HostedDomain) &&
                    emailDomain.Equals(result.HostedDomain, StringComparison.OrdinalIgnoreCase);

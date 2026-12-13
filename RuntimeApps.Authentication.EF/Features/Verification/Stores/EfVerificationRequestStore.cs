@@ -17,10 +17,11 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
         public EfVerificationRequestStore(TDbContext dbContext) {
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
             if(_dbContext.Model.FindEntityType(typeof(VerificationRequest<TKey>)) == null ||
-               _dbContext.Model.FindEntityType(typeof(VerificationSend)) == null)
+               _dbContext.Model.FindEntityType(typeof(VerificationSend)) == null) {
                 throw new InvalidOperationException(
                     $"The DbContext model does not include the verification entities. " +
                     $"Call modelBuilder.AddVerificationRequestEntity<{typeof(TKey).Name}>() in OnModelCreating.");
+            }
         }
 
         private static void PrepareGeneratedId(VerificationRequest<TKey> request) {
@@ -35,9 +36,10 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Stores {
             }
             var typeCode = Type.GetTypeCode(typeof(TKey));
             if(typeCode is not (TypeCode.Byte or TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 or
-                TypeCode.SByte or TypeCode.UInt16 or TypeCode.UInt32 or TypeCode.UInt64))
+                TypeCode.SByte or TypeCode.UInt16 or TypeCode.UInt32 or TypeCode.UInt64)) {
                 throw new NotSupportedException(
                     $"Verification request key type '{typeof(TKey).FullName}' requires a non-default Id before persistence.");
+            }
         }
 
         private IQueryable<VerificationRequest<TKey>> Requests => _dbContext.Set<VerificationRequest<TKey>>();

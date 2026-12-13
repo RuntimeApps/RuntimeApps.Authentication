@@ -18,8 +18,9 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Model {
             if(string.IsNullOrWhiteSpace(Host) || Port is <= 0 or > 65535 ||
                string.IsNullOrWhiteSpace(FromAddress) ||
                !((!string.IsNullOrWhiteSpace(UserName) && !string.IsNullOrEmpty(Password)) ||
-                 (string.IsNullOrWhiteSpace(UserName) && string.IsNullOrEmpty(Password))))
+                 (string.IsNullOrWhiteSpace(UserName) && string.IsNullOrEmpty(Password)))) {
                 return false;
+            }
 
             try {
                 _ = new MailAddress(FromAddress);

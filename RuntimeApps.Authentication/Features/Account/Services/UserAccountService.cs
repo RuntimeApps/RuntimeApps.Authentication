@@ -245,9 +245,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             if(signInResult.RequiresTwoFactor && _twoFactorLogin != null)
                 return await BeginTwoFactorAsync(userInfo, cancellationToken);
             if(!signInResult.Succeeded) {
-                if(!signInResult.RequiresTwoFactor)
+                if(!signInResult.RequiresTwoFactor) {
                     await LoginFailedAsync(AuthenticationMethod.Password,
                         signInResult.IsLockedOut ? LoginFailureReasons.LockedOut : LoginFailureReasons.InvalidCredentials, userInfo);
+                }
+
                 return GetIdentityError(signInResult);
             }
 
@@ -284,10 +286,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             };
 
         public virtual async Task<Result<TUser, Token>> CompleteRegistrationAsync(TUser user, CancellationToken cancellationToken = default) {
-            if(user == null || !user.EmailConfirmed)
+            if(user == null || !user.EmailConfirmed) {
                 return new Result<TUser, Token>(
                     ResultCode.Forbidden,
                     Result.CreateErrors("EmailNotConfirmed", "The account must complete email verification before registration can be completed."));
+            }
 
             // A denied account gets the answer of a wrong verification code, so the response does not say that the code was
             // right or why the account was refused.

@@ -167,10 +167,11 @@ namespace RuntimeApps.Authentication.Test {
                 var url = request.RequestUri.ToString();
                 RequestedUrls.Add(url);
                 foreach(var (prefix, body) in _routes) {
-                    if(url.StartsWith(prefix, StringComparison.Ordinal))
+                    if(url.StartsWith(prefix, StringComparison.Ordinal)) {
                         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
                             Content = new StringContent(body, Encoding.UTF8, "application/json")
                         });
+                    }
                 }
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             }

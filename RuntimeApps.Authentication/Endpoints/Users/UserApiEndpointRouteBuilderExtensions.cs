@@ -53,8 +53,9 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             where TKey : IEquatable<TKey> {
             var serviceAvailability = endpoints.ServiceProvider.GetRequiredService<IServiceProviderIsService>();
             if(!serviceAvailability.IsService(typeof(IUserManager<TUser>)) ||
-               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>)))
+               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>))) {
                 throw new InvalidOperationException("Admin user endpoints require IUserManager and the configured user mapper.");
+            }
 
             endpoints.MapAdminCreateUserApi<TUser, TUserDto, TKey>(authorizationPolicy);
             if(mapTwoFactorReset && serviceAvailability.IsService(typeof(ITwoFactorManagementService<TUser>)))
@@ -73,8 +74,9 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             where TKey : IEquatable<TKey> {
             var serviceAvailability = endpoints.ServiceProvider.GetRequiredService<IServiceProviderIsService>();
             if(!serviceAvailability.IsService(typeof(IUserManager<TUser>)) ||
-               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>)))
+               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>))) {
                 throw new InvalidOperationException("Admin user endpoints require IUserManager and the configured user mapper.");
+            }
 
             var routeGroup = endpoints.MapAdminUsersGroup(authorizationPolicy);
 
@@ -83,9 +85,10 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 IUserManager<TUser> userManager,
                 [FromServices] IUserMapper<TUser, TUserDto> mapper,
                 CancellationToken cancellationToken) => {
-                    if(request?.UserInfo == null || string.IsNullOrEmpty(request.Password))
+                    if(request?.UserInfo == null || string.IsNullOrEmpty(request.Password)) {
                         return ValidationProblemFactory.CreateValidationProblem(
                             "InvalidUser", "User information and password are required.");
+                    }
 
                     cancellationToken.ThrowIfCancellationRequested();
                     var user = mapper.ToUser(request.UserInfo);

@@ -365,9 +365,11 @@ namespace RuntimeApps.Authentication.Test {
             }
 
             public Task RevokeFamilyAsync(Guid familyId, DateTimeOffset revokedAt, CancellationToken cancellationToken = default) {
-                lock(_sync)
+                lock(_sync) {
                     foreach(var token in _tokens.Where(token => token.FamilyId == familyId && token.RevokedAt == null))
                         token.RevokedAt = revokedAt;
+                }
+
                 return Task.CompletedTask;
             }
 
