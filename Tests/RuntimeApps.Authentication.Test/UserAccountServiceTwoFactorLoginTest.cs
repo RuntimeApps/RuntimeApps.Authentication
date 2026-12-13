@@ -42,7 +42,7 @@ public class UserAccountServiceTwoFactorLoginTest {
         _twoFactor.Setup(s => s.BeginAsync(_user, It.IsAny<CancellationToken>()))
             .ReturnsAsync(TwoFactorLoginStart.Required("handle-1", Expires, methods));
 
-        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password");
+        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password", TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
         Assert.Equal(ResultCode.Accepted, result.Code);
@@ -59,7 +59,7 @@ public class UserAccountServiceTwoFactorLoginTest {
         _twoFactor.Setup(s => s.BeginAsync(_user, It.IsAny<CancellationToken>()))
             .ReturnsAsync(TwoFactorLoginStart.Required("handle-2", Expires, []));
 
-        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password");
+        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password", TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultCode.Accepted, result.Code);
         Assert.Empty(result.Meta.TwoFactorMethods);
@@ -70,7 +70,7 @@ public class UserAccountServiceTwoFactorLoginTest {
     public async Task NoEnrolledMethod_WithAllowBehavior_IssuesSessionAndResetsFailureCount() {
         _twoFactor.Setup(s => s.BeginAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(TwoFactorLoginStart.SignIn());
 
-        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password");
+        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password", TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal("access-token", result.Meta.AuthenticationToken);
@@ -79,7 +79,7 @@ public class UserAccountServiceTwoFactorLoginTest {
 
     [Fact]
     public async Task WithoutTwoFactorService_BehaviorIsUnchanged() {
-        var result = await Service(null).LoginAsync(_user.UserName, "password");
+        var result = await Service(null).LoginAsync(_user.UserName, "password", TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
         Assert.Equal(ResultCode.Accepted, result.Code);
@@ -91,7 +91,7 @@ public class UserAccountServiceTwoFactorLoginTest {
     public async Task WrongPassword_NeverStartsTwoFactor() {
         _signIn.Setup(m => m.PasswordSignInAsync(_user, "wrong", false, true)).ReturnsAsync(SignInResult.Failed);
 
-        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "wrong");
+        var result = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "wrong", TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultCode.BadRequest, result.Code);
         _twoFactor.Verify(s => s.BeginAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -101,8 +101,8 @@ public class UserAccountServiceTwoFactorLoginTest {
     public async Task UnconfirmedOrUnknownUser_NeverStartsTwoFactor() {
         _user.EmailConfirmed = false;
 
-        var unconfirmed = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password");
-        var unknown = await Service(_twoFactor.Object).LoginAsync("nobody", "password");
+        var unconfirmed = await Service(_twoFactor.Object).LoginAsync(_user.UserName, "password", TestContext.Current.CancellationToken);
+        var unknown = await Service(_twoFactor.Object).LoginAsync("nobody", "password", TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultCode.BadRequest, unconfirmed.Code);
         Assert.Equal(ResultCode.BadRequest, unknown.Code);
@@ -113,7 +113,7 @@ public class UserAccountServiceTwoFactorLoginTest {
     public async Task ChallengeStoreFailure_IsNotConvertedIntoASignIn() {
         _twoFactor.Setup(s => s.BeginAsync(_user, It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("db down"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(_twoFactor.Object).LoginAsync(_user.UserName, "password"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(_twoFactor.Object).LoginAsync(_user.UserName, "password", TestContext.Current.CancellationToken));
 
         _issuer.Verify(i => i.IssueAsync(It.IsAny<IdentityUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }

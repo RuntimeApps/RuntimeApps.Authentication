@@ -20,33 +20,33 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task RequestCanBeCreatedResentAndConsumedOnlyOnce() {
             await using var connection = new SqliteConnection("Data Source=:memory:");
-            await connection.OpenAsync();
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
             var options = new DbContextOptionsBuilder<TestDbContext>().UseSqlite(connection).Options;
             await using var db = new TestDbContext(options);
-            await db.Database.EnsureCreatedAsync();
+            await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             var store = new EfVerificationRequestStore<TestDbContext, int>(db);
             var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
             var request = CreateRequest(10, "handle-hash", now);
 
-            Assert.True(await store.TryCreateAsync(request, now.AddHours(-1), 5));
+            Assert.True(await store.TryCreateAsync(request, now.AddHours(-1), 5, TestContext.Current.CancellationToken));
             Assert.True(request.Id > 0);
-            Assert.True(await store.TrySetInitialVerifierAsync(request.Id, "protected-v1", now, now.AddMinutes(10)));
+            Assert.True(await store.TrySetInitialVerifierAsync(request.Id, "protected-v1", now, now.AddMinutes(10), TestContext.Current.CancellationToken));
 
-            var persisted = await store.FindByHandleHashAsync("handle-hash");
+            var persisted = await store.FindByHandleHashAsync("handle-hash", TestContext.Current.CancellationToken);
             Assert.NotNull(persisted);
             Assert.Equal(1, persisted.CodeVersion);
 
-            Assert.True(await store.TryIncrementFailedAttemptsAsync(request.Id, 1, 5, now.AddSeconds(10)));
+            Assert.True(await store.TryIncrementFailedAttemptsAsync(request.Id, 1, 5, now.AddSeconds(10), TestContext.Current.CancellationToken));
 
             var resentAt = now.AddMinutes(2);
             Assert.True(await store.TryResendAsync(
                 request.Id, 1, "protected-v2", resentAt, resentAt.AddMinutes(10),
-                TimeSpan.FromSeconds(60), now.AddHours(-1), 5));
-            Assert.False(await store.TryConsumeAsync(request.Id, 1, resentAt.AddSeconds(1)));
-            Assert.True(await store.TryConsumeAsync(request.Id, 2, resentAt.AddSeconds(1)));
-            Assert.False(await store.TryConsumeAsync(request.Id, 2, resentAt.AddSeconds(2)));
+                TimeSpan.FromSeconds(60), now.AddHours(-1), 5, TestContext.Current.CancellationToken));
+            Assert.False(await store.TryConsumeAsync(request.Id, 1, resentAt.AddSeconds(1), TestContext.Current.CancellationToken));
+            Assert.True(await store.TryConsumeAsync(request.Id, 2, resentAt.AddSeconds(1), TestContext.Current.CancellationToken));
+            Assert.False(await store.TryConsumeAsync(request.Id, 2, resentAt.AddSeconds(2), TestContext.Current.CancellationToken));
 
-            var completed = await db.Set<VerificationRequest<int>>().AsNoTracking().SingleAsync();
+            var completed = await db.Set<VerificationRequest<int>>().AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
             Assert.Equal(VerificationRequestStatus.Completed, completed.Status);
             Assert.Equal(2, completed.CodeVersion);
             Assert.Equal(1, completed.FailedAttempts);
@@ -55,24 +55,24 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task SendRateLimitIsSharedAcrossRequestsForSameDestination() {
             await using var connection = new SqliteConnection("Data Source=:memory:");
-            await connection.OpenAsync();
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
             var options = new DbContextOptionsBuilder<TestDbContext>().UseSqlite(connection).Options;
             await using var db = new TestDbContext(options);
-            await db.Database.EnsureCreatedAsync();
+            await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             var store = new EfVerificationRequestStore<TestDbContext, int>(db);
             var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-            Assert.True(await store.TryCreateAsync(CreateRequest(10, "first", now), now.AddHours(-1), 1));
-            Assert.False(await store.TryCreateAsync(CreateRequest(20, "second", now.AddSeconds(1)), now.AddHours(-1), 1));
+            Assert.True(await store.TryCreateAsync(CreateRequest(10, "first", now), now.AddHours(-1), 1, TestContext.Current.CancellationToken));
+            Assert.False(await store.TryCreateAsync(CreateRequest(20, "second", now.AddSeconds(1)), now.AddHours(-1), 1, TestContext.Current.CancellationToken));
         }
 
         [Fact]
         public async Task SupersedeOtherPending_EndsTheUsersOtherPendingRequestsOfThePurposeOnly() {
             await using var connection = new SqliteConnection("Data Source=:memory:");
-            await connection.OpenAsync();
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
             var options = new DbContextOptionsBuilder<TestDbContext>().UseSqlite(connection).Options;
             await using var db = new TestDbContext(options);
-            await db.Database.EnsureCreatedAsync();
+            await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             var store = new EfVerificationRequestStore<TestDbContext, int>(db);
             var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -81,11 +81,11 @@ namespace RuntimeApps.Authentication.Test {
             var otherPurpose = CreateRequest(10, "purpose", now, VerificationPurpose.Registration, "kept@example.com");
             var otherUser = CreateRequest(20, "user", now, VerificationPurpose.EmailChange, "user@example.com");
             foreach(var request in new[] { kept, other, otherPurpose, otherUser })
-                Assert.True(await store.TryCreateAsync(request, now.AddHours(-1), 5));
+                Assert.True(await store.TryCreateAsync(request, now.AddHours(-1), 5, TestContext.Current.CancellationToken));
 
-            await store.SupersedeOtherPendingAsync(10, VerificationPurpose.EmailChange, VerificationChannel.Email, kept.Id);
+            await store.SupersedeOtherPendingAsync(10, VerificationPurpose.EmailChange, VerificationChannel.Email, kept.Id, TestContext.Current.CancellationToken);
 
-            async Task<VerificationRequestStatus> StatusOf(string handleHash) => (await store.FindByHandleHashAsync(handleHash)).Status;
+            async Task<VerificationRequestStatus> StatusOf(string handleHash) => (await store.FindByHandleHashAsync(handleHash, TestContext.Current.CancellationToken)).Status;
             Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("kept"));
             Assert.Equal(VerificationRequestStatus.Superseded, await StatusOf("other"));
             Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("purpose"));

@@ -197,7 +197,7 @@ public class AuthenticationEventPublisherTest {
 
         await Publisher(sinks).PublishAsync(new PasswordReset());
 
-        Assert.Equal(1, sinks.Select(sink => Assert.Single(sink.Events).EventId).Distinct().Count());
+        Assert.Single(sinks.Select(sink => Assert.Single(sink.Events).EventId).Distinct());
     }
 
     [Fact]

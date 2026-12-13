@@ -20,7 +20,7 @@ namespace RuntimeApps.Authentication.Test;
 public class RegistrationOptionsTest {
     [Fact]
     public void VerificationConfiguration_CombinesBindingThenCodeOverrides() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             [$"{VerificationOptions.SectionName}:CodeLength"] = "8",
             [$"{VerificationOptions.SectionName}:MaximumFailedAttempts"] = "9"
         }).Build();
@@ -117,7 +117,7 @@ public class RegistrationOptionsTest {
 
     [Fact]
     public void JwtOptions_AreIsolatedBySchemeForCodeAndConfiguration() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             ["Authentication:Jwt:SaveToken"] = "true",
             ["Authentication:Jwt:RequireHttpsMetadata"] = "false",
             ["Authentication:Jwt:RefreshOnIssuerKeyNotFound"] = "true",
@@ -159,7 +159,7 @@ public class RegistrationOptionsTest {
 
     [Fact]
     public void ForgotPasswordConfiguration_CanBeOverriddenInCode() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             [$"{ForgotPasswordOptions.SectionName}:Method"] = "Link",
             [$"{ForgotPasswordOptions.SectionName}:FrontendResetUrl"] = "https://example.test/reset"
         }).Build();
@@ -174,7 +174,7 @@ public class RegistrationOptionsTest {
 
     [Fact]
     public void RefreshTokenConfiguration_CanBeOverriddenInCode() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             [$"{RefreshTokenOptions.SectionName}:TokenLifetime"] = "10.00:00:00",
             [$"{RefreshTokenOptions.SectionName}:RevokeFamilyOnReuse"] = "false"
         }).Build();

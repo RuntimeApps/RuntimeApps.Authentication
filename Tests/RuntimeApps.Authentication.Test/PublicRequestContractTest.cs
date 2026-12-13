@@ -49,8 +49,8 @@ public sealed class PublicRequestContractTest {
         var endpoints = new TestEndpointRouteBuilder(services);
         endpoints.MapRoleManageApi<IdentityRole>();
         var endpoint = Assert.Single(endpoints.DataSources.SelectMany(source => source.Endpoints)
-            .OfType<RouteEndpoint>().Where(item => item.RoutePattern.RawText == "/" &&
-                item.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true));
+            .OfType<RouteEndpoint>(), item => item.RoutePattern.RawText == "/" &&
+                item.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
 
         Assert.Contains(endpoint.Metadata.GetOrderedMetadata<IAcceptsMetadata>(), metadata =>
             metadata.RequestType == typeof(RoleRequest<IdentityRole>));

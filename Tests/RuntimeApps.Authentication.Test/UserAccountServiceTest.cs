@@ -83,7 +83,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(token);
 
             //Act
-            var result = await _userAccountService.LoginAsync(userName, password);
+            var result = await _userAccountService.LoginAsync(userName, password, TestContext.Current.CancellationToken);
 
             //Assert
             result.Succeeded.Should().BeTrue();
@@ -99,7 +99,7 @@ namespace RuntimeApps.Authentication.Test {
             var user = new IdentityUser { UserName = userName, Email = "pending@example.com", EmailConfirmed = false };
             _userManagerMock.Setup(manager => manager.FindByNameAsync(userName)).ReturnsAsync(user);
 
-            var result = await _userAccountService.LoginAsync(userName, "password");
+            var result = await _userAccountService.LoginAsync(userName, "password", TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             _signInManagerMock.Verify(manager => manager.PasswordSignInAsync(
@@ -114,7 +114,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(nullUSer);
 
             //Act
-            var result = await _userAccountService.LoginAsync(userName, password);
+            var result = await _userAccountService.LoginAsync(userName, password, TestContext.Current.CancellationToken);
 
             //Assert
             result.Succeeded.Should().BeFalse();
@@ -136,7 +136,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(SignInResult.Failed);
 
             //Act
-            var result = await _userAccountService.LoginAsync(userName, password);
+            var result = await _userAccountService.LoginAsync(userName, password, TestContext.Current.CancellationToken);
 
             //Assert
             result.Succeeded.Should().BeFalse();
@@ -151,7 +151,7 @@ namespace RuntimeApps.Authentication.Test {
             _signInManagerMock.Setup(manager => manager.PasswordSignInAsync(user, "password", false, true))
                 .ReturnsAsync(SignInResult.TwoFactorRequired);
 
-            var result = await _userAccountService.LoginAsync(user.UserName, "password");
+            var result = await _userAccountService.LoginAsync(user.UserName, "password", TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             Assert.Equal(RuntimeApps.Authentication.Shared.Models.ResultCode.Accepted, result.Code);
@@ -169,7 +169,7 @@ namespace RuntimeApps.Authentication.Test {
             _signInManagerMock.Setup(manager => manager.PasswordSignInAsync(user, "password", false, true))
                 .ReturnsAsync(lockedOut ? SignInResult.LockedOut : SignInResult.NotAllowed);
 
-            var result = await _userAccountService.LoginAsync(user.UserName, "password");
+            var result = await _userAccountService.LoginAsync(user.UserName, "password", TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             Assert.Equal(expectedCode, result.Code);
@@ -183,7 +183,7 @@ namespace RuntimeApps.Authentication.Test {
             _signInManagerMock.Setup(manager => manager.PasswordSignInAsync(user, "wrong", false, true))
                 .ReturnsAsync(SignInResult.Failed);
 
-            var result = await _userAccountService.LoginAsync("alice", "wrong");
+            var result = await _userAccountService.LoginAsync("alice", "wrong", TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             // The last argument is lockoutOnFailure: a failed password must reach Identity's lockout counter.
@@ -203,10 +203,10 @@ namespace RuntimeApps.Authentication.Test {
             var results = new List<RuntimeApps.Authentication.Shared.Models.Result<IdentityUser, RuntimeApps.Authentication.Shared.Models.Token>>();
             foreach(var signIn in new[] { SignInResult.Failed, SignInResult.LockedOut, SignInResult.NotAllowed }) {
                 _signInManagerMock.Setup(manager => manager.PasswordSignInAsync(known, "password", false, true)).ReturnsAsync(signIn);
-                results.Add(await _userAccountService.LoginAsync("known", "password"));
+                results.Add(await _userAccountService.LoginAsync("known", "password", TestContext.Current.CancellationToken));
             }
-            results.Add(await _userAccountService.LoginAsync("pending", "password"));
-            results.Add(await _userAccountService.LoginAsync("ghost", "password"));
+            results.Add(await _userAccountService.LoginAsync("pending", "password", TestContext.Current.CancellationToken));
+            results.Add(await _userAccountService.LoginAsync("ghost", "password", TestContext.Current.CancellationToken));
 
             Assert.Equal(5, results.Count);
             var expected = results[0].Errors.Select(error => (error.Code, error.Description)).ToArray();
@@ -227,7 +227,7 @@ namespace RuntimeApps.Authentication.Test {
             };
             _sessionIssuerMock.Setup(provider => provider.IssueAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(token);
 
-            var result = await _userAccountService.CompleteRegistrationAsync(user);
+            var result = await _userAccountService.CompleteRegistrationAsync(user, TestContext.Current.CancellationToken);
 
             result.Succeeded.Should().BeTrue();
             result.Data.Should().Be(user);
@@ -238,7 +238,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task CompleteRegistration_UnconfirmedUser_IsRejected() {
             var user = new IdentityUser { Email = "test@test.com", EmailConfirmed = false };
 
-            var result = await _userAccountService.CompleteRegistrationAsync(user);
+            var result = await _userAccountService.CompleteRegistrationAsync(user, TestContext.Current.CancellationToken);
 
             result.Succeeded.Should().BeFalse();
             result.Code.Should().Be(RuntimeApps.Authentication.Shared.Models.ResultCode.Forbidden);
@@ -255,7 +255,7 @@ namespace RuntimeApps.Authentication.Test {
                 _loginManagerMock.Object, _emailManagerMock.Object, null);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                service.CompleteRegistrationAsync(new IdentityUser { EmailConfirmed = true }));
+                service.CompleteRegistrationAsync(new IdentityUser { EmailConfirmed = true }, TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -274,7 +274,7 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns("Not Selected Provided");
             _externalLoginProvider2.SetupGet(e => e.Provider)
                 .Returns(provider);
-            _externalLoginProvider2.Setup(e => e.ValidateAsync(token))
+            _externalLoginProvider2.Setup(e => e.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
                 });
@@ -291,7 +291,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(appToken);
 
             //Act
-            var result = await _userAccountService.ExternalLoginAsync(provider, token);
+            var result = await _userAccountService.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             //Assert
             result.Succeeded.Should().BeTrue();
@@ -313,7 +313,7 @@ namespace RuntimeApps.Authentication.Test {
             var appToken = new RuntimeApps.Authentication.Shared.Models.Token { AuthenticationToken = "access" };
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token))
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = created, LoginInfo = loginInfo, Email = existingUser.Email, EmailVerified = true
                 });
@@ -323,7 +323,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManagerMock.Setup(manager => manager.AddLoginAsync(created, loginInfo)).ReturnsAsync(IdentityResult.Success);
             _sessionIssuerMock.Setup(issuer => issuer.IssueAsync(created, It.IsAny<CancellationToken>())).ReturnsAsync(appToken);
 
-            var result = await _userAccountService.ExternalLoginAsync(provider, token);
+            var result = await _userAccountService.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(created, result.Data);
@@ -343,7 +343,7 @@ namespace RuntimeApps.Authentication.Test {
             var loginInfo = new UserLoginInfo(provider, token, provider);
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token)).ReturnsAsync(
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = true
                 });
@@ -354,7 +354,7 @@ namespace RuntimeApps.Authentication.Test {
             _userManagerMock.Setup(manager => manager.DeleteAsync(user)).ReturnsAsync(IdentityResult.Success);
             _loginManagerMock.Setup(manager => manager.AddLoginAsync(user, loginInfo)).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await _userAccountService.ExternalLoginAsync(provider, token);
+            var result = await _userAccountService.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             Assert.Equal("ExternalAuthenticationFailed", result.Errors.Single().Code);
@@ -401,7 +401,7 @@ namespace RuntimeApps.Authentication.Test {
             var expectedToken = new RuntimeApps.Authentication.Shared.Models.Token { AuthenticationToken = "access" };
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token)).ReturnsAsync(
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>())).ReturnsAsync(
                 new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = new IdentityUser { Email = user.Email }, LoginInfo = loginInfo,
                     Email = user.Email, EmailVerified = true
@@ -412,7 +412,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManagerMock.Setup(manager => manager.AddLoginAsync(user, loginInfo)).ReturnsAsync(IdentityResult.Success);
             _sessionIssuerMock.Setup(issuer => issuer.IssueAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(expectedToken);
 
-            var result = await _userAccountService.ExternalLoginAsync(provider, token);
+            var result = await _userAccountService.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(user, result.Data);
@@ -431,7 +431,7 @@ namespace RuntimeApps.Authentication.Test {
 
             _externalLoginProvider1.SetupGet(item => item.Provider).Returns("Not Selected");
             _externalLoginProvider2.SetupGet(item => item.Provider).Returns(provider);
-            _externalLoginProvider2.Setup(item => item.ValidateAsync(token))
+            _externalLoginProvider2.Setup(item => item.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
                 });
@@ -452,7 +452,7 @@ namespace RuntimeApps.Authentication.Test {
                     RequireEmailVerificationForExternalLogins = true
                 }), workflow.Object, _loginManagerMock.Object, _emailManagerMock.Object, _sessionIssuerMock.Object);
 
-            var result = await service.ExternalLoginAsync(provider, token);
+            var result = await service.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.True(result.Meta.VerificationRequired);
@@ -477,7 +477,7 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns("Not Selected Provided");
             _externalLoginProvider2.SetupGet(e => e.Provider)
                 .Returns(provider);
-            _externalLoginProvider2.Setup(e => e.ValidateAsync(token))
+            _externalLoginProvider2.Setup(e => e.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new RuntimeApps.Authentication.Features.ExternalLogin.Models.ExternalLoginProviderResult<IdentityUser> {
                     User = user, LoginInfo = loginInfo, Email = user.Email, EmailVerified = false
                 });
@@ -489,7 +489,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(appToken);
 
             //Act
-            var result = await _userAccountService.ExternalLoginAsync(provider, token);
+            var result = await _userAccountService.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             //Assert
             result.Succeeded.Should().BeTrue();
@@ -513,7 +513,7 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns("Provider2");
 
             //Act
-            var result = await _userAccountService.ExternalLoginAsync(provider, token);
+            var result = await _userAccountService.ExternalLoginAsync(provider, token, TestContext.Current.CancellationToken);
 
             //Assert
             result.Succeeded.Should().BeFalse();

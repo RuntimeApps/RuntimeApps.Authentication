@@ -43,8 +43,7 @@ public sealed class FeatureEndpointMappingTest {
         host.Endpoints.MapAuthenticationApi<IdentityUser<int>, TestUserDto, int>();
 
         var login = Assert.Single(Endpoints(host).OfType<RouteEndpoint>());
-        var accepted = Assert.Single(login.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>()
-            .Where(metadata => metadata.StatusCode == StatusCodes.Status202Accepted));
+        var accepted = Assert.Single(login.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>(), metadata => metadata.StatusCode == StatusCodes.Status202Accepted);
         Assert.Equal(typeof(AuthenticationContinuationResponse), accepted.Type);
         Assert.DoesNotContain(typeof(RuntimeApps.Authentication.Shared.Models.Token).Name, accepted.Type!.GetProperties().Select(property => property.Name));
     }
@@ -54,8 +53,7 @@ public sealed class FeatureEndpointMappingTest {
         using var host = CreateHost(includeVerificationDependencies: false, includeExternalProvider: true);
         host.Endpoints.MapAuthenticationApi<IdentityUser<int>, TestUserDto, int>();
 
-        var externalLogin = Assert.Single(Endpoints(host).OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText?.Contains("external", StringComparison.OrdinalIgnoreCase) == true));
+        var externalLogin = Assert.Single(Endpoints(host).OfType<RouteEndpoint>(), endpoint => endpoint.RoutePattern.RawText?.Contains("external", StringComparison.OrdinalIgnoreCase) == true);
         var responses = externalLogin.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>();
         Assert.Contains(responses, response => response.StatusCode == StatusCodes.Status400BadRequest && response.Type == typeof(HttpValidationProblemDetails));
         Assert.Contains(responses, response => response.StatusCode == StatusCodes.Status401Unauthorized && response.Type == typeof(Microsoft.AspNetCore.Mvc.ProblemDetails));
@@ -179,8 +177,7 @@ public sealed class FeatureEndpointMappingTest {
     public void ExternalLoginMetadata_DeclaresTokenFreeTwoFactorContinuation() {
         using var host = CreateHost(includeVerificationDependencies: false, includeExternalProvider: true);
 
-        var accepted = Assert.Single(MapExternalLogin(host).Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>()
-            .Where(metadata => metadata.StatusCode == StatusCodes.Status202Accepted));
+        var accepted = Assert.Single(MapExternalLogin(host).Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>(), metadata => metadata.StatusCode == StatusCodes.Status202Accepted);
 
         Assert.Equal(typeof(AuthenticationContinuationResponse), accepted.Type);
     }
@@ -810,8 +807,7 @@ public sealed class FeatureEndpointMappingTest {
         Assert.Equal("api/register/register", ((RouteEndpoint)endpoint).RoutePattern.RawText);
         Assert.IsAssignableFrom<IAllowAnonymous>(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
         Assert.Equal("Registration_Register", endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName);
-        var accepted = Assert.Single(endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>()
-            .Where(metadata => metadata.StatusCode == StatusCodes.Status202Accepted));
+        var accepted = Assert.Single(endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Http.Metadata.IProducesResponseTypeMetadata>(), metadata => metadata.StatusCode == StatusCodes.Status202Accepted);
         Assert.Equal(typeof(RuntimeApps.Authentication.Shared.Models.Result<RuntimeApps.Authentication.Features.Registration.Models.RegistrationVerificationResponse>), accepted.Type);
     }
 

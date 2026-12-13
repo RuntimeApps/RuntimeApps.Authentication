@@ -47,7 +47,7 @@ public sealed class RefreshTokenEndpointModeTest {
         Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
         context.Response.Body.Position = 0;
-        var response = await JsonSerializer.DeserializeAsync<Token>(context.Response.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var response = await JsonSerializer.DeserializeAsync<Token>(context.Response.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), TestContext.Current.CancellationToken);
         Assert.Equal("access-token", response?.AuthenticationToken);
         Assert.Equal(NewRefreshToken, response?.RefreshToken);
         refresh.Verify(service => service.RotateAsync(OldRefreshToken, It.IsAny<CancellationToken>()), Times.Once);

@@ -58,7 +58,7 @@ namespace RuntimeApps.Authentication.Test {
                 EmailVerified = true
             });
 
-            var result = await provider.ValidateAsync("id-token");
+            var result = await provider.ValidateAsync("id-token", TestContext.Current.CancellationToken);
 
             Assert.NotNull(result);
             Assert.Equal("GOOGLE", result.LoginInfo.LoginProvider);
@@ -78,7 +78,7 @@ namespace RuntimeApps.Authentication.Test {
             var provider = new TestableGoogleProvider(GoogleOption(),
                 (token, audience) => throw new InvalidJwtException(reason));
 
-            var result = await provider.ValidateAsync("id-token");
+            var result = await provider.ValidateAsync("id-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -94,7 +94,7 @@ namespace RuntimeApps.Authentication.Test {
                 EmailVerified = true
             });
 
-            var result = await provider.ValidateAsync("id-token");
+            var result = await provider.ValidateAsync("id-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -107,7 +107,7 @@ namespace RuntimeApps.Authentication.Test {
                 EmailVerified = false
             });
 
-            var result = await provider.ValidateAsync("id-token");
+            var result = await provider.ValidateAsync("id-token", TestContext.Current.CancellationToken);
 
             Assert.NotNull(result);
             Assert.False(result.EmailVerified);
@@ -122,7 +122,7 @@ namespace RuntimeApps.Authentication.Test {
             var provider = new TestableGoogleProvider(GoogleOption(clientId),
                 (t, audience) => new GoogleJsonWebSignature.Payload { Subject = "google-subject-1" });
 
-            var result = await provider.ValidateAsync(token);
+            var result = await provider.ValidateAsync(token, TestContext.Current.CancellationToken);
 
             Assert.Null(result);
             Assert.Equal(0, provider.ValidationCalls);
@@ -135,7 +135,7 @@ namespace RuntimeApps.Authentication.Test {
             var provider = new TestableGoogleProvider(option,
                 (token, audience) => new GoogleJsonWebSignature.Payload { Subject = "google-subject-1" });
 
-            var result = await provider.ValidateAsync("id-token");
+            var result = await provider.ValidateAsync("id-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -243,7 +243,7 @@ namespace RuntimeApps.Authentication.Test {
             using var key = RSA.Create(2048);
             var provider = MicrosoftProvider(MicrosoftMetadata(key));
 
-            var result = await provider.ValidateAsync(MicrosoftToken(key));
+            var result = await provider.ValidateAsync(MicrosoftToken(key), TestContext.Current.CancellationToken);
 
             Assert.NotNull(result);
             Assert.Equal("MICROSOFT", result.LoginInfo.LoginProvider);
@@ -259,7 +259,7 @@ namespace RuntimeApps.Authentication.Test {
             using var attackerKey = RSA.Create(2048);
             var provider = MicrosoftProvider(MicrosoftMetadata(trustedKey));
 
-            var result = await provider.ValidateAsync(MicrosoftToken(attackerKey));
+            var result = await provider.ValidateAsync(MicrosoftToken(attackerKey), TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -270,7 +270,7 @@ namespace RuntimeApps.Authentication.Test {
             var provider = MicrosoftProvider(MicrosoftMetadata(key));
             var token = MicrosoftToken(key, issuer: IssuerFor("33333333-3333-3333-3333-333333333333"));
 
-            var result = await provider.ValidateAsync(token);
+            var result = await provider.ValidateAsync(token, TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -280,7 +280,7 @@ namespace RuntimeApps.Authentication.Test {
             using var key = RSA.Create(2048);
             var provider = MicrosoftProvider(MicrosoftMetadata(key));
 
-            var result = await provider.ValidateAsync(MicrosoftToken(key, audience: "another-application"));
+            var result = await provider.ValidateAsync(MicrosoftToken(key, audience: "another-application"), TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -291,7 +291,7 @@ namespace RuntimeApps.Authentication.Test {
             var provider = MicrosoftProvider(MicrosoftMetadata(key));
             var token = MicrosoftToken(key, notBefore: DateTime.UtcNow.AddHours(-2), expires: DateTime.UtcNow.AddHours(-1));
 
-            var result = await provider.ValidateAsync(token);
+            var result = await provider.ValidateAsync(token, TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -301,7 +301,7 @@ namespace RuntimeApps.Authentication.Test {
             using var key = RSA.Create(2048);
             var provider = MicrosoftProvider(MicrosoftMetadata(key));
 
-            var result = await provider.ValidateAsync(MicrosoftToken(key, objectId: null));
+            var result = await provider.ValidateAsync(MicrosoftToken(key, objectId: null), TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -311,7 +311,7 @@ namespace RuntimeApps.Authentication.Test {
             using var key = RSA.Create(2048);
             var provider = MicrosoftProvider(MicrosoftMetadata(key));
 
-            var result = await provider.ValidateAsync(MicrosoftToken(key, tenant: null));
+            var result = await provider.ValidateAsync(MicrosoftToken(key, tenant: null), TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -321,7 +321,7 @@ namespace RuntimeApps.Authentication.Test {
             using var key = RSA.Create(2048);
             var provider = MicrosoftProvider(new StubHandler());
 
-            var result = await provider.ValidateAsync(MicrosoftToken(key));
+            var result = await provider.ValidateAsync(MicrosoftToken(key), TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -360,7 +360,7 @@ namespace RuntimeApps.Authentication.Test {
             var future = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds();
             var provider = FacebookProvider(FacebookGraph(DebugBody(expiresAt: future), MeBody()));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.NotNull(result);
             Assert.Equal("FACEBOOK", result.LoginInfo.LoginProvider);
@@ -383,7 +383,7 @@ namespace RuntimeApps.Authentication.Test {
                 FactoryFor(FacebookGraph(DebugBody(expiresAt: future), MeBody())),
                 NullLogger<FacebookExternalLoginProvider<IdentityUser>>.Instance);
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Equal(ExternalLoginEmailTrustMode.Never, result.EmailTrustMode);
         }
@@ -399,7 +399,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Facebook_InvalidToken_ReturnsNull() {
             var provider = FacebookProvider(FacebookGraph(DebugBody(isValid: false), MeBody()));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -408,7 +408,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Facebook_TokenIssuedForAnotherApplication_ReturnsNull() {
             var provider = FacebookProvider(FacebookGraph(DebugBody(appId: 99), MeBody()));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -418,7 +418,7 @@ namespace RuntimeApps.Authentication.Test {
             var past = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeSeconds();
             var provider = FacebookProvider(FacebookGraph(DebugBody(expiresAt: past), MeBody()));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -427,7 +427,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Facebook_MissingSubjectInTokenInspection_ReturnsNull() {
             var provider = FacebookProvider(FacebookGraph(DebugBody(userId: null), MeBody()));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -436,7 +436,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Facebook_MissingSubjectInProfile_ReturnsNull() {
             var provider = FacebookProvider(FacebookGraph(DebugBody(), MeBody(id: null)));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -445,7 +445,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Facebook_ProfileSubjectDiffersFromInspectedToken_ReturnsNull() {
             var provider = FacebookProvider(FacebookGraph(DebugBody(userId: 123), MeBody(id: 124)));
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
         }
@@ -458,7 +458,7 @@ namespace RuntimeApps.Authentication.Test {
             var handler = FacebookGraph(DebugBody(), MeBody());
             var provider = FacebookProvider(handler, clientId);
 
-            var result = await provider.ValidateAsync("user-access-token");
+            var result = await provider.ValidateAsync("user-access-token", TestContext.Current.CancellationToken);
 
             Assert.Null(result);
             Assert.Empty(handler.RequestedUrls);

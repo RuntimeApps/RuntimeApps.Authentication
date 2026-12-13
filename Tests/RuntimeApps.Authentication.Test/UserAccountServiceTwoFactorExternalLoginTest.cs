@@ -47,7 +47,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
         _twoFactor.Setup(s => s.BeginExternalAsync(_user, It.IsAny<CancellationToken>()))
             .ReturnsAsync(TwoFactorLoginStart.Required("handle-1", Expires, methods));
 
-        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "token");
+        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "token", TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
         Assert.Equal(ResultCode.Accepted, result.Code);
@@ -63,7 +63,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
         _twoFactor.Setup(s => s.BeginExternalAsync(_user, It.IsAny<CancellationToken>()))
             .ReturnsAsync(TwoFactorLoginStart.Required("handle-2", Expires, []));
 
-        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "token");
+        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "token", TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultCode.Accepted, result.Code);
         Assert.Empty(result.Meta.TwoFactorMethods);
@@ -74,7 +74,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
     public async Task WhenTheServiceAllowsSignIn_SessionIsIssued() {
         _twoFactor.Setup(s => s.BeginExternalAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(TwoFactorLoginStart.SignIn());
 
-        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "token");
+        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "token", TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal("access-token", result.Meta.AuthenticationToken);
@@ -82,7 +82,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
 
     [Fact]
     public async Task WithoutTwoFactorService_BehaviorIsUnchanged() {
-        var result = await Service(null).ExternalLoginAsync("Google", "token");
+        var result = await Service(null).ExternalLoginAsync("Google", "token", TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal("access-token", result.Meta.AuthenticationToken);
@@ -93,7 +93,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
         _external.Setup(e => e.ResolveLoginAsync("Google", "bad", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Result<IdentityUser>(ResultCode.BadRequest, Result.CreateErrors("x", "y")));
 
-        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "bad");
+        var result = await Service(_twoFactor.Object).ExternalLoginAsync("Google", "bad", TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
         Assert.NotEqual(ResultCode.Accepted, result.Code);
@@ -109,7 +109,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
             .ReturnsAsync(VerificationOperationResult.Success("verification-handle", Expires));
 
         var result = await Service(_twoFactor.Object, new VerificationOptions { RequireEmailVerificationForExternalLogins = true }, workflow.Object)
-            .ExternalLoginAsync("Google", "token");
+            .ExternalLoginAsync("Google", "token", TestContext.Current.CancellationToken);
 
         Assert.True(result.Meta.VerificationRequired);
         Assert.Null(result.Meta.TwoFactorChallenge);
@@ -121,7 +121,7 @@ public class UserAccountServiceTwoFactorExternalLoginTest {
     public async Task ChallengeStoreFailure_IsNotConvertedIntoASignIn() {
         _twoFactor.Setup(s => s.BeginExternalAsync(_user, It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("db down"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(_twoFactor.Object).ExternalLoginAsync("Google", "token"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(_twoFactor.Object).ExternalLoginAsync("Google", "token", TestContext.Current.CancellationToken));
 
         VerifyNoSession();
     }

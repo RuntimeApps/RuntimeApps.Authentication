@@ -39,7 +39,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync((IdentityUser)null);
 
             var service = CreateService(emailManager, workflow);
-            var response = await service.RequestAsync("missing@example.com");
+            var response = await service.RequestAsync("missing@example.com", TestContext.Current.CancellationToken);
 
             Assert.False(string.IsNullOrWhiteSpace(response.VerificationHandle));
             Assert.Equal(43, response.VerificationHandle.Length);
@@ -63,7 +63,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
 
             var service = CreateService(emailManager, workflow);
-            var response = await service.RequestAsync(user.Email);
+            var response = await service.RequestAsync(user.Email, TestContext.Current.CancellationToken);
 
             Assert.Equal("real-handle", response.VerificationHandle);
             workflow.Verify(service => service.StartAsync(
@@ -82,7 +82,7 @@ namespace RuntimeApps.Authentication.Test {
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync(user);
 
             var service = CreateService(emailManager, workflow);
-            var response = await service.RequestAsync(user.Email);
+            var response = await service.RequestAsync(user.Email, TestContext.Current.CancellationToken);
 
             Assert.False(string.IsNullOrWhiteSpace(response.VerificationHandle));
             workflow.Verify(service => service.StartAsync(
@@ -105,7 +105,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
 
             var service = CreateService(emailManager, workflow, ForgotPasswordMethod.Link);
-            var response = await service.RequestAsync(user.Email);
+            var response = await service.RequestAsync(user.Email, TestContext.Current.CancellationToken);
 
             Assert.Null(response.VerificationHandle);
             workflow.Verify(service => service.StartAsync(

@@ -32,7 +32,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task WithoutALimiter_NothingIsThrottled(string route, string body, string unused1) {
+    public async Task WithoutALimiter_NothingIsThrottled(string route, string body, string _1) {
         using var host = CreateHost(out var registration);
 
         for(var i = 0; i < 25; i++)
@@ -43,7 +43,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string unused1) {
+    public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string _1) {
         var limiter = new Mock<IAuthenticationRateLimiter>();
         limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
             .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(12))));
@@ -105,7 +105,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public void EachEndpoint_DeclaresTooManyRequests(string route, string body, string unused1) {
+    public void EachEndpoint_DeclaresTooManyRequests(string route, string _1, string _2) {
         using var host = CreateHost(out _);
 
         var statuses = host.Endpoint(route).Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(m => m.StatusCode);
@@ -115,7 +115,7 @@ public sealed class RegistrationRateLimitEndpointTest {
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string body, string policy) {
+    public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string _1, string policy) {
         using var optedIn = CreateHost(out _, services => EndpointTestHarness.UseAspNetCoreRateLimiting(services));
         using var optedOut = CreateHost(out _);
 

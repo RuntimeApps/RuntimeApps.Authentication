@@ -112,7 +112,7 @@ public class AuthenticationEventRegistrationTest {
         await scope.ServiceProvider.GetRequiredService<IAuthenticationEventPublisher>().PublishAsync(new PasswordReset());
 
         Assert.Equal(2, queue.Count);
-        Assert.Equal(1, queue.Select(item => item.EventId).Distinct().Count());
+        Assert.Single(queue.Select(item => item.EventId).Distinct());
     }
 
     [Fact]

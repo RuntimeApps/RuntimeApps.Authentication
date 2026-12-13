@@ -116,7 +116,7 @@ public class TwoFactorFoundationsTest {
 
     [Fact]
     public void AddTwoFactor_BindsConfigurationThenCodeOverrides() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             [$"{TwoFactorOptions.SectionName}:Issuer"] = "Configured",
             [$"{TwoFactorOptions.SectionName}:MaxAttemptsPerChallenge"] = "3",
             [$"{TwoFactorOptions.SectionName}:MaxPendingChallengesPerUser"] = "7"

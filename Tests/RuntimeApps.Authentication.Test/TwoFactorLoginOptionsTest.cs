@@ -27,7 +27,7 @@ public class TwoFactorLoginOptionsTest {
 
     [Fact]
     public void NewOptions_BindFromConfiguration() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             ["NoEnrolledMethodBehavior"] = "AllowSignIn"
         }).Build();
         var options = new TwoFactorOptions { Issuer = "Acme" };
@@ -59,7 +59,7 @@ public class TwoFactorLoginOptionsTest {
 
     [Fact]
     public void ExternalLoginPolicy_BindsFromConfiguration() {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> {
             ["ExternalLoginPolicy"] = "TrustProvider"
         }).Build();
         var options = new TwoFactorOptions { Issuer = "Acme" };
