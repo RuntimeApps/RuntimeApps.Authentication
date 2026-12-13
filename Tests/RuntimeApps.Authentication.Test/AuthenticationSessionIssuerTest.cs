@@ -33,7 +33,7 @@ public class AuthenticationSessionIssuerTest {
             .ReturnsAsync(new RefreshTokenSession<string> { UserId = "u1", SessionId = Guid.NewGuid(), RefreshToken = "refresh", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
         var issuer = new JwtAuthenticationSessionIssuer<IdentityUser, string>(jwt.Object, refresh.Object);
 
-        var result = await issuer.IssueAsync(user);
+        var result = await issuer.IssueAsync(user, TestContext.Current.CancellationToken);
 
         Assert.Same(expected, result);
         Assert.Equal("refresh", result.RefreshToken);
@@ -85,7 +85,7 @@ public class AuthenticationSessionIssuerTest {
         var issuer = new CookieAuthenticationSessionIssuer<IdentityUser, string>(principalFactory.Object, accessor,
             Options.Create(cookieOptions));
 
-        await issuer.IssueAsync(user);
+        await issuer.IssueAsync(user, TestContext.Current.CancellationToken);
 
         auth.Verify(a => a.SignInAsync(context, "app-cookie", principal,
             It.Is<AuthenticationProperties>(properties => properties.IsPersistent == persistent)), Times.Once);
@@ -107,7 +107,7 @@ public class AuthenticationSessionIssuerTest {
         var issuer = new CookieAuthenticationSessionIssuer<IdentityUser, string>(principalFactory.Object,
             new HttpContextAccessor { HttpContext = context }, Options.Create(new CookieSessionOptions { Scheme = "app-cookie" }), refresh.Object);
 
-        await issuer.IssueAsync(user);
+        await issuer.IssueAsync(user, TestContext.Current.CancellationToken);
 
         auth.Verify(a => a.SignInAsync(context, "app-cookie", It.IsAny<ClaimsPrincipal>(), It.IsAny<AuthenticationProperties>()), Times.Once);
         Assert.Contains("__Host-runtimeapps-refresh=refresh", context.Response.Headers.SetCookie.ToString());
@@ -126,7 +126,7 @@ public class AuthenticationSessionIssuerTest {
         var issuer = new CookieAuthenticationSessionIssuer<IdentityUser, string>(factory.Object,
             new HttpContextAccessor { HttpContext = context }, Options.Create(new CookieSessionOptions { Scheme = "app-cookie" }), refresh.Object);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => issuer.IssueAsync(user));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => issuer.IssueAsync(user, TestContext.Current.CancellationToken));
         auth.Verify(a => a.SignInAsync(It.IsAny<HttpContext>(), It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<AuthenticationProperties>()), Times.Never);
     }
 
@@ -147,7 +147,7 @@ public class AuthenticationSessionIssuerTest {
         var issuer = new CookieAuthenticationSessionIssuer<IdentityUser, string>(factory.Object,
             new HttpContextAccessor { HttpContext = context }, Options.Create(new CookieSessionOptions { Scheme = "app-cookie" }), refresh.Object);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => issuer.IssueAsync(user));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => issuer.IssueAsync(user, TestContext.Current.CancellationToken));
         refresh.Verify(s => s.RevokeAsync("new-refresh", CancellationToken.None), Times.Once);
         Assert.False(context.Response.Headers.ContainsKey("Set-Cookie"));
     }
@@ -172,7 +172,7 @@ public class AuthenticationSessionIssuerTest {
         var issuer = new CookieAuthenticationSessionIssuer<IdentityUser, string>(principalFactory.Object,
             new HttpContextAccessor { HttpContext = context }, Options.Create(options));
 
-        await issuer.IssueAsync(new IdentityUser());
+        await issuer.IssueAsync(new IdentityUser(), TestContext.Current.CancellationToken);
 
         var setCookie = Assert.Single(context.Response.Headers.SetCookie.ToArray());
         Assert.Equal(persistent, setCookie.Contains("expires=", StringComparison.OrdinalIgnoreCase));

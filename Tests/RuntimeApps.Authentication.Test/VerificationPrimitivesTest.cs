@@ -40,7 +40,7 @@ namespace RuntimeApps.Authentication.Test {
                 Destination = "person@example.com"
             };
 
-            var code = await generator.GenerateAsync(context, options);
+            var code = await generator.GenerateAsync(context, options, TestContext.Current.CancellationToken);
 
             Assert.Equal(6, code.Length);
             Assert.All(code, character => Assert.InRange(character, '0', '9'));

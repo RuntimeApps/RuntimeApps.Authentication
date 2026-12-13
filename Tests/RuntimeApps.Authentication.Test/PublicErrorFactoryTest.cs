@@ -22,7 +22,7 @@ public class PublicErrorFactoryTest {
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
         body.Position = 0;
-        var response = await new StreamReader(body, Encoding.UTF8).ReadToEndAsync();
+        var response = await new StreamReader(body, Encoding.UTF8).ReadToEndAsync(TestContext.Current.CancellationToken);
         response.Should().Contain("password").And.Contain("minimum length");
         response.Should().NotContain("Secret policy detail");
     }
@@ -40,7 +40,7 @@ public class PublicErrorFactoryTest {
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         body.Position = 0;
-        var response = await new StreamReader(body, Encoding.UTF8).ReadToEndAsync();
+        var response = await new StreamReader(body, Encoding.UTF8).ReadToEndAsync(TestContext.Current.CancellationToken);
         response.Should().Contain("forbidden");
         response.Should().NotContain("Sensitive internal detail");
     }

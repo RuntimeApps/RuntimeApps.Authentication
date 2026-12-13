@@ -71,7 +71,7 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task UnknownProvider_FailsGenerically() {
-            var result = await CreateService().ResolveLoginAsync("Nope", "token");
+            var result = await CreateService().ResolveLoginAsync("Nope", "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _userManager.Verify(m => m.CreateAsync(It.IsAny<IdentityUser>()), Times.Never);
@@ -82,7 +82,7 @@ namespace RuntimeApps.Authentication.Test {
             _provider.Setup(p => p.ValidateAsync("token", It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ExternalLoginProviderResult<IdentityUser>)null);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _loginManager.Verify(m => m.FindByLoginAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -94,7 +94,7 @@ namespace RuntimeApps.Authentication.Test {
             SetupProvider(TrustedEmail, trusted: true);
             _loginManager.Setup(m => m.FindByLoginAsync(Provider, Subject)).ReturnsAsync(linked);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(linked, result.Data);
@@ -107,7 +107,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task TrustedEmail_CreatesConfirmedAccountAndLinksLogin() {
             var user = SetupProvider(TrustedEmail, trusted: true);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(user, result.Data);
@@ -122,7 +122,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task TrustedEmail_MapperLeftEmailBlank_UsesTrustedEmail() {
             var user = SetupProvider(TrustedEmail, trusted: true, mapped: new IdentityUser());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal(TrustedEmail, user.Email);
@@ -136,7 +136,7 @@ namespace RuntimeApps.Authentication.Test {
             var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = true };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(existing, result.Data);
@@ -169,7 +169,7 @@ namespace RuntimeApps.Authentication.Test {
                 return Task.FromResult(IdentityResult.Success);
             });
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(existing, result.Data);
@@ -184,7 +184,7 @@ namespace RuntimeApps.Authentication.Test {
             var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = true };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
-            Assert.True((await CreateService().ResolveLoginAsync(Provider, "token")).Succeeded);
+            Assert.True((await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken)).Succeeded);
 
             var linked = _events.Events.OfType<ExternalLoginLinked>().Single();
             Assert.Equal(Provider, linked.Provider);
@@ -201,7 +201,7 @@ namespace RuntimeApps.Authentication.Test {
             var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
-            Assert.True((await CreateService().ResolveLoginAsync(Provider, "token")).Succeeded);
+            Assert.True((await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken)).Succeeded);
 
             var linked = _events.Events.OfType<ExternalLoginLinked>().Single();
             Assert.True(linked.LinkedDuringLogin);
@@ -215,7 +215,7 @@ namespace RuntimeApps.Authentication.Test {
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _loginManager.Setup(m => m.AddLoginAsync(existing, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
 
-            await CreateService().ResolveLoginAsync(Provider, "token");
+            await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain(_events.Events, item => item is ExternalLoginLinked);
         }
@@ -226,7 +226,7 @@ namespace RuntimeApps.Authentication.Test {
             var existing = new IdentityUser { Id = "existing", Email = TrustedEmail, EmailConfirmed = false };
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
 
-            var result = await CreateService(withPasswordManager: false).ResolveLoginAsync(Provider, "token");
+            var result = await CreateService(withPasswordManager: false).ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -240,7 +240,7 @@ namespace RuntimeApps.Authentication.Test {
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _passwordManager.Setup(m => m.RemovePasswordAsync(existing)).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -254,7 +254,7 @@ namespace RuntimeApps.Authentication.Test {
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _loginManager.Setup(m => m.AddLoginAsync(existing, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             Assert.False(existing.EmailConfirmed);
@@ -269,7 +269,7 @@ namespace RuntimeApps.Authentication.Test {
             _emailManager.Setup(m => m.FindByEmailAsync(TrustedEmail)).ReturnsAsync(existing);
             _userManager.Setup(m => m.UpdateAsync(existing)).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             Assert.False(existing.EmailConfirmed);
@@ -279,7 +279,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task UntrustedEmail_IsIgnoredForLookupAndNotStored() {
             var user = SetupProvider("victim@example.com", trusted: false);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Same(user, result.Data);
@@ -295,7 +295,7 @@ namespace RuntimeApps.Authentication.Test {
             var victim = new IdentityUser { Id = "victim", Email = "victim@example.com", EmailConfirmed = true };
             _emailManager.Setup(m => m.FindByEmailAsync("victim@example.com")).ReturnsAsync(victim);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotSame(victim, result.Data);
@@ -307,7 +307,7 @@ namespace RuntimeApps.Authentication.Test {
             var user = SetupProvider("someone@example.com", trusted: false,
                 mapped: new IdentityUser { Email = "someone@example.com", UserName = "custom-name" });
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal("custom-name", user.UserName);
@@ -318,7 +318,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task NoEmailAtAll_UsesProviderSubjectUserName() {
             var user = SetupProvider(null, trusted: true, mapped: new IdentityUser());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal("Google_subject-1", user.UserName);
@@ -330,7 +330,7 @@ namespace RuntimeApps.Authentication.Test {
             _requireVerification = true;
             SetupProvider("person@example.com", trusted: false);
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _emailManager.Verify(m => m.FindByEmailAsync(It.IsAny<string>()), Times.Never);
@@ -342,7 +342,7 @@ namespace RuntimeApps.Authentication.Test {
             SetupProvider(TrustedEmail, trusted: true);
             _userManager.Setup(m => m.CreateAsync(It.IsAny<IdentityUser>())).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -354,7 +354,7 @@ namespace RuntimeApps.Authentication.Test {
             var user = SetupProvider(TrustedEmail, trusted: true);
             _loginManager.Setup(m => m.AddLoginAsync(user, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             _userManager.Verify(m => m.DeleteAsync(user), Times.Once);
@@ -366,7 +366,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManager.Setup(m => m.AddLoginAsync(user, _loginInfo)).ReturnsAsync(IdentityResult.Failed());
             _userManager.Setup(m => m.DeleteAsync(user)).ThrowsAsync(new InvalidOperationException("db detail"));
 
-            var result = await CreateService().ResolveLoginAsync(Provider, "token");
+            var result = await CreateService().ResolveLoginAsync(Provider, "token", TestContext.Current.CancellationToken);
 
             AssertGenericFailure(result);
             Assert.DoesNotContain("db detail", result.Errors.Single().Description);

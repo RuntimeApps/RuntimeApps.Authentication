@@ -29,7 +29,7 @@ public class JwtTokenValidationTest {
         SecurityKey key = kind switch { "hmac" => HmacKey("k1"), "rsa" => RsaKey("k1"), _ => EcKey("k1") };
         using var services = Build(o => o.TokenValidationParameters.IssuerSigningKey = key);
 
-        var token = await ProviderFor(services).GenerateTokenAsync(new IdentityUser("alice"));
+        var token = await ProviderFor(services).GenerateTokenAsync(new IdentityUser("alice"), TestContext.Current.CancellationToken);
 
         Assert.True((await AuthenticateAsync(services, token.AuthenticationToken)).Succeeded);
         var header = new JwtSecurityTokenHandler().ReadJwtToken(token.AuthenticationToken).Header;
@@ -116,7 +116,7 @@ public class JwtTokenValidationTest {
             o.TokenValidationParameters.ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha512 };
         });
 
-        var token = await ProviderFor(services).GenerateTokenAsync(new IdentityUser("alice"));
+        var token = await ProviderFor(services).GenerateTokenAsync(new IdentityUser("alice"), TestContext.Current.CancellationToken);
 
         Assert.Equal(SecurityAlgorithms.HmacSha512, new JwtSecurityTokenHandler().ReadJwtToken(token.AuthenticationToken).Header.Alg);
         Assert.True((await AuthenticateAsync(services, token.AuthenticationToken)).Succeeded);
@@ -129,7 +129,7 @@ public class JwtTokenValidationTest {
         using var services = Build(o => o.TokenValidationParameters.IssuerSigningKey = key);
         var stampType = new IdentityOptions().ClaimsIdentity.SecurityStampClaimType;
 
-        var token = await ProviderFor(services, new Claim(stampType, "super-secret-stamp")).GenerateTokenAsync(new IdentityUser("alice"));
+        var token = await ProviderFor(services, new Claim(stampType, "super-secret-stamp")).GenerateTokenAsync(new IdentityUser("alice"), TestContext.Current.CancellationToken);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token.AuthenticationToken);
         Assert.DoesNotContain(jwt.Claims, claim => claim.Type == stampType);
@@ -147,7 +147,7 @@ public class JwtTokenValidationTest {
         });
 
         Assert.True((await AuthenticateAsync(services, Mint(previous, SecurityAlgorithms.HmacSha256))).Succeeded);
-        var issued = await ProviderFor(services).GenerateTokenAsync(new IdentityUser("alice"));
+        var issued = await ProviderFor(services).GenerateTokenAsync(new IdentityUser("alice"), TestContext.Current.CancellationToken);
         Assert.Equal("2026-12", new JwtSecurityTokenHandler().ReadJwtToken(issued.AuthenticationToken).Header.Kid);
         Assert.True((await AuthenticateAsync(services, issued.AuthenticationToken)).Succeeded);
     }

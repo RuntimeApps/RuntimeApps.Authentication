@@ -37,8 +37,8 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
         var code = h.Sender.LastCode;
 
-        var first = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
-        var second = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+        var first = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var second = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(first.Succeeded);
         Assert.True(h.User.EmailConfirmed);
@@ -55,7 +55,7 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
 
         h.Time.Advance(h.VerificationOptions.CodeLifetime + TimeSpan.FromSeconds(1));
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(result.Errors).Code);
         Assert.False(h.User.EmailConfirmed);
@@ -70,14 +70,14 @@ public class VerificationWorkflowServiceTest {
         var code = h.Sender.LastCode;
 
         for(var attempt = 0; attempt < h.VerificationOptions.MaximumFailedAttempts; attempt++) {
-            var wrong = await workflow.VerifyAsync(handle, Different(code), VerificationPurpose.Registration, VerificationChannel.Email);
+            var wrong = await workflow.VerifyAsync(handle, Different(code), VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
             Assert.Equal(VerificationErrorCodes.InvalidCode, Assert.Single(wrong.Errors).Code);
         }
         // The right code no longer helps once the request is locked.
-        var locked = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+        var locked = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(locked.Errors).Code);
-        Assert.Equal(VerificationRequestStatus.Locked, (await h.Store.FindByHandleHashAsync(VerificationHandle.ComputeHash(handle))).Status);
+        Assert.Equal(VerificationRequestStatus.Locked, (await h.Store.FindByHandleHashAsync(VerificationHandle.ComputeHash(handle), TestContext.Current.CancellationToken)).Status);
         Assert.False(h.User.EmailConfirmed);
     }
 
@@ -88,10 +88,10 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
         var code = h.Sender.LastCode;
 
-        var unknown = await workflow.VerifyAsync(VerificationHandle.Create(), code, VerificationPurpose.Registration, VerificationChannel.Email);
-        var otherPurpose = await workflow.VerifyAsync(handle, code, VerificationPurpose.PasswordReset, VerificationChannel.Email);
-        var otherChannel = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Sms);
-        var noCode = await workflow.VerifyAsync(handle, " ", VerificationPurpose.Registration, VerificationChannel.Email);
+        var unknown = await workflow.VerifyAsync(VerificationHandle.Create(), code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var otherPurpose = await workflow.VerifyAsync(handle, code, VerificationPurpose.PasswordReset, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var otherChannel = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Sms, TestContext.Current.CancellationToken);
+        var noCode = await workflow.VerifyAsync(handle, " ", VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(unknown.Errors).Code);
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(otherPurpose.Errors).Code);
@@ -116,7 +116,7 @@ public class VerificationWorkflowServiceTest {
         };
         var outer = h.CreateWorkflow(racingStore);
 
-        var losing = await outer.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+        var losing = await outer.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(competing.Succeeded);
         Assert.False(losing.Succeeded);
@@ -133,7 +133,7 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow();
         await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
 
-        var second = await workflow.StartAsync(h.User, VerificationPurpose.Registration, VerificationChannel.Email, OldEmail);
+        var second = await workflow.StartAsync(h.User, VerificationPurpose.Registration, VerificationChannel.Email, OldEmail, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(second.Succeeded);
         Assert.Equal(VerificationErrorCodes.RateLimited, second.ErrorCode);
@@ -149,12 +149,12 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
         var firstCode = h.Sender.LastCode;
 
-        var tooSoon = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email);
+        var tooSoon = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
         h.Time.Advance(h.VerificationOptions.ResendCooldown + TimeSpan.FromSeconds(1));
-        var resent = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email);
+        var resent = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
         var secondCode = h.Sender.LastCode;
         h.Time.Advance(h.VerificationOptions.ResendCooldown + TimeSpan.FromSeconds(1));
-        var overLimit = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email);
+        var overLimit = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.ResendUnavailable, tooSoon.ErrorCode);
         Assert.True(resent.Succeeded);
@@ -162,10 +162,10 @@ public class VerificationWorkflowServiceTest {
         Assert.Equal(2, h.Sender.Sent.Count);
 
         if(firstCode != secondCode) {
-            var old = await workflow.VerifyAsync(handle, firstCode, VerificationPurpose.Registration, VerificationChannel.Email);
+            var old = await workflow.VerifyAsync(handle, firstCode, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(VerificationErrorCodes.InvalidCode, Assert.Single(old.Errors).Code);
         }
-        var current = await workflow.VerifyAsync(handle, secondCode, VerificationPurpose.Registration, VerificationChannel.Email);
+        var current = await workflow.VerifyAsync(handle, secondCode, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(current.Succeeded);
     }
 
@@ -174,10 +174,10 @@ public class VerificationWorkflowServiceTest {
         await using var h = await Harness.CreateAsync();
         var workflow = h.CreateWorkflow();
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
-        await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email);
+        await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
         h.Time.Advance(h.VerificationOptions.ResendCooldown + TimeSpan.FromSeconds(1));
 
-        var result = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email);
+        var result = await workflow.ResendAsync(handle, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, result.ErrorCode);
         Assert.Single(h.Sender.Sent);
@@ -192,11 +192,11 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
         var code = h.Sender.LastCode;
 
-        var wrong = await workflow.CheckAsync(handle, Different(code), VerificationPurpose.Registration, VerificationChannel.Email);
-        var unknown = await workflow.CheckAsync(VerificationHandle.Create(), code, VerificationPurpose.Registration, VerificationChannel.Email);
-        var first = await workflow.CheckAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
-        var second = await workflow.CheckAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
-        var verified = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+        var wrong = await workflow.CheckAsync(handle, Different(code), VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var unknown = await workflow.CheckAsync(VerificationHandle.Create(), code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var first = await workflow.CheckAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var second = await workflow.CheckAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var verified = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.InvalidCode, Assert.Single(wrong.Errors).Code);
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(unknown.Errors).Code);
@@ -216,9 +216,9 @@ public class VerificationWorkflowServiceTest {
         Assert.Equal(VerificationTokenGeneratorType.Code, h.Sender.Sent.Single().Context.TokenGeneratorType);
 
         h.User.EmailConfirmed = false;
-        var unconfirmed = await workflow.VerifyAsync(handle, code, VerificationPurpose.PasswordReset, VerificationChannel.Email);
+        var unconfirmed = await workflow.VerifyAsync(handle, code, VerificationPurpose.PasswordReset, VerificationChannel.Email, TestContext.Current.CancellationToken);
         h.User.EmailConfirmed = true;
-        var confirmed = await workflow.VerifyAsync(handle, code, VerificationPurpose.PasswordReset, VerificationChannel.Email);
+        var confirmed = await workflow.VerifyAsync(handle, code, VerificationPurpose.PasswordReset, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(unconfirmed.Errors).Code);
         Assert.True(confirmed.Succeeded);
@@ -231,7 +231,7 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow();
         var handle = await h.StartAsync(workflow, VerificationPurpose.PhoneChange, "+48123456789", VerificationChannel.Sms);
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.PhoneChange, VerificationChannel.Sms);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.PhoneChange, VerificationChannel.Sms, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         h.UserManager.Verify(manager => manager.UpdateAsync(h.User), Times.Once);
@@ -249,7 +249,7 @@ public class VerificationWorkflowServiceTest {
         h.User.EmailConfirmed = false;
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(h.User.EmailConfirmed);
@@ -264,7 +264,7 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow();
 
         var handle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, NewEmail);
-        var wrong = await workflow.VerifyAsync(handle, Different(h.Sender.LastCode), VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var wrong = await workflow.VerifyAsync(handle, Different(h.Sender.LastCode), VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(NewEmail, h.Sender.Sent.Single().Context.Destination);
         Assert.False(wrong.Succeeded);
@@ -280,8 +280,8 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, NewEmail);
         var code = h.Sender.LastCode;
 
-        var first = await workflow.VerifyAsync(handle, code, VerificationPurpose.EmailChange, VerificationChannel.Email);
-        var replay = await workflow.VerifyAsync(handle, code, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var first = await workflow.VerifyAsync(handle, code, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var replay = await workflow.VerifyAsync(handle, code, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(first.Succeeded);
         Assert.Equal(NewEmail, h.User.Email);
@@ -298,7 +298,7 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow();
         var handle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, NewEmail);
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(NewEmail, h.User.Email);
@@ -312,7 +312,7 @@ public class VerificationWorkflowServiceTest {
         var handle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, NewEmail);
         h.EmailManager.Setup(manager => manager.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser { Id = 2, Email = NewEmail });
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(result.Errors).Code);
         Assert.Equal(OldEmail, h.User.Email);
@@ -329,7 +329,7 @@ public class VerificationWorkflowServiceTest {
             .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "DuplicateEmail" }));
         h.User.EmailConfirmed = false;
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(result.Errors).Code);
         Assert.Equal(OldEmail, h.User.Email);
@@ -345,7 +345,7 @@ public class VerificationWorkflowServiceTest {
         h.EmailManager.Setup(manager => manager.ChangeEmailAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "InvalidEmail" }));
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultCode.BadRequest, result.Code);
         Assert.Equal("InvalidEmail", Assert.Single(result.Errors).Code);
@@ -357,7 +357,7 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow();
         var handle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, "OLD@example.com");
 
-        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(result.Errors).Code);
         h.EmailManager.Verify(manager => manager.ChangeEmailAsync(It.IsAny<TestUser>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -372,8 +372,8 @@ public class VerificationWorkflowServiceTest {
         var secondHandle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, "second@example.com");
         var secondCode = h.Sender.LastCode;
 
-        var superseded = await workflow.VerifyAsync(firstHandle, firstCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
-        var current = await workflow.VerifyAsync(secondHandle, secondCode, VerificationPurpose.EmailChange, VerificationChannel.Email);
+        var superseded = await workflow.VerifyAsync(firstHandle, firstCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
+        var current = await workflow.VerifyAsync(secondHandle, secondCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.Unavailable, Assert.Single(superseded.Errors).Code);
         Assert.True(current.Succeeded);
@@ -390,7 +390,7 @@ public class VerificationWorkflowServiceTest {
         var code = h.Sender.LastCode;
         await h.StartAsync(workflow, VerificationPurpose.Registration, "other@example.com");
 
-        var result = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
     }
@@ -461,7 +461,7 @@ public class VerificationWorkflowServiceTest {
 
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
         var code = h.Sender.LastCode;
-        var verified = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email);
+        var verified = await workflow.VerifyAsync(handle, code, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(verified.Succeeded);
         var started = Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationStarted>(events.Events[0]);
@@ -488,7 +488,7 @@ public class VerificationWorkflowServiceTest {
         // Not all zeros: an empty event id serializes as zeros and would match by accident.
         var wrongCode = realCode == "135790" ? "246801" : "135790";
 
-        var result = await workflow.VerifyAsync(handle, wrongCode, VerificationPurpose.Registration, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync(handle, wrongCode, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationErrorCodes.InvalidCode, Assert.Single(result.Errors).Code);
         var failed = Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationFailed>(events.Events[^1]);
@@ -504,7 +504,7 @@ public class VerificationWorkflowServiceTest {
         var events = new RecordingEventPublisher();
         var workflow = h.CreateWorkflow(events: events);
 
-        var result = await workflow.VerifyAsync("no-such-handle-VALUE", "123456", VerificationPurpose.Registration, VerificationChannel.Email);
+        var result = await workflow.VerifyAsync("no-such-handle-VALUE", "123456", VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.False(result.Succeeded);
         var failed = events.Only<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationFailed>();
@@ -520,7 +520,7 @@ public class VerificationWorkflowServiceTest {
         var workflow = h.CreateWorkflow(events: events);
         var handle = await h.StartAsync(workflow, VerificationPurpose.Registration, OldEmail);
 
-        var checkedResult = await workflow.CheckAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email);
+        var checkedResult = await workflow.CheckAsync(handle, h.Sender.LastCode, VerificationPurpose.Registration, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
         Assert.True(checkedResult.Succeeded);
         Assert.IsType<RuntimeApps.Authentication.Features.AuthenticationEvents.Models.VerificationStarted>(Assert.Single(events.Events));

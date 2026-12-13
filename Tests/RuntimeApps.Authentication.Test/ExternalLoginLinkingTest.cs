@@ -74,7 +74,7 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(Microsoft, null)]
         [InlineData(Microsoft, " ")]
         public async Task Link_MissingProviderOrToken_IsBadRequest(string provider, string token) {
-            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel { Provider = provider, Token = token, CurrentPassword = "correct" });
+            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel { Provider = provider, Token = token, CurrentPassword = "correct" }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "InvalidExternalLogin");
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -84,7 +84,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Link_WithoutReauthentication_IsForbidden() {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
 
-            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel { Provider = Microsoft, Token = "new-token" });
+            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel { Provider = Microsoft, Token = "new-token" }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
             _microsoft.Verify(p => p.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -96,7 +96,7 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
             PasswordIs("wrong", correct: false);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword(password: "wrong"));
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(password: "wrong"), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
             _signInManager.Verify(m => m.CheckPasswordSignInAsync(_user, "wrong", true), Times.Once);
@@ -108,7 +108,7 @@ namespace RuntimeApps.Authentication.Test {
             _passwordManager.Setup(m => m.HasPasswordAsync(_user)).ReturnsAsync(false);
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
             _signInManager.Verify(m => m.CheckPasswordSignInAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
@@ -120,7 +120,7 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
             PasswordIs("correct", correct: true);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             _loginManager.Verify(m => m.AddLoginAsync(_user, It.Is<UserLoginInfo>(l =>
@@ -132,7 +132,7 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid", email: "different@other.example");
             PasswordIs("correct", correct: true);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal("owner@example.com", _user.Email);
@@ -148,7 +148,7 @@ namespace RuntimeApps.Authentication.Test {
 
             var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
                 Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "fresh-google"
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             _signInManager.Verify(m => m.CheckPasswordSignInAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
@@ -162,7 +162,7 @@ namespace RuntimeApps.Authentication.Test {
 
             var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
                 Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "someone-else"
-            });
+            }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -175,7 +175,7 @@ namespace RuntimeApps.Authentication.Test {
 
             var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
                 Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "fresh-google"
-            });
+            }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
         }
@@ -187,10 +187,10 @@ namespace RuntimeApps.Authentication.Test {
 
             var invalidToken = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
                 Provider = Microsoft, Token = "new-token", ReauthenticationProvider = Google, ReauthenticationToken = "bad"
-            });
+            }, TestContext.Current.CancellationToken);
             var unknownProvider = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
                 Provider = Microsoft, Token = "new-token", ReauthenticationProvider = "Nope", ReauthenticationToken = "x"
-            });
+            }, TestContext.Current.CancellationToken);
 
             AssertFailure(invalidToken, ResultCode.Forbidden, "ReauthenticationRequired");
             AssertFailure(unknownProvider, ResultCode.Forbidden, "ReauthenticationRequired");
@@ -200,7 +200,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Link_UnknownProvider_IsGenericBadRequest() {
             PasswordIs("correct", correct: true);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword(provider: "Nope"));
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(provider: "Nope"), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalAuthenticationFailed");
         }
@@ -210,7 +210,7 @@ namespace RuntimeApps.Authentication.Test {
             PasswordIs("correct", correct: true);
             _microsoft.Setup(p => p.ValidateAsync("new-token", It.IsAny<CancellationToken>())).ReturnsAsync((ExternalLoginProviderResult<IdentityUser>)null);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalAuthenticationFailed");
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -222,7 +222,7 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:second");
             PasswordIs("correct", correct: true);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "ExternalLoginConflict");
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -235,7 +235,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManager.Setup(m => m.AddLoginAsync(_user, It.IsAny<UserLoginInfo>()))
                 .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "LoginAlreadyAssociated" }));
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "ExternalLoginConflict");
         }
@@ -247,7 +247,7 @@ namespace RuntimeApps.Authentication.Test {
             _loginManager.Setup(m => m.AddLoginAsync(_user, It.IsAny<UserLoginInfo>()))
                 .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "Db", Description = "private db detail" }));
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalAuthenticationFailed");
             Assert.DoesNotContain("private db detail", result.Errors.Single().Description);
@@ -268,7 +268,7 @@ namespace RuntimeApps.Authentication.Test {
                     };
             });
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword());
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "ExternalLoginConflict");
             _loginManager.Verify(m => m.RemoveLoginAsync(_user, Microsoft, "tenant:oid"), Times.Once);
@@ -293,7 +293,7 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token-VALUE", Microsoft, "tenant:oid-VALUE");
             PasswordIs("correct-VALUE", correct: true);
 
-            var result = await CreateService().LinkAsync(_user, LinkWithPassword(token: "new-token-VALUE", password: "correct-VALUE"));
+            var result = await CreateService().LinkAsync(_user, LinkWithPassword(token: "new-token-VALUE", password: "correct-VALUE"), TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             var published = _events.Only<ExternalLoginLinked>();
@@ -312,7 +312,7 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
             PasswordIs("wrong", correct: false);
 
-            await CreateService().LinkAsync(_user, LinkWithPassword(password: "wrong"));
+            await CreateService().LinkAsync(_user, LinkWithPassword(password: "wrong"), TestContext.Current.CancellationToken);
 
             Assert.Empty(_events.Events);
         }
@@ -325,7 +325,7 @@ namespace RuntimeApps.Authentication.Test {
                 return Task.FromResult(IdentityResult.Success);
             });
 
-            Assert.True((await CreateService().UnlinkAsync(_user, "google")).Succeeded);
+            Assert.True((await CreateService().UnlinkAsync(_user, "google", TestContext.Current.CancellationToken)).Succeeded);
 
             var published = _events.Only<ExternalLoginUnlinked>();
             Assert.Equal(Google, published.Provider);
@@ -338,14 +338,14 @@ namespace RuntimeApps.Authentication.Test {
             _passwordManager.Setup(m => m.HasPasswordAsync(_user)).ReturnsAsync(false);
             _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
 
-            await CreateService().UnlinkAsync(_user, Google);
+            await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             Assert.Empty(_events.Events);
         }
 
         [Fact]
         public async Task Unlink_BlankProvider_IsBadRequest() {
-            var result = await CreateService().UnlinkAsync(_user, " ");
+            var result = await CreateService().UnlinkAsync(_user, " ", TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "InvalidExternalLogin");
         }
@@ -354,7 +354,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Unlink_ProviderNotLinked_IsBadRequest() {
             _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
 
-            var result = await CreateService().UnlinkAsync(_user, Microsoft);
+            var result = await CreateService().UnlinkAsync(_user, Microsoft, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalLoginNotLinked");
             _loginManager.Verify(m => m.RemoveLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -365,7 +365,7 @@ namespace RuntimeApps.Authentication.Test {
             _logins.Add(new UserLoginInfo(Google, "a", Google));
             _logins.Add(new UserLoginInfo(Google, "b", Google));
 
-            var result = await CreateService().UnlinkAsync(_user, Google);
+            var result = await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "ExternalLoginAmbiguous");
             _loginManager.Verify(m => m.RemoveLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -379,7 +379,7 @@ namespace RuntimeApps.Authentication.Test {
                 return Task.FromResult(IdentityResult.Success);
             });
 
-            var result = await CreateService().UnlinkAsync(_user, "google");
+            var result = await CreateService().UnlinkAsync(_user, "google", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             _loginManager.Verify(m => m.RemoveLoginAsync(_user, Google, "google-sub"), Times.Once);
@@ -396,7 +396,7 @@ namespace RuntimeApps.Authentication.Test {
                 return Task.FromResult(IdentityResult.Success);
             });
 
-            var result = await CreateService().UnlinkAsync(_user, Google);
+            var result = await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
         }
@@ -406,7 +406,7 @@ namespace RuntimeApps.Authentication.Test {
             _passwordManager.Setup(m => m.HasPasswordAsync(_user)).ReturnsAsync(false);
             _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
 
-            var result = await CreateService().UnlinkAsync(_user, Google);
+            var result = await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
             _loginManager.Verify(m => m.RemoveLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -419,7 +419,7 @@ namespace RuntimeApps.Authentication.Test {
             _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
             _logins.Add(new UserLoginInfo("RETIRED", "old", "RETIRED"));
 
-            var result = await CreateService().UnlinkAsync(_user, Google);
+            var result = await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
         }
@@ -428,7 +428,7 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Unlink_CustomPasswordManagerWithoutHasPassword_FailsClosed() {
             _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
 
-            var result = await CreateService(new LegacyPasswordManager()).UnlinkAsync(_user, Google);
+            var result = await CreateService(new LegacyPasswordManager()).UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
         }
@@ -438,7 +438,7 @@ namespace RuntimeApps.Authentication.Test {
             _logins.Add(new UserLoginInfo(Google, "google-sub", Google));
             _loginManager.Setup(m => m.RemoveLoginAsync(_user, Google, "google-sub")).ReturnsAsync(IdentityResult.Failed());
 
-            var result = await CreateService().UnlinkAsync(_user, Google);
+            var result = await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "ExternalLoginNotUnlinked");
             _refreshTokens.Verify(s => s.RevokeAllSessionsAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -457,7 +457,7 @@ namespace RuntimeApps.Authentication.Test {
                 return Task.FromResult(IdentityResult.Success);
             });
 
-            var result = await CreateService().UnlinkAsync(_user, Google);
+            var result = await CreateService().UnlinkAsync(_user, Google, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Conflict, "LastAuthenticationMethod");
             _loginManager.Verify(m => m.AddLoginAsync(_user, It.Is<UserLoginInfo>(l => l.LoginProvider == Google && l.ProviderKey == "google-sub")), Times.Once);
@@ -471,7 +471,7 @@ namespace RuntimeApps.Authentication.Test {
             _logins.Add(new UserLoginInfo(Google, "secret-subject", Google));
             _logins.Add(new UserLoginInfo(Microsoft, "tenant:oid", Microsoft));
 
-            var logins = await CreateService().ListLoginsAsync(_user);
+            var logins = await CreateService().ListLoginsAsync(_user, TestContext.Current.CancellationToken);
 
             Assert.Equal(new[] { Google, Microsoft }, logins.Select(l => l.Provider));
             Assert.Equal(new[] { nameof(ExternalLoginSummary.Provider) },
@@ -480,7 +480,7 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task List_NoLogins_ReturnsEmpty() {
-            Assert.Empty(await CreateService().ListLoginsAsync(_user));
+            Assert.Empty(await CreateService().ListLoginsAsync(_user, TestContext.Current.CancellationToken));
         }
 
         // ---------- Compatibility ----------

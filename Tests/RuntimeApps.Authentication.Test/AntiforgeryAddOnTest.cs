@@ -30,7 +30,7 @@ public sealed class AntiforgeryAddOnTest {
         var session = await SignInAsync(client, "alice");
         var (token, cookies) = await GetTokenAsync(client, session);
 
-        var response = await client.SendAsync(Post("/change", cookies, OwnOrigin, token));
+        var response = await client.SendAsync(Post("/change", cookies, OwnOrigin, token), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
@@ -42,10 +42,10 @@ public sealed class AntiforgeryAddOnTest {
         var session = await SignInAsync(client, "alice");
         var (_, cookies) = await GetTokenAsync(client, session);
 
-        var response = await client.SendAsync(Post("/change", cookies, OwnOrigin, null));
+        var response = await client.SendAsync(Post("/change", cookies, OwnOrigin, null), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("invalid_antiforgery_token", problem.RootElement.GetProperty("code").GetString());
     }
 
@@ -56,7 +56,7 @@ public sealed class AntiforgeryAddOnTest {
         var session = await SignInAsync(client, "alice");
         var (token, cookies) = await GetTokenAsync(client, session);
 
-        var response = await client.SendAsync(Post("/change", cookies, "https://evil.example", token));
+        var response = await client.SendAsync(Post("/change", cookies, "https://evil.example", token), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -71,7 +71,7 @@ public sealed class AntiforgeryAddOnTest {
 
         // Bob's session cookie combined with Alice's antiforgery cookie and token.
         var antiforgeryCookie = aliceCookies.Split("; ").Single(c => c.StartsWith(".AspNetCore.Antiforgery", StringComparison.Ordinal));
-        var response = await client.SendAsync(Post("/change", bobSession + "; " + antiforgeryCookie, OwnOrigin, aliceToken));
+        var response = await client.SendAsync(Post("/change", bobSession + "; " + antiforgeryCookie, OwnOrigin, aliceToken), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -95,9 +95,9 @@ public sealed class AntiforgeryAddOnTest {
     private static async Task<(string Token, string Cookies)> GetTokenAsync(HttpClient client, string session) {
         var request = new HttpRequestMessage(HttpMethod.Get, "/csrf");
         request.Headers.Add("Cookie", session);
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var token = body.RootElement.GetProperty("token").GetString();
         var cookies = string.Join("; ", new[] { session }.Concat(response.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0])));
         return (token, cookies);

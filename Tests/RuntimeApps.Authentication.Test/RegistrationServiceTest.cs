@@ -44,7 +44,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Success("opaque-handle", expiresAt));
 
             var service = CreateService(userManager, emailManager, workflow, account);
-            var result = await service.RegisterAsync(user, "StrongPassword!1");
+            var result = await service.RegisterAsync(user, "StrongPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal("opaque-handle", result.Data.VerificationHandle);
@@ -68,7 +68,7 @@ namespace RuntimeApps.Authentication.Test {
                     user.Email, null, null, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
 
-            var result = await CreateService(userManager, emailManager, workflow, account).RegisterAsync(user, "StrongPassword!1");
+            var result = await CreateService(userManager, emailManager, workflow, account).RegisterAsync(user, "StrongPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotEqual("real-handle", result.Data.VerificationHandle);
@@ -103,7 +103,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(IdentityResult.Success);
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(requested, "OwnerPassword!1");
+                .RegisterAsync(requested, "OwnerPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal("new-handle", result.Data.VerificationHandle);
@@ -133,8 +133,8 @@ namespace RuntimeApps.Authentication.Test {
             userManager.Setup(manager => manager.UpdateAsync(pending)).ReturnsAsync(IdentityResult.Success);
             var service = CreateService(userManager, emailManager, workflow, account);
 
-            await service.RegisterAsync(new IdentityUser { Email = pending.Email }, "AttackerPassword!1");
-            await service.RegisterAsync(new IdentityUser { Email = pending.Email }, "OwnerPassword!1");
+            await service.RegisterAsync(new IdentityUser { Email = pending.Email }, "AttackerPassword!1", TestContext.Current.CancellationToken);
+            await service.RegisterAsync(new IdentityUser { Email = pending.Email }, "OwnerPassword!1", TestContext.Current.CancellationToken);
 
             var hasher = new PasswordHasher<IdentityUser>();
             Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(pending, pending.PasswordHash, "OwnerPassword!1"));
@@ -156,7 +156,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure", Description = "internal" }));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1");
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotEqual("real-handle", result.Data.VerificationHandle);
@@ -177,7 +177,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1");
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1", TestContext.Current.CancellationToken);
 
             Assert.NotEqual("real-handle", result.Data.VerificationHandle);
         }
@@ -199,7 +199,7 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns(() => { names.Add(existing.UserName); return Task.FromResult(IdentityResult.Success); });
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "taken-name" }, "OwnerPassword!1");
+                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "taken-name" }, "OwnerPassword!1", TestContext.Current.CancellationToken);
 
             Assert.Equal("real-handle", result.Data.VerificationHandle);
             Assert.Equal(["taken-name", "old-name"], names);
@@ -222,7 +222,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email }, "AttackerPassword!1");
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "AttackerPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotEqual("real-handle", result.Data.VerificationHandle);
@@ -241,7 +241,7 @@ namespace RuntimeApps.Authentication.Test {
 
             var result = await CreateService(userManager, emailManager, workflow, account, RejectingValidator(),
                     new VerificationOptions { ValidatePasswordBeforeAccountLookup = false })
-                .RegisterAsync(new IdentityUser { Email = existing.Email }, "a");
+                .RegisterAsync(new IdentityUser { Email = existing.Email }, "a", TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             Assert.Equal(ResultCode.BadRequest, result.Code);
@@ -261,7 +261,7 @@ namespace RuntimeApps.Authentication.Test {
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
 
             var service = CreateService(userManager, emailManager, workflow, account);
-            var result = await service.RegisterAsync(new IdentityUser { Email = existing.Email }, "Password!");
+            var result = await service.RegisterAsync(new IdentityUser { Email = existing.Email }, "Password!", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.False(string.IsNullOrWhiteSpace(result.Data.VerificationHandle));
@@ -284,7 +284,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Failure("VerificationRateLimited", "Internal limit detail"));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "replacement-name" }, "ReplacementPassword!1");
+                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "replacement-name" }, "ReplacementPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotNull(result.Data);
@@ -314,7 +314,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(VerificationOperationResult.Failure("VerificationStoreUnavailable", "Database unavailable"));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(user, "StrongPassword!1");
+                .RegisterAsync(user, "StrongPassword!1", TestContext.Current.CancellationToken);
 
             Assert.False(result.Succeeded);
             Assert.Equal(ResultCode.BadRequest, result.Code);
@@ -335,7 +335,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = code, Description = "Sensitive identity detail" }));
 
             var service = CreateService(userManager, emailManager, workflow, account);
-            var result = await service.RegisterAsync(user, "StrongPassword!1");
+            var result = await service.RegisterAsync(user, "StrongPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotNull(result.Data);
@@ -366,7 +366,7 @@ namespace RuntimeApps.Authentication.Test {
                 .ThrowsAsync(new InvalidOperationException("SMTP down for owner@example.com"));
 
             var result = await CreateService(userManager, emailManager, workflow, account, logger: logger.Object)
-                .RegisterAsync(user, "StrongPassword!1");
+                .RegisterAsync(user, "StrongPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.Equal(GenericRegistrationMessage, result.Data.Message);
@@ -439,7 +439,7 @@ namespace RuntimeApps.Authentication.Test {
 
             var results = new List<Shared.Models.Result<RegistrationVerificationResponse>>();
             foreach(var email in new[] { "confirmed@example.com", "pending@example.com", "unknown@example.com" })
-                results.Add(await service.RegisterAsync(new IdentityUser { Email = email }, "a"));
+                results.Add(await service.RegisterAsync(new IdentityUser { Email = email }, "a", TestContext.Current.CancellationToken));
 
             foreach(var result in results) {
                 Assert.False(result.Succeeded);
@@ -467,7 +467,7 @@ namespace RuntimeApps.Authentication.Test {
             var candidate = new IdentityUser { Email = "confirmed@example.com" };
 
             var result = await CreateService(userManager, emailManager, workflow, account, validator.Object)
-                .RegisterAsync(candidate, "StrongPassword!1");
+                .RegisterAsync(candidate, "StrongPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             validator.Verify(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(),
@@ -486,7 +486,7 @@ namespace RuntimeApps.Authentication.Test {
             var service = CreateService(userManager, emailManager, workflow, account, validator,
                 new VerificationOptions { ValidatePasswordBeforeAccountLookup = false });
 
-            var result = await service.RegisterAsync(new IdentityUser { Email = "confirmed@example.com" }, "a");
+            var result = await service.RegisterAsync(new IdentityUser { Email = "confirmed@example.com" }, "a", TestContext.Current.CancellationToken);
 
             // A registered email is accepted without looking at the password: this is the difference an attacker can observe.
             Assert.True(result.Succeeded);

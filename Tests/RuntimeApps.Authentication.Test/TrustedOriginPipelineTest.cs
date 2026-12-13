@@ -30,7 +30,7 @@ public sealed class TrustedOriginPipelineTest {
         await using var app = await StartAsync();
         var client = app.GetTestClient();
 
-        var response = await client.PostAsync("/login", null);
+        var response = await client.PostAsync("/login", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var setCookie = Assert.Single(response.Headers.GetValues("Set-Cookie")).ToLowerInvariant();
@@ -50,7 +50,7 @@ public sealed class TrustedOriginPipelineTest {
         var client = app.GetTestClient();
         var cookie = await SignInAsync(client);
 
-        var response = await client.SendAsync(Post("/change", cookie, origin));
+        var response = await client.SendAsync(Post("/change", cookie, origin), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
@@ -61,10 +61,10 @@ public sealed class TrustedOriginPipelineTest {
         var client = app.GetTestClient();
         var cookie = await SignInAsync(client);
 
-        var response = await client.SendAsync(Post("/change", cookie, EvilOrigin));
+        var response = await client.SendAsync(Post("/change", cookie, EvilOrigin), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal("forbidden_origin", problem.RootElement.GetProperty("code").GetString());
     }
 
@@ -74,7 +74,7 @@ public sealed class TrustedOriginPipelineTest {
         var client = app.GetTestClient();
         var cookie = await SignInAsync(client);
 
-        var response = await client.SendAsync(Post("/change", cookie, null));
+        var response = await client.SendAsync(Post("/change", cookie, null), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -85,8 +85,8 @@ public sealed class TrustedOriginPipelineTest {
         var client = app.GetTestClient();
         var cookie = await SignInAsync(client);
 
-        var rejected = await client.SendAsync(Post("/group/change", cookie, EvilOrigin));
-        var allowed = await client.SendAsync(Post("/group/change", cookie, OwnOrigin));
+        var rejected = await client.SendAsync(Post("/group/change", cookie, EvilOrigin), TestContext.Current.CancellationToken);
+        var allowed = await client.SendAsync(Post("/group/change", cookie, OwnOrigin), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
@@ -101,7 +101,7 @@ public sealed class TrustedOriginPipelineTest {
         request.Headers.Add("Cookie", cookie);
         request.Headers.Add("Origin", EvilOrigin);
 
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -112,7 +112,7 @@ public sealed class TrustedOriginPipelineTest {
         var client = app.GetTestClient();
         var cookie = await SignInAsync(client);
 
-        var response = await client.SendAsync(Post("/change", cookie, EvilOrigin));
+        var response = await client.SendAsync(Post("/change", cookie, EvilOrigin), TestContext.Current.CancellationToken);
 
         // CORS told the browser that this origin may read the response with credentials ...
         Assert.Equal(EvilOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));

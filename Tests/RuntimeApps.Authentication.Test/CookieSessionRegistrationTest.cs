@@ -161,11 +161,11 @@ public sealed class CookieSessionRegistrationTest {
             return Results.NoContent();
         });
         app.MapGet("/me", () => Results.Ok()).RequireAuthorization();
-        await app.StartAsync();
+        await app.StartAsync(TestContext.Current.CancellationToken);
         var client = app.GetTestClient();
 
-        var anonymous = await client.GetAsync("/me");
-        var login = await client.PostAsync("/login", null);
+        var anonymous = await client.GetAsync("/me", TestContext.Current.CancellationToken);
+        var login = await client.PostAsync("/login", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         var setCookie = Assert.Single(login.Headers.GetValues("Set-Cookie")).ToLowerInvariant();
