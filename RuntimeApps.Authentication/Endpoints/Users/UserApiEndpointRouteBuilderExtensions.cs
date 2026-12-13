@@ -98,7 +98,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                         return result.CreatePublicError();
 
                     return TypedResults.Ok(mapper.ToDto(user));
-                }).Produces<TUserDto>(StatusCodes.Status200OK)
+                }).WithTags("Administrator APIs").WithSummary("Create a confirmed user").Produces<TUserDto>(StatusCodes.Status200OK)
                   .ProducesValidationProblem(StatusCodes.Status400BadRequest)
                   .Produces(StatusCodes.Status401Unauthorized)
                   .Produces(StatusCodes.Status403Forbidden);
@@ -119,7 +119,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var user = await userManager.FindByIdAsync(userId);
                 cancellationToken.ThrowIfCancellationRequested();
                 return user != default ? TypedResults.Ok(mapper.ToDto(user)) : TypedResults.NotFound();
-            }).Produces<TUserDto>(StatusCodes.Status200OK)
+            }).WithTags("Users").WithSummary("Get a user by id").Produces<TUserDto>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
@@ -138,7 +138,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var user = await userManager.FindByNameAsync(userName);
                 cancellationToken.ThrowIfCancellationRequested();
                 return user != default ? TypedResults.Ok(mapper.ToDto(user)) : TypedResults.NotFound();
-            }).Produces<TUserDto>(StatusCodes.Status200OK)
+            }).WithTags("Users").WithSummary("Find a user by user name").Produces<TUserDto>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;

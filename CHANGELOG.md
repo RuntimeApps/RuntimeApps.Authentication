@@ -32,6 +32,7 @@ This release is a large step and contains breaking changes. Read [Upgrading](doc
 
 ### Changed
 
+- The user, role and claim endpoints have Swagger tags and summaries.
 - **Breaking:** types moved to new namespaces. See the mapping in [Upgrading](docs/upgrading.md#namespace-changes).
 - **Breaking:** the endpoint registration methods changed: `MapLoginApi` is now part of `MapAuthenticationApi`, `MapRegisterApi` became `MapRegistrationApi`, and `MapAccountApi` became `MapAccountManagementApi`. See [Upgrading](docs/upgrading.md#endpoint-registration).
 - **Breaking:** `IUserManager<TUser>` keeps only the user lifecycle methods; the others moved to focused interfaces. See [Upgrading](docs/upgrading.md#manager-interfaces).

@@ -62,12 +62,12 @@ namespace RuntimeApps.Authentication.Test {
                 "POST register/resend | Verification_ResendRegistration | Verification | anon | - | auth-register-resend | 202,400,429"
             ],
             ["admin-user"] = [
-                "POST admin/users | - | - | role:Administrator | origin | - | 200,400,401,403",
+                "POST admin/users | - | Administrator APIs | role:Administrator | origin | - | 200,400,401,403",
                 "DELETE admin/users/{userId}/two-factor | AdminUserTwoFactor_Reset | Administrator APIs | role:Administrator | origin | - | 204,401,403,404",
                 "DELETE admin/users/{userId}/sessions | AdminUserSessions_Revoke | Administrator APIs | role:Administrator | origin | - | 204,401,403,404"
             ],
             ["admin-user-create-only"] = [
-                "POST admin/users | - | - | role:Administrator | origin | - | 200,400,401,403"
+                "POST admin/users | - | Administrator APIs | role:Administrator | origin | - | 200,400,401,403"
             ],
             ["account"] = [
                 "GET / | AccountManagement_Get | Account management | user | - | - | 200,401,403",
@@ -112,43 +112,43 @@ namespace RuntimeApps.Authentication.Test {
                 "DELETE admin/users/{userId}/two-factor | AdminUserTwoFactor_Reset | Administrator APIs | role:Administrator | origin | - | 204,401,403,404"
             ],
             ["user-get"] = [
-                "GET {userId} | - | - | role:Administrator | - | - | 200,404",
-                "GET / | - | - | role:Administrator | - | - | 200,404"
+                "GET {userId} | - | Users | role:Administrator | - | - | 200,404",
+                "GET / | - | Users | role:Administrator | - | - | 200,404"
             ],
             ["user-claim-get"] = [
-                "GET {userId}/claim | - | - | role:Administrator | - | - | 200,404"
+                "GET {userId}/claim | - | User claims | role:Administrator | - | - | 200,404"
             ],
             ["user-claim-manage"] = [
-                "POST {userId}/claim | - | - | role:Administrator | origin | - | 200,400,404",
-                "DELETE {userId}/claim | - | - | role:Administrator | origin | - | 200,400,404",
-                "POST {userId}/claim/bulk | - | - | role:Administrator | origin | - | 200,400,404",
-                "DELETE {userId}/claim/bulk | - | - | role:Administrator | origin | - | 200,400,404"
+                "POST {userId}/claim | - | User claims | role:Administrator | origin | - | 200,400,404",
+                "DELETE {userId}/claim | - | User claims | role:Administrator | origin | - | 200,400,404",
+                "POST {userId}/claim/bulk | - | User claims | role:Administrator | origin | - | 200,400,404",
+                "DELETE {userId}/claim/bulk | - | User claims | role:Administrator | origin | - | 200,400,404"
             ],
             ["user-role-get"] = [
-                "GET {userId}/Role | - | - | role:Administrator | - | - | 200,404"
+                "GET {userId}/Role | - | User roles | role:Administrator | - | - | 200,404"
             ],
             ["user-role-manage"] = [
-                "POST {userId}/Role | - | - | role:Administrator | origin | - | 200,400,404",
-                "DELETE {userId}/Role | - | - | role:Administrator | origin | - | 200,400,404",
-                "POST {userId}/Role/{roleName} | - | - | role:Administrator | origin | - | 200,400,404",
-                "DELETE {userId}/Role/{roleName} | - | - | role:Administrator | origin | - | 200,400,404"
+                "POST {userId}/Role | - | User roles | role:Administrator | origin | - | 200,400,404",
+                "DELETE {userId}/Role | - | User roles | role:Administrator | origin | - | 200,400,404",
+                "POST {userId}/Role/{roleName} | - | User roles | role:Administrator | origin | - | 200,400,404",
+                "DELETE {userId}/Role/{roleName} | - | User roles | role:Administrator | origin | - | 200,400,404"
             ],
             ["role-get"] = [
-                "GET {roleId} | - | - | role:Administrator | - | - | 200,404",
-                "GET name/{roleName} | - | - | role:Administrator | - | - | 200,404",
-                "GET / | - | - | role:Administrator | - | - | 200"
+                "GET {roleId} | - | Roles | role:Administrator | - | - | 200,404",
+                "GET name/{roleName} | - | Roles | role:Administrator | - | - | 200,404",
+                "GET / | - | Roles | role:Administrator | - | - | 200"
             ],
             ["role-manage"] = [
-                "POST / | - | - | role:Administrator | origin | - | 200,400",
-                "PUT / | - | - | role:Administrator | origin | - | 200,400",
-                "DELETE {roleId} | - | - | role:Administrator | origin | - | 200,400,404"
+                "POST / | - | Roles | role:Administrator | origin | - | 200,400",
+                "PUT / | - | Roles | role:Administrator | origin | - | 200,400",
+                "DELETE {roleId} | - | Roles | role:Administrator | origin | - | 200,400,404"
             ],
             ["role-claim-get"] = [
-                "GET {roleId}/Claim | - | - | role:Administrator | - | - | 200,404"
+                "GET {roleId}/Claim | - | Role claims | role:Administrator | - | - | 200,404"
             ],
             ["role-claim-manage"] = [
-                "POST {roleId}/Claim | - | - | role:Administrator | origin | - | 200,400,404",
-                "DELETE {roleId}/Claim | - | - | role:Administrator | origin | - | 200,400,404"
+                "POST {roleId}/Claim | - | Role claims | role:Administrator | origin | - | 200,400,404",
+                "DELETE {roleId}/Claim | - | Role claims | role:Administrator | origin | - | 200,400,404"
             ]
         };
 
@@ -167,6 +167,32 @@ namespace RuntimeApps.Authentication.Test {
                 actual.Add(await Describe(endpoint, services, limiter));
 
             Assert.Equal(Join(expected[map]), Join(actual));
+        }
+
+        [Theory]
+        [InlineData("admin-user-create-only")]
+        [InlineData("user-get")]
+        [InlineData("user-claim-get")]
+        [InlineData("user-claim-manage")]
+        [InlineData("user-role-get")]
+        [InlineData("user-role-manage")]
+        [InlineData("role-get")]
+        [InlineData("role-manage")]
+        [InlineData("role-claim-get")]
+        [InlineData("role-claim-manage")]
+        public void MapFunction_ManagementEndpoints_HaveASummaryAndNoName(string map) {
+            using var services = CreateServices(new RecordingLimiter());
+            var routes = new RouteBuilder(services);
+            Map(routes, map);
+
+            var endpoints = routes.DataSources.SelectMany(source => source.Endpoints).ToList();
+
+            Assert.NotEmpty(endpoints);
+            foreach(var endpoint in endpoints) {
+                Assert.False(string.IsNullOrWhiteSpace(endpoint.Metadata.GetMetadata<IEndpointSummaryMetadata>()?.Summary));
+                // A name would make mapping the same function on a second group fail.
+                Assert.Null(endpoint.Metadata.GetMetadata<IEndpointNameMetadata>());
+            }
         }
 
         public static TheoryData<string, string, string> SingleMaps => new() {

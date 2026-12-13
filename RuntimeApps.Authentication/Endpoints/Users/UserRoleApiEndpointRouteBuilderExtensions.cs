@@ -32,7 +32,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                 var result = await roleManager.GetRolesAsync(user);
                 cancellationToken.ThrowIfCancellationRequested();
                 return TypedResults.Ok(result);
-            }).Produces<IList<string>>(StatusCodes.Status200OK)
+            }).WithTags("User roles").WithSummary("List the roles of a user").Produces<IList<string>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
@@ -90,7 +90,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.RolesChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User roles").WithSummary("Add several roles to a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -123,7 +123,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.RolesChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User roles").WithSummary("Remove several roles from a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -157,7 +157,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.RolesChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User roles").WithSummary("Add a role to a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -187,7 +187,7 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
                     await sessionRevocationService.InvalidateAccessTokensAsync(user, SessionRevocationReasons.RolesChanged, CancellationToken.None);
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("User roles").WithSummary("Remove a role from a user").Produces(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 

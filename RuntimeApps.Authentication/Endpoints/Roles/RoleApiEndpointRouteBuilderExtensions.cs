@@ -48,7 +48,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                 var role = await roleManager.FindByIdAsync(roleId);
                 cancellationToken.ThrowIfCancellationRequested();
                 return role == null ? TypedResults.NotFound() : TypedResults.Ok(role);
-            }).Produces<TRole>(StatusCodes.Status200OK)
+            }).WithTags("Roles").WithSummary("Get a role by id").Produces<TRole>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
@@ -66,7 +66,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                 var role = await roleManager.FindByNameAsync(roleName);
                 cancellationToken.ThrowIfCancellationRequested();
                 return role == null ? TypedResults.NotFound() : TypedResults.Ok(role);
-            }).Produces<TRole>(StatusCodes.Status200OK)
+            }).WithTags("Roles").WithSummary("Get a role by name").Produces<TRole>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
             return endpoints;
@@ -82,7 +82,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
             routeGroup.MapGet("/", IEnumerable<TRole> (IRoleManager<TRole> roleManager, CancellationToken cancellationToken) => {
                 cancellationToken.ThrowIfCancellationRequested();
                 return roleManager.Roles.ToList();
-            }).Produces<IEnumerable<TRole>>(StatusCodes.Status200OK);
+            }).WithTags("Roles").WithSummary("List roles").Produces<IEnumerable<TRole>>(StatusCodes.Status200OK);
 
             return endpoints;
         }
@@ -103,7 +103,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                     return result.CreatePublicError();
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("Roles").WithSummary("Create a role").Produces(StatusCodes.Status200OK)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
             return endpoints;
@@ -125,7 +125,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                     return result.CreatePublicError();
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("Roles").WithSummary("Update a role").Produces(StatusCodes.Status200OK)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
             return endpoints;
@@ -150,7 +150,7 @@ namespace RuntimeApps.Authentication.Endpoints.Roles {
                     return result.CreatePublicError();
 
                 return TypedResults.Ok();
-            }).Produces(StatusCodes.Status200OK)
+            }).WithTags("Roles").WithSummary("Delete a role").Produces(StatusCodes.Status200OK)
               .Produces(StatusCodes.Status404NotFound)
               .ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
