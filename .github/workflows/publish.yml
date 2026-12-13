@@ -34,6 +34,8 @@ jobs:
           11.0.x
     - name: Build .NET 10 library targets
       run: dotnet build RuntimeApps.Authentication.EF/RuntimeApps.Authentication.EF.csproj --configuration Release --framework net10.0
+    - name: Build the solution, including samples
+      run: dotnet build RuntimeApps.Authentication.sln --configuration Release
     - name: Run tests
       run: dotnet test --configuration Release
 
