@@ -9,7 +9,10 @@ using RuntimeApps.Authentication.Identity;
 namespace RuntimeApps.Authentication.Test {
     /// <summary>The lockout hook in <see cref="RuntimeAppsUserManager{TUser}"/> publishes once, when a failure starts a lockout.</summary>
     public class AuthenticationEventLockoutTest {
-        private readonly IdentityUser _user = new() { Id = "user-1", UserName = "alice" };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            UserName = "alice"
+        };
         private DateTimeOffset? _lockoutEnd;
         private int _failed;
 

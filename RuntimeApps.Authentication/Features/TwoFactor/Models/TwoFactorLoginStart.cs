@@ -24,7 +24,11 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Models {
         public static TwoFactorLoginStart Required(string challenge, DateTimeOffset expiresAt, IReadOnlyList<TwoFactorMethodInfo> methods) {
             ArgumentException.ThrowIfNullOrWhiteSpace(challenge);
             ArgumentNullException.ThrowIfNull(methods);
-            return new() { Challenge = challenge, ExpiresAt = expiresAt, Methods = methods };
+            return new() {
+                Challenge = challenge,
+                ExpiresAt = expiresAt,
+                Methods = methods
+            };
         }
     }
 }

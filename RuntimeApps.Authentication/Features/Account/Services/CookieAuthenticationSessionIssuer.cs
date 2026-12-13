@@ -12,13 +12,19 @@ using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Features.Account.Services {
     public sealed class CookieAuthenticationSessionIssuer<TUser, TKey>: IAuthenticationSessionIssuer<TUser>
         where TUser : IdentityUser<TKey> where TKey : IEquatable<TKey> {
-        private readonly IUserClaimsPrincipalFactory<TUser> _principalFactory; private readonly IHttpContextAccessor _http;
-        private readonly CookieSessionOptions _cookie; private readonly IRefreshTokenService<TKey> _refresh;
-        private readonly RefreshTokenOptions _refreshOptions; private readonly AuthenticationSessionContext _sessionContext;
+        private readonly IUserClaimsPrincipalFactory<TUser> _principalFactory;
+        private readonly IHttpContextAccessor _http;
+        private readonly CookieSessionOptions _cookie;
+        private readonly IRefreshTokenService<TKey> _refresh;
+        private readonly RefreshTokenOptions _refreshOptions;
+        private readonly AuthenticationSessionContext _sessionContext;
         public AuthenticationSessionMode Mode => AuthenticationSessionMode.Cookie;
-        public CookieAuthenticationSessionIssuer(IUserClaimsPrincipalFactory<TUser> principalFactory, IHttpContextAccessor http,
-            IOptions<CookieSessionOptions> cookie, IRefreshTokenService<TKey> refresh = null, IOptions<RefreshTokenOptions> refreshOptions = null,
-            AuthenticationSessionContext sessionContext = null) {
+        public CookieAuthenticationSessionIssuer(IUserClaimsPrincipalFactory<TUser> principalFactory,
+                                                 IHttpContextAccessor http,
+                                                 IOptions<CookieSessionOptions> cookie,
+                                                 IRefreshTokenService<TKey> refresh = null,
+                                                 IOptions<RefreshTokenOptions> refreshOptions = null,
+                                                 AuthenticationSessionContext sessionContext = null) {
             _principalFactory = principalFactory;
             _http = http;
             _cookie = cookie.Value;
@@ -48,7 +54,13 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                     await _refresh.RevokeAsync(session.RefreshToken, CancellationToken.None);
                     throw;
                 }
-                context.Response.Cookies.Append(_refreshOptions.CookieName, session.RefreshToken, new CookieOptions { HttpOnly = true, Secure = _refreshOptions.CookieSecure, SameSite = _refreshOptions.CookieSameSite, Path = _refreshOptions.CookiePath, Expires = session.ExpiresAt });
+                context.Response.Cookies.Append(_refreshOptions.CookieName, session.RefreshToken, new CookieOptions {
+                    HttpOnly = true,
+                    Secure = _refreshOptions.CookieSecure,
+                    SameSite = _refreshOptions.CookieSameSite,
+                    Path = _refreshOptions.CookiePath,
+                    Expires = session.ExpiresAt
+                });
                 if(_sessionContext != null)
                     _sessionContext.SessionId = session.SessionId;
                 return null;

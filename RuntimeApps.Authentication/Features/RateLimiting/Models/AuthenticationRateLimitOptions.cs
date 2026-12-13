@@ -24,20 +24,36 @@
 
         private static Dictionary<string, AuthenticationRateLimitPolicyOptions> CreateDefaults() =>
             new(StringComparer.OrdinalIgnoreCase) {
-                [AuthenticationRateLimitPolicies.Login] = new() { ClientPermitLimit = 30, SubjectClientPermitLimit = 5, SubjectPermitLimit = 20 },
+                [AuthenticationRateLimitPolicies.Login] = new() {
+                    ClientPermitLimit = 30,
+                    SubjectClientPermitLimit = 5,
+                    SubjectPermitLimit = 20
+                },
                 [AuthenticationRateLimitPolicies.ExternalLogin] = new() { ClientPermitLimit = 20 },
                 [AuthenticationRateLimitPolicies.Register] = new() { ClientPermitLimit = 5 },
                 [AuthenticationRateLimitPolicies.VerifyRegistration] = new() { ClientPermitLimit = 20 },
                 [AuthenticationRateLimitPolicies.ResendRegistration] = new() { ClientPermitLimit = 5 },
                 [AuthenticationRateLimitPolicies.ForgotPassword] = new() { ClientPermitLimit = 5 },
                 [AuthenticationRateLimitPolicies.ResetPassword] = new() { ClientPermitLimit = 10 },
-                [AuthenticationRateLimitPolicies.ChangePassword] = new() { ClientPermitLimit = 10, SubjectPermitLimit = 10 },
-                [AuthenticationRateLimitPolicies.LinkExternalLogin] = new() { ClientPermitLimit = 10, SubjectPermitLimit = 10 },
+                [AuthenticationRateLimitPolicies.ChangePassword] = new() {
+                    ClientPermitLimit = 10,
+                    SubjectPermitLimit = 10
+                },
+                [AuthenticationRateLimitPolicies.LinkExternalLogin] = new() {
+                    ClientPermitLimit = 10,
+                    SubjectPermitLimit = 10
+                },
                 [AuthenticationRateLimitPolicies.Refresh] = new() { ClientPermitLimit = 30 },
                 [AuthenticationRateLimitPolicies.TwoFactorLogin] = new() { ClientPermitLimit = 10 },
                 [AuthenticationRateLimitPolicies.TwoFactorSend] = new() { ClientPermitLimit = 10 },
-                [AuthenticationRateLimitPolicies.TwoFactorManagement] = new() { ClientPermitLimit = 10, SubjectPermitLimit = 10 },
-                [AuthenticationRateLimitPolicies.EmailChange] = new() { ClientPermitLimit = 10, SubjectPermitLimit = 10 },
+                [AuthenticationRateLimitPolicies.TwoFactorManagement] = new() {
+                    ClientPermitLimit = 10,
+                    SubjectPermitLimit = 10
+                },
+                [AuthenticationRateLimitPolicies.EmailChange] = new() {
+                    ClientPermitLimit = 10,
+                    SubjectPermitLimit = 10
+                },
                 [AuthenticationRateLimitPolicies.VerifyEmailChange] = new() { ClientPermitLimit = 20 },
                 [AuthenticationRateLimitPolicies.ResendEmailChange] = new() { ClientPermitLimit = 5 },
             };

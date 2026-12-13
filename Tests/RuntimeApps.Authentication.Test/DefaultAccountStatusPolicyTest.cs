@@ -27,8 +27,14 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(new List<UserLoginInfo> { new("google", "key", "Google") });
         }
 
-        private static IdentityUser<int> Confirmed() => new() { Id = 1, EmailConfirmed = true };
-        private static IdentityUser<int> Unconfirmed() => new() { Id = 1, EmailConfirmed = false };
+        private static IdentityUser<int> Confirmed() => new() {
+            Id = 1,
+            EmailConfirmed = true
+        };
+        private static IdentityUser<int> Unconfirmed() => new() {
+            Id = 1,
+            EmailConfirmed = false
+        };
         private static CancellationToken Token => TestContext.Current.CancellationToken;
 
         public static TheoryData<AccountStatusPurpose> AllPurposes => new(Enum.GetValues<AccountStatusPurpose>());

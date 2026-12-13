@@ -24,7 +24,11 @@ namespace RuntimeApps.Authentication.Test {
         private const string AccessToken = "access-token-VALUE";
         private const string RefreshToken = "refresh-token-VALUE";
 
-        private readonly IdentityUser _user = new() { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            UserName = "alice",
+            Email = "alice@example.com",
+            EmailConfirmed = true
+        };
         private readonly Mock<IUserManager<IdentityUser>> _users = new();
         private readonly Mock<ISignInManager<IdentityUser>> _signIn = new();
         private readonly Mock<IAuthenticationSessionIssuer<IdentityUser>> _issuer = new();
@@ -39,12 +43,14 @@ namespace RuntimeApps.Authentication.Test {
             _signIn.Setup(m => m.PasswordSignInAsync(_user, Password, false, true)).ReturnsAsync(SignInResult.Success);
             _signIn.Setup(m => m.PasswordSignInAsync(_user, "wrong", false, true)).ReturnsAsync(SignInResult.Failed);
             _issuer.Setup(i => i.IssueAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(
-                new Token { AuthenticationToken = AccessToken, RefreshToken = RefreshToken, SessionId = _sessionId });
+                new Token {
+                    AuthenticationToken = AccessToken,
+                    RefreshToken = RefreshToken,
+                    SessionId = _sessionId
+                });
         }
 
-        private UserAccountService<IdentityUser, string> Service(
-            IAccountStatusPolicy<IdentityUser> policy = null, ITwoFactorLoginService<IdentityUser> twoFactor = null,
-            IEnumerable<IExternalLoginProvider<IdentityUser>> providers = null) =>
+        private UserAccountService<IdentityUser, string> Service(IAccountStatusPolicy<IdentityUser> policy = null, ITwoFactorLoginService<IdentityUser> twoFactor = null, IEnumerable<IExternalLoginProvider<IdentityUser>> providers = null) =>
             new(_users.Object, _signIn.Object, providers ?? Array.Empty<IExternalLoginProvider<IdentityUser>>(),
                 Mock.Of<IAuthenticationHandlerProvider>(), Mock.Of<IHttpContextAccessor>(),
                 Mock.Of<IUserClaimsPrincipalFactory<IdentityUser>>(), Mock.Of<IAuthenticationSchemeProvider>(),

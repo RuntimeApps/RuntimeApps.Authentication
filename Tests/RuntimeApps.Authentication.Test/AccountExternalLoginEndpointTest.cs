@@ -44,7 +44,10 @@ namespace RuntimeApps.Authentication.Test {
         private static RouteEndpoint Route(RouteEndpoint[] endpoints, string route) =>
             endpoints.Single(endpoint => endpoint.RoutePattern.RawText == route);
 
-        private static async Task<(int Status, string Body)> Send(RouteEndpoint endpoint, IServiceProvider services, string method, string json = null) {
+        private static async Task<(int Status, string Body)> Send(RouteEndpoint endpoint,
+                                                                  IServiceProvider services,
+                                                                  string method,
+                                                                  string json = null) {
             var context = new DefaultHttpContext { RequestServices = services };
             context.Request.Method = method;
             if(json != null) {

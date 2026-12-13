@@ -18,8 +18,7 @@ namespace RuntimeApps.Authentication.Test {
     /// application can adjust the common settings, reach the rest through a callback, and the validator judges the result.
     /// </summary>
     public sealed class CookieSessionRegistrationTest {
-        private static ServiceProvider Build(Action<CookieSessionOptions> configure = null, Action<CookieAuthenticationOptions> configureCookie = null,
-            Action<AuthenticationBuilder> before = null) {
+        private static ServiceProvider Build(Action<CookieSessionOptions> configure = null, Action<CookieAuthenticationOptions> configureCookie = null, Action<AuthenticationBuilder> before = null) {
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddDataProtection().UseEphemeralDataProtectionProvider();

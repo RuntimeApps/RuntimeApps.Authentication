@@ -43,19 +43,17 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
         /// </param>
         /// <param name="mapSessionRevocation">Set to false to leave out <c>DELETE admin/users/{userId}/sessions</c>.</param>
         /// <remarks>Each endpoint also has its own method: <c>MapAdminCreateUserApi</c>, <c>MapAdminTwoFactorApi</c> and <c>MapAdminSessionApi</c>.</remarks>
-        public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(
-            this IEndpointRouteBuilder endpoints,
-            string authorizationPolicy = null,
-            bool mapTwoFactorReset = true,
-            bool mapSessionRevocation = true)
+        public static IEndpointRouteBuilder MapAdminUserApi<TUser, TUserDto, TKey>(this IEndpointRouteBuilder endpoints,
+                                                                                   string authorizationPolicy = null,
+                                                                                   bool mapTwoFactorReset = true,
+                                                                                   bool mapSessionRevocation = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {
             var serviceAvailability = endpoints.ServiceProvider.GetRequiredService<IServiceProviderIsService>();
             if(!serviceAvailability.IsService(typeof(IUserManager<TUser>)) ||
-               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>))) {
+               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>)))
                 throw new InvalidOperationException("Admin user endpoints require IUserManager and the configured user mapper.");
-            }
 
             endpoints.MapAdminCreateUserApi<TUser, TUserDto, TKey>(authorizationPolicy);
             if(mapTwoFactorReset && serviceAvailability.IsService(typeof(ITwoFactorManagementService<TUser>)))
@@ -74,9 +72,8 @@ namespace RuntimeApps.Authentication.Endpoints.Users {
             where TKey : IEquatable<TKey> {
             var serviceAvailability = endpoints.ServiceProvider.GetRequiredService<IServiceProviderIsService>();
             if(!serviceAvailability.IsService(typeof(IUserManager<TUser>)) ||
-               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>))) {
+               !serviceAvailability.IsService(typeof(IUserMapper<TUser, TUserDto>)))
                 throw new InvalidOperationException("Admin user endpoints require IUserManager and the configured user mapper.");
-            }
 
             var routeGroup = endpoints.MapAdminUsersGroup(authorizationPolicy);
 

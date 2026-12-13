@@ -12,10 +12,7 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
     /// send throttling; this class only says where codes come from, whether the user has a confirmed email address, and
     /// how to send the message. Codes are produced by Identity's stock Email token provider, so they are never stored.
     /// </summary>
-    public sealed class EmailTwoFactorMethod(
-        IUserTwoFactorManager<IdentityUser<int>> twoFactorManager,
-        IUserTokenManager<IdentityUser<int>> tokenManager,
-        IOptions<SmtpVerificationOptions> smtpOptions): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
+    public sealed class EmailTwoFactorMethod(IUserTwoFactorManager<IdentityUser<int>> twoFactorManager, IUserTokenManager<IdentityUser<int>> tokenManager, IOptions<SmtpVerificationOptions> smtpOptions): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
         private readonly SmtpVerificationOptions _smtp = smtpOptions.Value;
 
         public override string Name => "email";

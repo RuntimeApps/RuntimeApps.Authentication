@@ -11,7 +11,10 @@ using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Test {
     public class TwoFactorLoginBeginTest {
         private static readonly DateTimeOffset Now = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
-        private static readonly IdentityUser<int> User = new() { Id = 7, UserName = "alice" };
+        private static readonly IdentityUser<int> User = new() {
+            Id = 7,
+            UserName = "alice"
+        };
 
         private sealed class Context {
             public Mock<ITwoFactorChallengeStore<int>> Store { get; } = new();

@@ -6,7 +6,11 @@ using RuntimeApps.Authentication.Shared.Models;
 namespace RuntimeApps.Authentication.Test {
     public class TwoFactorManagementDisableTest {
         private static TwoFactorDisableModel Request(string method = "authenticator", string code = "123456") =>
-            new() { CurrentPassword = "password", Method = method, Code = code };
+            new() {
+                CurrentPassword = "password",
+                Method = method,
+                Code = code
+            };
 
         private static async Task<TwoFactorManagementHarness> EnabledAsync() {
             var h = await TwoFactorManagementHarness.CreateAsync();

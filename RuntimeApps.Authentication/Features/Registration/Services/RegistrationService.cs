@@ -28,17 +28,16 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
         private readonly IAuthenticationEventPublisher _events;
         private readonly ILogger _logger;
 
-        public RegistrationService(
-            IUserManager<TUser> userManager,
-            IUserEmailManager<TUser> emailManager,
-            IVerificationWorkflowService<TUser, TKey> verification,
-            IUserAccountService<TUser> accountService,
-            IEnumerable<IPasswordValidator<TUser>> passwordValidators,
-            UserManager<TUser> identityUserManager,
-            IOptions<VerificationOptions> options,
-            TimeProvider timeProvider = null,
-            IAuthenticationEventPublisher eventPublisher = null,
-            ILogger<RegistrationService<TUser, TKey>> logger = null) {
+        public RegistrationService(IUserManager<TUser> userManager,
+                                   IUserEmailManager<TUser> emailManager,
+                                   IVerificationWorkflowService<TUser, TKey> verification,
+                                   IUserAccountService<TUser> accountService,
+                                   IEnumerable<IPasswordValidator<TUser>> passwordValidators,
+                                   UserManager<TUser> identityUserManager,
+                                   IOptions<VerificationOptions> options,
+                                   TimeProvider timeProvider = null,
+                                   IAuthenticationEventPublisher eventPublisher = null,
+                                   ILogger<RegistrationService<TUser, TKey>> logger = null) {
             _logger = logger ?? NullLogger<RegistrationService<TUser, TKey>>.Instance;
             _events = eventPublisher;
             _userManager = userManager;
@@ -51,8 +50,7 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
-        public async Task<Result<RegistrationVerificationResponse>> RegisterAsync(
-            TUser user, string password, CancellationToken cancellationToken = default) {
+        public async Task<Result<RegistrationVerificationResponse>> RegisterAsync(TUser user, string password, CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(user);
             cancellationToken.ThrowIfCancellationRequested();
             if(string.IsNullOrWhiteSpace(user.Email) || string.IsNullOrEmpty(password))
@@ -148,8 +146,7 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             });
         }
 
-        public async Task<Result<TUser, Token>> VerifyAsync(
-            string verificationHandle, string code, CancellationToken cancellationToken = default) {
+        public async Task<Result<TUser, Token>> VerifyAsync(string verificationHandle, string code, CancellationToken cancellationToken = default) {
             var verificationResult = await _verification.VerifyAsync(
                 verificationHandle, code, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken);
             if(!verificationResult.Succeeded)
@@ -158,8 +155,7 @@ namespace RuntimeApps.Authentication.Features.Registration.Services {
             return await _accountService.CompleteRegistrationAsync(verificationResult.Data, cancellationToken);
         }
 
-        public async Task<Result<RegistrationVerificationResponse>> ResendAsync(
-            string verificationHandle, CancellationToken cancellationToken = default) {
+        public async Task<Result<RegistrationVerificationResponse>> ResendAsync(string verificationHandle, CancellationToken cancellationToken = default) {
             var result = await _verification.ResendAsync(
                 verificationHandle, VerificationPurpose.Registration, VerificationChannel.Email, cancellationToken);
             if(!result.Succeeded)

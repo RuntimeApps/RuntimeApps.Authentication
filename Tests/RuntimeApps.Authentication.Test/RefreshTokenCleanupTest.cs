@@ -237,13 +237,12 @@ namespace RuntimeApps.Authentication.Test {
 
             public static string Hash(string prefix) => prefix.PadRight(64, '0');
 
-            public Task SeedAsync(
-                string hashPrefix,
-                Guid? familyId = null,
-                DateTimeOffset? expiresAt = null,
-                DateTimeOffset? revokedAt = null,
-                bool hasReplacement = false,
-                CancellationToken cancellationToken = default) =>
+            public Task SeedAsync(string hashPrefix,
+                                  Guid? familyId = null,
+                                  DateTimeOffset? expiresAt = null,
+                                  DateTimeOffset? revokedAt = null,
+                                  bool hasReplacement = false,
+                                  CancellationToken cancellationToken = default) =>
                 Store.CreateAsync(new RefreshToken<int> {
                     Id = default,
                     UserId = 10,

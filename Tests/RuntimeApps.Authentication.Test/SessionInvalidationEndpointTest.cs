@@ -19,7 +19,10 @@ namespace RuntimeApps.Authentication.Test {
     /// The admin "end every session" endpoint and the opt-in access token invalidation on role and claim changes.
     /// </summary>
     public sealed class SessionInvalidationEndpointTest {
-        private static readonly IdentityUser<int> User = new() { Id = 7, UserName = "alice" };
+        private static readonly IdentityUser<int> User = new() {
+            Id = 7,
+            UserName = "alice"
+        };
 
         public sealed class AdminDto { }
 
@@ -68,7 +71,12 @@ namespace RuntimeApps.Authentication.Test {
                 .Any(endpoint => endpoint.RoutePattern.RawText != null && endpoint.RoutePattern.RawText.TrimStart('/').EndsWith(routeEnd, StringComparison.Ordinal)
                     && endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains(method) == true);
 
-            public async Task<int> InvokeAsync(RouteEndpoint endpoint, string method, string userId, string roleName = null, string json = null, CancellationToken cancellationToken = default) {
+            public async Task<int> InvokeAsync(RouteEndpoint endpoint,
+                                               string method,
+                                               string userId,
+                                               string roleName = null,
+                                               string json = null,
+                                               CancellationToken cancellationToken = default) {
                 var context = new DefaultHttpContext { RequestServices = Provider };
                 context.Request.Method = method;
                 context.Request.Scheme = "https";

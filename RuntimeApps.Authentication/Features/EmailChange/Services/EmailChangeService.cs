@@ -48,8 +48,10 @@ namespace RuntimeApps.Authentication.Features.EmailChange.Services {
         private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
         private readonly bool _requireReauthentication = emailChangeOptions?.Value.RequireReauthentication ?? true;
 
-        public async Task<Result<EmailChangeVerificationResponse>> StartAsync(
-            TUser user, string newEmail, ReauthenticationModel reauthentication, CancellationToken cancellationToken = default) {
+        public async Task<Result<EmailChangeVerificationResponse>> StartAsync(TUser user,
+                                                                              string newEmail,
+                                                                              ReauthenticationModel reauthentication,
+                                                                              CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(user);
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -87,13 +89,15 @@ namespace RuntimeApps.Authentication.Features.EmailChange.Services {
             });
         }
 
-        public async Task<Result> VerifyAsync(TUser user, string verificationHandle, string code, CancellationToken cancellationToken = default) {
+        public async Task<Result> VerifyAsync(TUser user,
+                                              string verificationHandle,
+                                              string code,
+                                              CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(user);
             cancellationToken.ThrowIfCancellationRequested();
             if(string.IsNullOrWhiteSpace(verificationHandle) || verificationHandle.Length > MaximumHandleLength ||
-               string.IsNullOrWhiteSpace(code) || code.Length > MaximumCodeLength) {
+               string.IsNullOrWhiteSpace(code) || code.Length > MaximumCodeLength)
                 return InvalidChange();
-            }
 
             // Prove the code and who started the request without consuming it, so a code that reaches somebody else's session
             // is useless and does not burn the real owner's request.

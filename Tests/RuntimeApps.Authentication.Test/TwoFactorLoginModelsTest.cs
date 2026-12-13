@@ -35,7 +35,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public void ContinuationResponse_EmptyMethodList_IsKeptAsEmptyArray() {
-            var json = JsonSerializer.Serialize(new AuthenticationContinuationResponse { TwoFactorChallenge = "h", Methods = [] });
+            var json = JsonSerializer.Serialize(new AuthenticationContinuationResponse {
+                TwoFactorChallenge = "h",
+                Methods = []
+            });
 
             using var document = JsonDocument.Parse(json);
             Assert.Equal(JsonValueKind.Array, document.RootElement.GetProperty("Methods").ValueKind);
@@ -59,7 +62,11 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public void Token_CarriesChallengeFieldsWhenSet() {
-            var token = new Token { TwoFactorChallenge = "handle", TwoFactorExpiresAt = Expires, TwoFactorMethods = [new TwoFactorMethodInfo("authenticator", false)] };
+            var token = new Token {
+                TwoFactorChallenge = "handle",
+                TwoFactorExpiresAt = Expires,
+                TwoFactorMethods = [new TwoFactorMethodInfo("authenticator", false)]
+            };
 
             using var document = JsonDocument.Parse(JsonSerializer.Serialize(token));
 

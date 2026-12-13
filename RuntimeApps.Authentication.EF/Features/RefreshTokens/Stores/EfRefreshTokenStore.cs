@@ -55,12 +55,11 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
                 .AsNoTracking()
                 .SingleOrDefaultAsync(token => token.TokenHash == tokenHash, cancellationToken);
 
-        public async Task<bool> TryRotateAsync(
-            TKey tokenId,
-            string expectedTokenHash,
-            RefreshToken<TKey> replacement,
-            DateTimeOffset now,
-            CancellationToken cancellationToken = default) {
+        public async Task<bool> TryRotateAsync(TKey tokenId,
+                                               string expectedTokenHash,
+                                               RefreshToken<TKey> replacement,
+                                               DateTimeOffset now,
+                                               CancellationToken cancellationToken = default) {
             if(!_dbContext.Database.IsRelational())
                 throw new NotSupportedException("Atomic refresh-token rotation requires a relational EF Core provider.");
 
@@ -121,11 +120,10 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Stores {
                 .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedAt, revokedAt), cancellationToken);
         }
 
-        public async Task<int> DeleteInactiveAsync(
-            DateTimeOffset now,
-            TimeSpan retention,
-            int batchSize,
-            CancellationToken cancellationToken = default) {
+        public async Task<int> DeleteInactiveAsync(DateTimeOffset now,
+                                                   TimeSpan retention,
+                                                   int batchSize,
+                                                   CancellationToken cancellationToken = default) {
             if(!_dbContext.Database.IsRelational())
                 throw new NotSupportedException("Refresh-token cleanup requires a relational EF Core provider.");
             ArgumentOutOfRangeException.ThrowIfLessThan(retention, TimeSpan.Zero);

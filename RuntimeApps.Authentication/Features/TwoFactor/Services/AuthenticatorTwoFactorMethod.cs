@@ -10,10 +10,7 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
     /// Time-based one-time passwords (RFC 6238) using Identity's authenticator key and token provider.
     /// Replay of a code inside its validity window is prevented by the framework, not by this class.
     /// </summary>
-    public sealed class AuthenticatorTwoFactorMethod<TUser>(
-        IUserTwoFactorManager<TUser> twoFactorManager,
-        UserManager<TUser> userManager,
-        IOptions<TwoFactorOptions> options): ITwoFactorMethod<TUser> where TUser : class {
+    public sealed class AuthenticatorTwoFactorMethod<TUser>(IUserTwoFactorManager<TUser> twoFactorManager, UserManager<TUser> userManager, IOptions<TwoFactorOptions> options): ITwoFactorMethod<TUser> where TUser : class {
         public const string MethodName = "authenticator";
         public const string SharedKeyProperty = "sharedKey";
         public const string AuthenticatorUriProperty = "authenticatorUri";

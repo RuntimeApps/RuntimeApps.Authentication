@@ -146,8 +146,12 @@ namespace RuntimeApps.Authentication.Test {
             return host;
         }
 
-        private static async Task<(int Status, string Body)> Invoke(Host host, RouteEndpoint endpoint, string method, string origin,
-            string json = null, bool routeValues = false) {
+        private static async Task<(int Status, string Body)> Invoke(Host host,
+                                                                    RouteEndpoint endpoint,
+                                                                    string method,
+                                                                    string origin,
+                                                                    string json = null,
+                                                                    bool routeValues = false) {
             var context = new DefaultHttpContext { RequestServices = host.Services };
             context.Request.Method = method;
             context.Request.Scheme = "https";

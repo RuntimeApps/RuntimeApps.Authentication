@@ -24,7 +24,10 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public Task AddEfStores_WorksWithCustomUserAndRoleAndGuidKeys() =>
             AssertRoundTripAsync<GuidKeyDbContext, AppUser, AppRole, Guid>(
-                new AppUser { UserName = "guid-user", DisplayName = "Guid User" }, new AppRole { Name = "guid-role" });
+                new AppUser {
+                    UserName = "guid-user",
+                    DisplayName = "Guid User"
+                }, new AppRole { Name = "guid-role" });
 
         [Fact]
         public Task AddEfStores_WorksWithPlainDbContextThatMapsIdentityEntities() =>
@@ -109,9 +112,19 @@ namespace RuntimeApps.Authentication.Test {
                 modelBuilder.Entity<IdentityRole<int>>();
                 modelBuilder.Entity<IdentityUserClaim<int>>();
                 modelBuilder.Entity<IdentityRoleClaim<int>>();
-                modelBuilder.Entity<IdentityUserRole<int>>().HasKey(item => new { item.UserId, item.RoleId });
-                modelBuilder.Entity<IdentityUserLogin<int>>().HasKey(item => new { item.LoginProvider, item.ProviderKey });
-                modelBuilder.Entity<IdentityUserToken<int>>().HasKey(item => new { item.UserId, item.LoginProvider, item.Name });
+                modelBuilder.Entity<IdentityUserRole<int>>().HasKey(item => new {
+                    item.UserId,
+                    item.RoleId
+                });
+                modelBuilder.Entity<IdentityUserLogin<int>>().HasKey(item => new {
+                    item.LoginProvider,
+                    item.ProviderKey
+                });
+                modelBuilder.Entity<IdentityUserToken<int>>().HasKey(item => new {
+                    item.UserId,
+                    item.LoginProvider,
+                    item.Name
+                });
             }
         }
     }

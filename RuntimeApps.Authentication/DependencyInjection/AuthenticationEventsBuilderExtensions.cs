@@ -19,14 +19,12 @@ namespace RuntimeApps.Authentication.DependencyInjection {
     /// </summary>
     public static class AuthenticationEventsBuilderExtensions {
         /// <summary>Registers the event publisher and sets its options.</summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEvents<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<AuthenticationEventOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEvents<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<AuthenticationEventOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> =>
             AddAuthenticationEventsCore(builder, null, configure);
 
         /// <summary>Registers the event publisher, binding options from <c>Authentication:Events</c>.</summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEvents<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationEventOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEvents<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationEventOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(configuration);
             return AddAuthenticationEventsCore(builder, configuration, configure);
@@ -40,8 +38,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             services.TryAddEnumerable(ServiceDescriptor.Describe(typeof(IAuthenticationEventSink), typeof(TSink), lifetime));
         }
 
-        private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEventsCore<TUser, TRole, TKey>(
-            RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationEventOptions> configure)
+        private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationEventsCore<TUser, TRole, TKey>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationEventOptions> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             AddPublisher(builder.Services);

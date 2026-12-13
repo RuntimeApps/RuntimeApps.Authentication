@@ -15,7 +15,10 @@ namespace RuntimeApps.Authentication.Test {
     /// <see cref="DefaultAccountStatusPolicyTest"/>; here only the hand-over is checked.
     /// </summary>
     public class TwoFactorLoginEligibilityTest {
-        private static readonly IdentityUser<int> User = new() { Id = 1, EmailConfirmed = true };
+        private static readonly IdentityUser<int> User = new() {
+            Id = 1,
+            EmailConfirmed = true
+        };
 
         private sealed class Context {
             public Mock<IAccountStatusPolicy<IdentityUser<int>>> Policy { get; } = new();

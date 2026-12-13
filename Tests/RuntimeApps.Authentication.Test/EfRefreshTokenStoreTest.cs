@@ -78,9 +78,8 @@ namespace RuntimeApps.Authentication.Test {
                 CreateToken(10, firstUserFamily, "A", now),
                 CreateToken(10, secondUserFamily, "B", now),
                 CreateToken(20, otherUserFamily, "C", now)
-            }) {
+            })
                 await store.CreateAsync(token, cancellationToken);
-            }
 
             await store.RevokeFamilyAsync(firstUserFamily, now.AddMinutes(1), cancellationToken);
             var revokedCount = await store.RevokeAllAsync(10, now.AddMinutes(2), cancellationToken);
@@ -95,7 +94,10 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Null(records.Single(token => token.UserId == 20).RevokedAt);
         }
 
-        private static RefreshToken<int> CreateToken(int userId, Guid familyId, string hashPrefix, DateTimeOffset now) => new() {
+        private static RefreshToken<int> CreateToken(int userId,
+                                                     Guid familyId,
+                                                     string hashPrefix,
+                                                     DateTimeOffset now) => new() {
             Id = default,
             UserId = userId,
             FamilyId = familyId,

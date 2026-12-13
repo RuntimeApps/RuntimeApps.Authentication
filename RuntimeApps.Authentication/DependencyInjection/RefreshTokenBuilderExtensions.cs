@@ -8,9 +8,7 @@ using RuntimeApps.Authentication.Features.RefreshTokens.Models;
 using RuntimeApps.Authentication.Features.RefreshTokens.Services;
 namespace RuntimeApps.Authentication.DependencyInjection {
     public static class RefreshTokenBuilderExtensions {
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration,
-            Action<RefreshTokenOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<RefreshTokenOptions> configure = null)
             where TUser : Microsoft.AspNetCore.Identity.IdentityUser<TKey>, new()
             where TRole : Microsoft.AspNetCore.Identity.IdentityRole<TKey>
             where TKey : IEquatable<TKey> {
@@ -28,9 +26,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// integration package or by the application. Without this call, refresh-token services
         /// are not registered and the existing authentication flow is unchanged.
         /// </summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder,
-            Action<RefreshTokenOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddRefreshToken<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<RefreshTokenOptions> configure = null)
             where TUser : Microsoft.AspNetCore.Identity.IdentityUser<TKey>, new()
             where TRole : Microsoft.AspNetCore.Identity.IdentityRole<TKey>
             where TKey : IEquatable<TKey> {

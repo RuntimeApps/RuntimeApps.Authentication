@@ -23,7 +23,10 @@ namespace RuntimeApps.Authentication.Test {
         private TwoFactorLoginHarness(SqliteConnection connection, LoginDbContext db, Action<TwoFactorOptions> configure) {
             _connection = connection;
             Db = db;
-            Options = new TwoFactorOptions { Issuer = "Acme", UsedCodeRetention = TimeSpan.FromMinutes(10) };
+            Options = new TwoFactorOptions {
+                Issuer = "Acme",
+                UsedCodeRetention = TimeSpan.FromMinutes(10)
+            };
             configure?.Invoke(Options);
             Store = new EfTwoFactorChallengeStore<LoginDbContext, int>(db);
 
@@ -45,12 +48,19 @@ namespace RuntimeApps.Authentication.Test {
 
         public static readonly DateTimeOffset Start = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
 
-        public IdentityUser<int> User { get; } = new() { Id = 7, UserName = "alice", EmailConfirmed = true };
+        public IdentityUser<int> User { get; } = new() {
+            Id = 7,
+            UserName = "alice",
+            EmailConfirmed = true
+        };
         public bool UserExists { get; set; } = true;
         public bool LockedOut { get; set; }
         public FakeTwoFactorMethod Authenticator { get; } = new("authenticator") { ValidCode = "123456" };
         /// <summary>A delivery-based method. Not enrolled by default, so tests that do not use it are unaffected.</summary>
-        public FakeTwoFactorMethod Email { get; } = new("email", deliveryBased: true) { Enrolled = false, ValidCode = "654321" };
+        public FakeTwoFactorMethod Email { get; } = new("email", deliveryBased: true) {
+            Enrolled = false,
+            ValidCode = "654321"
+        };
         public TestClock Clock { get; } = new(Start);
         public TwoFactorOptions Options { get; }
         public Mock<IUserManager<IdentityUser<int>>> Users { get; } = new();

@@ -12,8 +12,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly IRefreshTokenService<TKey> _refreshTokens;
         private readonly AuthenticationSessionContext _sessionContext;
         public AuthenticationSessionMode Mode => AuthenticationSessionMode.Jwt;
-        public JwtAuthenticationSessionIssuer(IJwtProvider<TUser> jwtProvider, IRefreshTokenService<TKey> refreshTokens = null,
-            AuthenticationSessionContext sessionContext = null) {
+        public JwtAuthenticationSessionIssuer(IJwtProvider<TUser> jwtProvider, IRefreshTokenService<TKey> refreshTokens = null, AuthenticationSessionContext sessionContext = null) {
             _jwtProvider = jwtProvider;
             _refreshTokens = refreshTokens;
             _sessionContext = sessionContext;

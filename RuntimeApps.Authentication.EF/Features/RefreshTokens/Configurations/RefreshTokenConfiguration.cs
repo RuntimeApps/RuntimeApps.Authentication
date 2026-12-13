@@ -26,9 +26,18 @@ namespace RuntimeApps.Authentication.EF.Features.RefreshTokens.Configurations {
             builder.Property(token => token.TokenHash).HasMaxLength(64).IsRequired();
             builder.Property(token => token.SessionName).HasMaxLength(100);
             builder.HasIndex(token => token.TokenHash).IsUnique();
-            builder.HasIndex(token => new { token.UserId, token.FamilyId });
-            builder.HasIndex(token => new { token.UserId, token.RevokedAt });
-            builder.HasIndex(token => new { token.FamilyId, token.RevokedAt });
+            builder.HasIndex(token => new {
+                token.UserId,
+                token.FamilyId
+            });
+            builder.HasIndex(token => new {
+                token.UserId,
+                token.RevokedAt
+            });
+            builder.HasIndex(token => new {
+                token.FamilyId,
+                token.RevokedAt
+            });
             builder.HasIndex(token => token.ExpiresAt);
             // Serves the revoked/rotated branch of cleanup; (UserId, RevokedAt) and (FamilyId, RevokedAt) do not
             // support a range scan on RevokedAt alone.

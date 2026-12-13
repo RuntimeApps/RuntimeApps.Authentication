@@ -60,7 +60,10 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
             }
         }
 
-        private static void ValidateDeliveryMethod(CodeDeliveryTwoFactorMethod<TUser> method, string name, IdentityOptions identity, TwoFactorOptions twoFactor) {
+        private static void ValidateDeliveryMethod(CodeDeliveryTwoFactorMethod<TUser> method,
+                                                   string name,
+                                                   IdentityOptions identity,
+                                                   TwoFactorOptions twoFactor) {
             var provider = method.TokenProvider;
             if(string.IsNullOrWhiteSpace(provider))
                 throw new InvalidOperationException($"Two-factor method '{name}' does not name an Identity token provider.");

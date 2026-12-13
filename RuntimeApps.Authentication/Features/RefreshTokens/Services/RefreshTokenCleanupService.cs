@@ -8,10 +8,7 @@ namespace RuntimeApps.Authentication.Features.RefreshTokens.Services {
         private readonly RefreshTokenOptions _options;
         private readonly TimeProvider _timeProvider;
 
-        public RefreshTokenCleanupService(
-            IRefreshTokenStore<TKey> store,
-            IOptions<RefreshTokenOptions> options,
-            TimeProvider timeProvider) {
+        public RefreshTokenCleanupService(IRefreshTokenStore<TKey> store, IOptions<RefreshTokenOptions> options, TimeProvider timeProvider) {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
             _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));

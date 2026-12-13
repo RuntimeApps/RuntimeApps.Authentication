@@ -7,7 +7,10 @@ namespace RuntimeApps.Authentication.Test {
     public class InProcessAuthenticationRateLimiterTest {
         private const string Policy = "test-policy";
 
-        private static InProcessAuthenticationRateLimiter Create(int client = 0, int subjectClient = 0, int subject = 0, TimeSpan? window = null) {
+        private static InProcessAuthenticationRateLimiter Create(int client = 0,
+                                                                 int subjectClient = 0,
+                                                                 int subject = 0,
+                                                                 TimeSpan? window = null) {
             var options = new AuthenticationRateLimitOptions();
             options.Policies[Policy] = new AuthenticationRateLimitPolicyOptions {
                 ClientPermitLimit = client,

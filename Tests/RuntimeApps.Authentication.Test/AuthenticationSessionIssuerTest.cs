@@ -27,7 +27,12 @@ namespace RuntimeApps.Authentication.Test {
             jwt.Setup(p => p.GenerateTokenAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(expected);
             var refresh = new Mock<IRefreshTokenService<string>>();
             refresh.Setup(s => s.CreateSessionAsync("u1", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new RefreshTokenSession<string> { UserId = "u1", SessionId = Guid.NewGuid(), RefreshToken = "refresh", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+                .ReturnsAsync(new RefreshTokenSession<string> {
+                    UserId = "u1",
+                    SessionId = Guid.NewGuid(),
+                    RefreshToken = "refresh",
+                    ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
+                });
             var issuer = new JwtAuthenticationSessionIssuer<IdentityUser, string>(jwt.Object, refresh.Object);
 
             var result = await issuer.IssueAsync(user, TestContext.Current.CancellationToken);
@@ -55,7 +60,11 @@ namespace RuntimeApps.Authentication.Test {
             jwt.Setup(p => p.GenerateTokenAsync(user, cancellation.Token)).ReturnsAsync(new Token());
             var refresh = new Mock<IRefreshTokenService<string>>();
             refresh.Setup(s => s.CreateSessionAsync("u1", null, cancellation.Token))
-                .ReturnsAsync(new RefreshTokenSession<string> { UserId = "u1", RefreshToken = "r", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+                .ReturnsAsync(new RefreshTokenSession<string> {
+                    UserId = "u1",
+                    RefreshToken = "r",
+                    ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
+                });
             var issuer = new JwtAuthenticationSessionIssuer<IdentityUser, string>(jwt.Object, refresh.Object);
 
             await issuer.IssueAsync(user, cancellation.Token);
@@ -78,7 +87,10 @@ namespace RuntimeApps.Authentication.Test {
             var context = new DefaultHttpContext { RequestServices = services };
             var accessor = new HttpContextAccessor { HttpContext = context };
             var cookieOptions = persistent
-                ? new CookieSessionOptions { IsPersistent = true, Scheme = "app-cookie" }
+                ? new CookieSessionOptions {
+                    IsPersistent = true,
+                    Scheme = "app-cookie"
+                }
                 : new CookieSessionOptions { Scheme = "app-cookie" };
             var issuer = new CookieAuthenticationSessionIssuer<IdentityUser, string>(principalFactory.Object, accessor,
                 Options.Create(cookieOptions));
@@ -96,7 +108,11 @@ namespace RuntimeApps.Authentication.Test {
             principalFactory.Setup(f => f.CreateAsync(user)).ReturnsAsync(new ClaimsPrincipal(new ClaimsIdentity("test")));
             var refresh = new Mock<IRefreshTokenService<string>>();
             refresh.Setup(s => s.CreateSessionAsync("u1", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new RefreshTokenSession<string> { UserId = "u1", RefreshToken = "refresh", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+                .ReturnsAsync(new RefreshTokenSession<string> {
+                    UserId = "u1",
+                    RefreshToken = "refresh",
+                    ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
+                });
             var auth = new Mock<IAuthenticationService>();
             auth.Setup(a => a.SignInAsync(It.IsAny<HttpContext>(), "app-cookie", It.IsAny<ClaimsPrincipal>(), It.IsAny<AuthenticationProperties>()))
                 .Returns(Task.CompletedTask);
@@ -135,7 +151,11 @@ namespace RuntimeApps.Authentication.Test {
             factory.Setup(f => f.CreateAsync(user)).ReturnsAsync(new ClaimsPrincipal(new ClaimsIdentity("test")));
             var refresh = new Mock<IRefreshTokenService<string>>();
             refresh.Setup(s => s.CreateSessionAsync("u1", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new RefreshTokenSession<string> { UserId = "u1", RefreshToken = "new-refresh", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+                .ReturnsAsync(new RefreshTokenSession<string> {
+                    UserId = "u1",
+                    RefreshToken = "new-refresh",
+                    ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
+                });
             refresh.Setup(s => s.RevokeAsync("new-refresh", CancellationToken.None)).ReturnsAsync(true);
             var auth = new Mock<IAuthenticationService>();
             auth.Setup(a => a.SignInAsync(It.IsAny<HttpContext>(), "app-cookie", It.IsAny<ClaimsPrincipal>(), It.IsAny<AuthenticationProperties>()))
@@ -157,7 +177,10 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(false)]
         [InlineData(true)]
         public async Task CookieIssuer_ProducesSessionOrPersistentCookie(bool persistent) {
-            var options = new CookieSessionOptions { Scheme = "app-cookie", IsPersistent = persistent };
+            var options = new CookieSessionOptions {
+                Scheme = "app-cookie",
+                IsPersistent = persistent
+            };
             var principalFactory = new Mock<IUserClaimsPrincipalFactory<IdentityUser>>();
             principalFactory.Setup(factory => factory.CreateAsync(It.IsAny<IdentityUser>()))
                 .ReturnsAsync(new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, "user") }, "test")));

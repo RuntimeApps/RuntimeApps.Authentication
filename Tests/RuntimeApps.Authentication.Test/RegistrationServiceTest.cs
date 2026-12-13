@@ -16,7 +16,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
+            var user = new IdentityUser {
+                Email = "new@example.com",
+                UserName = "new@example.com"
+            };
             var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
 
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
@@ -44,7 +47,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
+            var user = new IdentityUser {
+                Email = "new@example.com",
+                UserName = "new@example.com"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
             userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
             userManager.Setup(manager => manager.UpdateAsync(user)).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure" }));
@@ -73,7 +79,11 @@ namespace RuntimeApps.Authentication.Test {
                 PasswordHash = "attacker-hash",
                 SecurityStamp = "old-stamp"
             };
-            var requested = new IdentityUser { Email = existing.Email, UserName = "new-name", PhoneNumber = "222" };
+            var requested = new IdentityUser {
+                Email = existing.Email,
+                UserName = "new-name",
+                PhoneNumber = "222"
+            };
             var calls = new List<string>();
             IdentityUser written = null;
 
@@ -113,7 +123,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var pending = new IdentityUser { Email = "victim@example.com", UserName = "victim@example.com" };
+            var pending = new IdentityUser {
+                Email = "victim@example.com",
+                UserName = "victim@example.com"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(pending.Email)).ReturnsAsync(pending);
             workflow.Setup(service => service.StartAsync(pending, VerificationPurpose.Registration, VerificationChannel.Email,
                     pending.Email, null, null, It.IsAny<CancellationToken>()))
@@ -135,13 +148,19 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", UserName = "pending@example.com" };
+            var existing = new IdentityUser {
+                Email = "pending@example.com",
+                UserName = "pending@example.com"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
             workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
                     existing.Email, null, null, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(VerificationOperationResult.Success("real-handle", DateTimeOffset.UtcNow.AddMinutes(10)));
             userManager.Setup(manager => manager.UpdateAsync(existing))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure", Description = "internal" }));
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError {
+                    Code = "ConcurrencyFailure",
+                    Description = "internal"
+                }));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
                 .RegisterAsync(new IdentityUser { Email = existing.Email }, "OwnerPassword!1", TestContext.Current.CancellationToken);
@@ -158,7 +177,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", UserName = "pending@example.com" };
+            var existing = new IdentityUser {
+                Email = "pending@example.com",
+                UserName = "pending@example.com"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
             workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
                     existing.Email, null, null, It.IsAny<CancellationToken>()))
@@ -176,7 +198,11 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", UserName = "old-name", PasswordHash = "attacker-hash" };
+            var existing = new IdentityUser {
+                Email = "pending@example.com",
+                UserName = "old-name",
+                PasswordHash = "attacker-hash"
+            };
             var names = new List<string>();
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
             workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
@@ -187,7 +213,10 @@ namespace RuntimeApps.Authentication.Test {
                 .Returns(() => { names.Add(existing.UserName); return Task.FromResult(IdentityResult.Success); });
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "taken-name" }, "OwnerPassword!1", TestContext.Current.CancellationToken);
+                .RegisterAsync(new IdentityUser {
+                    Email = existing.Email,
+                    UserName = "taken-name"
+                }, "OwnerPassword!1", TestContext.Current.CancellationToken);
 
             Assert.Equal("real-handle", result.Data.VerificationHandle);
             Assert.Equal(["taken-name", "old-name"], names);
@@ -202,7 +231,11 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", UserName = "pending@example.com", PasswordHash = "owner-hash" };
+            var existing = new IdentityUser {
+                Email = "pending@example.com",
+                UserName = "pending@example.com",
+                PasswordHash = "owner-hash"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
             workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
                     existing.Email, null, null, It.IsAny<CancellationToken>()))
@@ -224,7 +257,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", PasswordHash = "owner-hash" };
+            var existing = new IdentityUser {
+                Email = "pending@example.com",
+                PasswordHash = "owner-hash"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
 
             var result = await CreateService(userManager, emailManager, workflow, account, RejectingValidator(),
@@ -245,7 +281,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true };
+            var existing = new IdentityUser {
+                Email = "confirmed@example.com",
+                EmailConfirmed = true
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
 
             var service = CreateService(userManager, emailManager, workflow, account);
@@ -265,14 +304,22 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var existing = new IdentityUser { Email = "pending@example.com", UserName = "original-name", PhoneNumber = "123", EmailConfirmed = false };
+            var existing = new IdentityUser {
+                Email = "pending@example.com",
+                UserName = "original-name",
+                PhoneNumber = "123",
+                EmailConfirmed = false
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(existing.Email)).ReturnsAsync(existing);
             workflow.Setup(service => service.StartAsync(existing, VerificationPurpose.Registration, VerificationChannel.Email,
                     existing.Email, null, null, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(VerificationOperationResult.Failure("VerificationRateLimited", "Internal limit detail"));
 
             var result = await CreateService(userManager, emailManager, workflow, account)
-                .RegisterAsync(new IdentityUser { Email = existing.Email, UserName = "replacement-name" }, "ReplacementPassword!1", TestContext.Current.CancellationToken);
+                .RegisterAsync(new IdentityUser {
+                    Email = existing.Email,
+                    UserName = "replacement-name"
+                }, "ReplacementPassword!1", TestContext.Current.CancellationToken);
 
             Assert.True(result.Succeeded);
             Assert.NotNull(result.Data);
@@ -294,7 +341,10 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
+            var user = new IdentityUser {
+                Email = "new@example.com",
+                UserName = "new@example.com"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
             userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
             workflow.Setup(service => service.StartAsync(user, VerificationPurpose.Registration, VerificationChannel.Email,
@@ -317,10 +367,16 @@ namespace RuntimeApps.Authentication.Test {
             var emailManager = new Mock<IUserEmailManager<IdentityUser>>();
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
-            var user = new IdentityUser { Email = "new@example.com", UserName = "new-user" };
+            var user = new IdentityUser {
+                Email = "new@example.com",
+                UserName = "new-user"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
             userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1"))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = code, Description = "Sensitive identity detail" }));
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError {
+                    Code = code,
+                    Description = "Sensitive identity detail"
+                }));
 
             var service = CreateService(userManager, emailManager, workflow, account);
             var result = await service.RegisterAsync(user, "StrongPassword!1", TestContext.Current.CancellationToken);
@@ -345,8 +401,15 @@ namespace RuntimeApps.Authentication.Test {
             var account = new Mock<IUserAccountService<IdentityUser>>();
             var logger = new Mock<Microsoft.Extensions.Logging.ILogger<RegistrationService<IdentityUser, string>>>();
             logger.Setup(item => item.IsEnabled(It.IsAny<Microsoft.Extensions.Logging.LogLevel>())).Returns(true);
-            var user = new IdentityUser { Email = "owner@example.com", UserName = "owner@example.com" };
-            var existing = pendingAccount ? new IdentityUser { Email = user.Email, UserName = user.Email, PasswordHash = "old-hash" } : null;
+            var user = new IdentityUser {
+                Email = "owner@example.com",
+                UserName = "owner@example.com"
+            };
+            var existing = pendingAccount ? new IdentityUser {
+                Email = user.Email,
+                UserName = user.Email,
+                PasswordHash = "old-hash"
+            } : null;
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync(existing);
             userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
             workflow.Setup(service => service.StartAsync(existing ?? user, VerificationPurpose.Registration, VerificationChannel.Email,
@@ -394,7 +457,10 @@ namespace RuntimeApps.Authentication.Test {
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
             using var cancellation = new CancellationTokenSource();
-            var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
+            var user = new IdentityUser {
+                Email = "new@example.com",
+                UserName = "new@example.com"
+            };
             emailManager.Setup(manager => manager.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
             userManager.Setup(manager => manager.CreateAsync(user, "StrongPassword!1")).ReturnsAsync(IdentityResult.Success);
             workflow.Setup(service => service.StartAsync(
@@ -419,9 +485,15 @@ namespace RuntimeApps.Authentication.Test {
             var workflow = new Mock<IVerificationWorkflowService<IdentityUser, string>>();
             var account = new Mock<IUserAccountService<IdentityUser>>();
             emailManager.Setup(manager => manager.FindByEmailAsync("confirmed@example.com"))
-                .ReturnsAsync(new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true });
+                .ReturnsAsync(new IdentityUser {
+                    Email = "confirmed@example.com",
+                    EmailConfirmed = true
+                });
             emailManager.Setup(manager => manager.FindByEmailAsync("pending@example.com"))
-                .ReturnsAsync(new IdentityUser { Email = "pending@example.com", EmailConfirmed = false });
+                .ReturnsAsync(new IdentityUser {
+                    Email = "pending@example.com",
+                    EmailConfirmed = false
+                });
             emailManager.Setup(manager => manager.FindByEmailAsync("unknown@example.com")).ReturnsAsync((IdentityUser)null);
             var service = CreateService(userManager, emailManager, workflow, account, RejectingValidator());
 
@@ -451,7 +523,10 @@ namespace RuntimeApps.Authentication.Test {
             validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
                 .ReturnsAsync(IdentityResult.Success);
             emailManager.Setup(manager => manager.FindByEmailAsync("confirmed@example.com"))
-                .ReturnsAsync(new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true });
+                .ReturnsAsync(new IdentityUser {
+                    Email = "confirmed@example.com",
+                    EmailConfirmed = true
+                });
             var candidate = new IdentityUser { Email = "confirmed@example.com" };
 
             var result = await CreateService(userManager, emailManager, workflow, account, validator.Object)
@@ -470,7 +545,10 @@ namespace RuntimeApps.Authentication.Test {
             var account = new Mock<IUserAccountService<IdentityUser>>();
             var validator = RejectingValidator();
             emailManager.Setup(manager => manager.FindByEmailAsync("confirmed@example.com"))
-                .ReturnsAsync(new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true });
+                .ReturnsAsync(new IdentityUser {
+                    Email = "confirmed@example.com",
+                    EmailConfirmed = true
+                });
             var service = CreateService(userManager, emailManager, workflow, account, validator,
                 new VerificationOptions { ValidatePasswordBeforeAccountLookup = false });
 
@@ -500,14 +578,13 @@ namespace RuntimeApps.Authentication.Test {
                 userManager, emailManager, workflow, account, [AcceptingValidator()], null, options));
         }
 
-        private static RegistrationService<IdentityUser, string> CreateService(
-            Mock<IUserManager<IdentityUser>> userManager,
-            Mock<IUserEmailManager<IdentityUser>> emailManager,
-            Mock<IVerificationWorkflowService<IdentityUser, string>> workflow,
-            Mock<IUserAccountService<IdentityUser>> account,
-            IPasswordValidator<IdentityUser> validator = null,
-            VerificationOptions options = null,
-            Microsoft.Extensions.Logging.ILogger<RegistrationService<IdentityUser, string>> logger = null) =>
+        private static RegistrationService<IdentityUser, string> CreateService(Mock<IUserManager<IdentityUser>> userManager,
+                                                                               Mock<IUserEmailManager<IdentityUser>> emailManager,
+                                                                               Mock<IVerificationWorkflowService<IdentityUser, string>> workflow,
+                                                                               Mock<IUserAccountService<IdentityUser>> account,
+                                                                               IPasswordValidator<IdentityUser> validator = null,
+                                                                               VerificationOptions options = null,
+                                                                               Microsoft.Extensions.Logging.ILogger<RegistrationService<IdentityUser, string>> logger = null) =>
             new(userManager.Object, emailManager.Object, workflow.Object, account.Object,
                 [validator ?? AcceptingValidator()], IdentityManager(), Options.Create(options ?? new VerificationOptions()),
                 logger: logger);
@@ -526,7 +603,10 @@ namespace RuntimeApps.Authentication.Test {
         private static IPasswordValidator<IdentityUser> RejectingValidator() {
             var validator = new Mock<IPasswordValidator<IdentityUser>>();
             validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 6 characters." }));
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError {
+                    Code = "PasswordTooShort",
+                    Description = "Passwords must be at least 6 characters."
+                }));
             return validator.Object;
         }
 

@@ -80,8 +80,12 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         /// <summary>Signs a token directly, so a test can build tokens the library itself would never issue.</summary>
-        public static string Mint(SecurityKey key, string algorithm, string issuer = Issuer, string audience = Audience,
-            DateTime? notBefore = null, DateTime? expires = null) {
+        public static string Mint(SecurityKey key,
+                                  string algorithm,
+                                  string issuer = Issuer,
+                                  string audience = Audience,
+                                  DateTime? notBefore = null,
+                                  DateTime? expires = null) {
             var token = new JwtSecurityToken(issuer, audience, new[] { new Claim(ClaimTypes.NameIdentifier, "42") },
                 notBefore, expires ?? DateTime.UtcNow.AddMinutes(10), new SigningCredentials(key, algorithm));
             return new JwtSecurityTokenHandler().WriteToken(token);
@@ -114,7 +118,11 @@ namespace RuntimeApps.Authentication.Test {
 
             public bool IsEnabled(LogLevel logLevel) => true;
 
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter) =>
+            public void Log<TState>(LogLevel logLevel,
+                                    EventId eventId,
+                                    TState state,
+                                    Exception exception,
+                                    Func<TState, Exception, string> formatter) =>
                 _entries.Add((logLevel, formatter(state, exception)));
         }
     }

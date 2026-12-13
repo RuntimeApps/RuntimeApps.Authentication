@@ -19,9 +19,8 @@ namespace RuntimeApps.Authentication.Shared.Security {
             if(uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
                 return false;
             if(!string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/" ||
-               !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)) {
+               !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
                 return false;
-            }
 
             normalized = uri.IsDefaultPort ? $"{uri.Scheme}://{uri.Host}" : $"{uri.Scheme}://{uri.Host}:{uri.Port}";
             return true;

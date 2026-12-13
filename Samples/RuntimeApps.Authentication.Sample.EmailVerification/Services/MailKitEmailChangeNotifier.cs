@@ -15,7 +15,11 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
         where TUser : class {
         private readonly SmtpVerificationOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
 
-        public async Task NotifyEmailChangedAsync(TUser user, string previousEmail, string newEmail, EmailChangeInitiator initiator, CancellationToken cancellationToken = default) {
+        public async Task NotifyEmailChangedAsync(TUser user,
+                                                  string previousEmail,
+                                                  string newEmail,
+                                                  EmailChangeInitiator initiator,
+                                                  CancellationToken cancellationToken = default) {
             var message = new MimeMessage();
             message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
             message.To.Add(MailboxAddress.Parse(previousEmail));

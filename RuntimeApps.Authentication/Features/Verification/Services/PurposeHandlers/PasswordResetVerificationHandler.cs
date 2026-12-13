@@ -16,8 +16,7 @@ namespace RuntimeApps.Authentication.Features.Verification.Services.PurposeHandl
         private readonly ILookupNormalizer _normalizer;
         private readonly ForgotPasswordOptions _options;
 
-        public PasswordResetVerificationHandler(
-            IUserPasswordManager<TUser> passwordManager, ILookupNormalizer normalizer, IOptions<ForgotPasswordOptions> options) {
+        public PasswordResetVerificationHandler(IUserPasswordManager<TUser> passwordManager, ILookupNormalizer normalizer, IOptions<ForgotPasswordOptions> options) {
             _passwordManager = passwordManager ?? throw new ArgumentNullException(nameof(passwordManager));
             _normalizer = normalizer ?? throw new ArgumentNullException(nameof(normalizer));
             _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
@@ -37,7 +36,11 @@ namespace RuntimeApps.Authentication.Features.Verification.Services.PurposeHandl
 
         public VerificationDelivery GetDelivery(VerificationRequest<TKey> request) =>
             _options.Method == ForgotPasswordMethod.Link
-                ? new VerificationDelivery { TokenType = VerificationTokenGeneratorType.Link, IncludeHandle = true, FrontendUrl = _options.FrontendResetUrl }
+                ? new VerificationDelivery {
+                    TokenType = VerificationTokenGeneratorType.Link,
+                    IncludeHandle = true,
+                    FrontendUrl = _options.FrontendResetUrl
+                }
                 : new VerificationDelivery { TokenType = VerificationTokenGeneratorType.Code };
 
         public Task<Result<TUser>> CompleteAsync(TUser user, VerificationRequest<TKey> request, CancellationToken cancellationToken) =>

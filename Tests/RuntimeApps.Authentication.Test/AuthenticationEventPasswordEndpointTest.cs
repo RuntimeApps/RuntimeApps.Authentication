@@ -16,7 +16,10 @@ namespace RuntimeApps.Authentication.Test {
         private const string ChangeBody = "{\"CurrentPassword\":\"old-VALUE\",\"NewPassword\":\"Passw0rd!-VALUE\"}";
         private const string AddBody = "{\"Password\":\"Passw0rd!-VALUE\"}";
 
-        private readonly IdentityUser<int> _user = new() { Id = 42, UserName = "alice" };
+        private readonly IdentityUser<int> _user = new() {
+            Id = 42,
+            UserName = "alice"
+        };
         private readonly Mock<IUserManager<IdentityUser<int>>> _users = new();
         private readonly Mock<IUserPasswordManager<IdentityUser<int>>> _passwords = new();
         private readonly RecordingEventPublisher _events = new();

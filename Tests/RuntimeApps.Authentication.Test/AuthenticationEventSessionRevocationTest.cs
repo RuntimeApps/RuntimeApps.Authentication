@@ -12,7 +12,10 @@ using System.Security.Claims;
 namespace RuntimeApps.Authentication.Test {
     /// <summary>The events published by session revocation, and how the publisher attributes an actor.</summary>
     public class AuthenticationEventSessionRevocationTest {
-        private readonly IdentityUser _user = new() { Id = "user-1", UserName = "alice" };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            UserName = "alice"
+        };
         private readonly Mock<IUserSecurityStampManager<IdentityUser>> _stamp = new();
         private readonly Mock<IRefreshTokenService<string>> _refresh = new();
         private readonly RecordingEventPublisher _events = new();
@@ -120,7 +123,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task Publisher_KeepsAnActorTheCallerSetExplicitly() {
-            var published = await PublishAs("admin-1", new PasswordChanged { SubjectUserId = "user-1", ActorUserId = "support-7" });
+            var published = await PublishAs("admin-1", new PasswordChanged {
+                SubjectUserId = "user-1",
+                ActorUserId = "support-7"
+            });
 
             Assert.Equal("support-7", published.ActorUserId);
         }

@@ -9,8 +9,7 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData("person@company.com", "company.com", true)]
         [InlineData("person@company.com", "other.com", false)]
         [InlineData("person@example.com", null, false)]
-        public void GoogleEmailTrust_RequiresVerifiedEmailAndTrustedDomain(
-            string email, string hostedDomain, bool expected) {
+        public void GoogleEmailTrust_RequiresVerifiedEmailAndTrustedDomain(string email, string hostedDomain, bool expected) {
             var result = new ExternalLoginProviderResult<object> {
                 User = new object(),
                 Email = email,
@@ -77,7 +76,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public void ResultWithoutExplicitMode_DefaultsToVerified() {
-            var result = new ExternalLoginProviderResult<object> { User = new object(), Email = "person@example.com" };
+            var result = new ExternalLoginProviderResult<object> {
+                User = new object(),
+                Email = "person@example.com"
+            };
 
             Assert.Equal(ExternalLoginEmailTrustMode.Verified, result.EmailTrustMode);
             Assert.False(_policy.IsEmailTrusted("CUSTOM", result));

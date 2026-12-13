@@ -129,7 +129,10 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             return builder;
         }
 
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> UseJwt<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, string scheme, IConfiguration configuration, Action<JwtBearerOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> UseJwt<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder,
+                                                                                                      string scheme,
+                                                                                                      IConfiguration configuration,
+                                                                                                      Action<JwtBearerOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(configuration);
@@ -188,8 +191,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// <param name="configureCookie">Reaches rarer cookie settings (events, ticket store). It runs after the library's
         /// defaults, and the startup validator still judges the result.</param>
         /// <exception cref="InvalidOperationException">Called twice, or the scheme is already registered by <c>AddCookie</c>.</exception>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddCookieSession<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder,
-            Action<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions> configure = null, Action<CookieAuthenticationOptions> configureCookie = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddCookieSession<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<RuntimeApps.Authentication.Features.Account.Models.CookieSessionOptions> configure = null, Action<CookieAuthenticationOptions> configureCookie = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             if(builder.Services.Any(d => d.ServiceType == typeof(CookieSessionSchemeMarker)))
@@ -268,8 +270,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// </summary>
         /// <param name="scheme">The JWT bearer scheme to protect.</param>
         /// <param name="configure">Sets <see cref="RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions"/>, for example <c>Enabled = false</c>.</param>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddJwtSessionValidation<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, string scheme,
-            Action<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddJwtSessionValidation<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, string scheme, Action<RuntimeApps.Authentication.Features.Account.Models.JwtSessionValidationOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentException.ThrowIfNullOrWhiteSpace(scheme);

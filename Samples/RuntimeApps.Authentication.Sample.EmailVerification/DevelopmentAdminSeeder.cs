@@ -27,7 +27,10 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification {
 
             var admin = await users.FindByNameAsync(email);
             if(admin == null) {
-                admin = new IdentityUser<int>(email) { Email = email, EmailConfirmed = true };
+                admin = new IdentityUser<int>(email) {
+                    Email = email,
+                    EmailConfirmed = true
+                };
                 var created = await users.CreateAsync(admin, password);
                 if(!created.Succeeded) {
                     logger.LogWarning("The administrator could not be created: {Errors}", string.Join("; ", created.Errors.Select(e => e.Description)));

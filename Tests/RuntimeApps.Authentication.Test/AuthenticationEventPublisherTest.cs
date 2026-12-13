@@ -90,7 +90,11 @@ namespace RuntimeApps.Authentication.Test {
 
             public bool IsEnabled(LogLevel logLevel) => true;
 
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter) =>
+            public void Log<TState>(LogLevel logLevel,
+                                    EventId eventId,
+                                    TState state,
+                                    Exception exception,
+                                    Func<TState, Exception, string> formatter) =>
                 Entries.Enqueue((logLevel, formatter(state, exception), exception));
         }
 
@@ -129,12 +133,11 @@ namespace RuntimeApps.Authentication.Test {
 
         private static string UniqueName() => "test." + Guid.NewGuid().ToString("N");
 
-        private static AuthenticationEventPublisher Publisher(
-            IEnumerable<IAuthenticationEventSink> sinks,
-            Action<AuthenticationEventOptions> configure = null,
-            IHttpContextAccessor accessor = null,
-            TimeProvider time = null,
-            ILogger<AuthenticationEventPublisher> logger = null) {
+        private static AuthenticationEventPublisher Publisher(IEnumerable<IAuthenticationEventSink> sinks,
+                                                              Action<AuthenticationEventOptions> configure = null,
+                                                              IHttpContextAccessor accessor = null,
+                                                              TimeProvider time = null,
+                                                              ILogger<AuthenticationEventPublisher> logger = null) {
             // A long default limit, so a slow machine can never turn a "sink threw" test into a timeout. Timeout tests shorten it.
             var options = new AuthenticationEventOptions { SinkTimeout = TimeSpan.FromSeconds(30) };
             configure?.Invoke(options);
@@ -205,7 +208,10 @@ namespace RuntimeApps.Authentication.Test {
             var sink = new RecordingSink();
             var name = UniqueName();
 
-            await Publisher([sink]).PublishAsync(new TestEvent(name, "suspended") { SubjectUserId = "7", ActorUserId = "1" });
+            await Publisher([sink]).PublishAsync(new TestEvent(name, "suspended") {
+                SubjectUserId = "7",
+                ActorUserId = "1"
+            });
 
             var received = Assert.IsType<TestEvent>(Assert.Single(sink.Events));
             Assert.Equal(name, received.Name);

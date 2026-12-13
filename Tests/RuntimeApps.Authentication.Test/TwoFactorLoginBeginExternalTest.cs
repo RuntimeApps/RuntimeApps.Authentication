@@ -11,7 +11,10 @@ namespace RuntimeApps.Authentication.Test {
     /// <summary>Second-factor policy for users who signed in with an external provider.</summary>
     public class TwoFactorLoginBeginExternalTest {
         private static readonly DateTimeOffset Now = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
-        private static readonly IdentityUser<int> User = new() { Id = 7, UserName = "alice" };
+        private static readonly IdentityUser<int> User = new() {
+            Id = 7,
+            UserName = "alice"
+        };
 
         private sealed class Context {
             public Mock<ITwoFactorChallengeStore<int>> Store { get; } = new();

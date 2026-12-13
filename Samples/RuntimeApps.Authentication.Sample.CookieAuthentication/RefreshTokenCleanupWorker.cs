@@ -9,9 +9,7 @@ namespace RuntimeApps.Authentication.Sample.CookieAuthentication {
     /// worker repeats the call until a batch comes back smaller than that. Running this on several instances at
     /// once is safe; deletes are idempotent and only ever remove records that are already inactive.
     /// </summary>
-    public sealed class RefreshTokenCleanupWorker(
-        IServiceScopeFactory scopeFactory,
-        ILogger<RefreshTokenCleanupWorker> logger): BackgroundService {
+    public sealed class RefreshTokenCleanupWorker(IServiceScopeFactory scopeFactory, ILogger<RefreshTokenCleanupWorker> logger): BackgroundService {
         private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(1);
         private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
 

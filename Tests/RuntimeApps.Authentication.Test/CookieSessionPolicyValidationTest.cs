@@ -21,8 +21,10 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         /// <summary>Registers the scheme with a secure baseline plus <paramref name="configure"/>, and the issuer for <paramref name="sessionScheme"/>.</summary>
-        private static ServiceProvider Build(Action<CookieAuthenticationOptions> configure, string sessionScheme = Scheme,
-            bool applyBaseline = true, Action<Microsoft.AspNetCore.Authentication.AuthenticationBuilder> extra = null) {
+        private static ServiceProvider Build(Action<CookieAuthenticationOptions> configure,
+                                             string sessionScheme = Scheme,
+                                             bool applyBaseline = true,
+                                             Action<Microsoft.AspNetCore.Authentication.AuthenticationBuilder> extra = null) {
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddDataProtection().UseEphemeralDataProtectionProvider();

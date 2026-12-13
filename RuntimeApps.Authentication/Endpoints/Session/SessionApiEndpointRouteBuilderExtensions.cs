@@ -255,11 +255,10 @@ namespace RuntimeApps.Authentication.Endpoints.Session {
             SameSite = options.CookieSameSite
         });
 
-        private static void AppendRefreshCookie(
-            HttpContext context,
-            RefreshTokenOptions options,
-            string refreshToken,
-            DateTimeOffset expiresAt) {
+        private static void AppendRefreshCookie(HttpContext context,
+                                                RefreshTokenOptions options,
+                                                string refreshToken,
+                                                DateTimeOffset expiresAt) {
             context.Response.Cookies.Append(options.CookieName, refreshToken, new CookieOptions {
                 HttpOnly = true,
                 Secure = options.CookieSecure,

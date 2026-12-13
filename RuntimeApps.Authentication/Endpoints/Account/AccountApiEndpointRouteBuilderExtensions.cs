@@ -21,10 +21,7 @@ namespace RuntimeApps.Authentication.Endpoints.Account {
         /// re-authentication, only a signed-in session.
         /// </param>
         /// <remarks>Each endpoint also has its own <c>Map...Api</c> method, to expose only some of them.</remarks>
-        public static IEndpointRouteBuilder MapAccountManagementApi<TUser, TUserDto, TKey>(
-            this IEndpointRouteBuilder endpoints,
-            bool mapChangePassword = true,
-            bool mapAddPassword = true)
+        public static IEndpointRouteBuilder MapAccountManagementApi<TUser, TUserDto, TKey>(this IEndpointRouteBuilder endpoints, bool mapChangePassword = true, bool mapAddPassword = true)
             where TUser : IdentityUser<TKey>
             where TUserDto : class
             where TKey : IEquatable<TKey> {

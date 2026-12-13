@@ -32,7 +32,11 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string _1, string _2, bool signedIn) {
+        public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route,
+                                                                                          string body,
+                                                                                          string _1,
+                                                                                          string _2,
+                                                                                          bool signedIn) {
             var limiter = new Mock<IAuthenticationRateLimiter>();
             limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
                 .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(9))));
@@ -51,7 +55,11 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public async Task EachEndpoint_CountsItsOwnPolicyWithTheAccountIdAndClientAddress(string route, string body, string policy, string subject, bool signedIn) {
+        public async Task EachEndpoint_CountsItsOwnPolicyWithTheAccountIdAndClientAddress(string route,
+                                                                                          string body,
+                                                                                          string policy,
+                                                                                          string subject,
+                                                                                          bool signedIn) {
             var limiter = new Mock<IAuthenticationRateLimiter>();
             limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
                 .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Allowed));
@@ -104,7 +112,11 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public void EachEndpoint_DeclaresTooManyRequests(string route, string _1, string _2, string _3, bool _4) {
+        public void EachEndpoint_DeclaresTooManyRequests(string route,
+                                                         string _1,
+                                                         string _2,
+                                                         string _3,
+                                                         bool _4) {
             using var host = CreateHost(out _);
 
             var statuses = host.Endpoint(route).Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(m => m.StatusCode);
@@ -114,7 +126,11 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string _1, string policy, string _2, bool _3) {
+        public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route,
+                                                                                                 string _1,
+                                                                                                 string policy,
+                                                                                                 string _2,
+                                                                                                 bool _3) {
             using var optedIn = CreateHost(out _, services => EndpointTestHarness.UseAspNetCoreRateLimiting(services));
             using var optedOut = CreateHost(out _);
 
@@ -122,11 +138,10 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Null(optedOut.Endpoint(route).Metadata.GetMetadata<EnableRateLimitingAttribute>());
         }
 
-        private sealed record Mocks(
-            Mock<IUserAccountService<IdentityUser<int>>> Account,
-            Mock<IUserManager<IdentityUser<int>>> Users,
-            Mock<IUserPasswordManager<IdentityUser<int>>> Passwords,
-            Mock<IExternalLoginService<IdentityUser<int>>> Links);
+        private sealed record Mocks(Mock<IUserAccountService<IdentityUser<int>>> Account,
+                                    Mock<IUserManager<IdentityUser<int>>> Users,
+                                    Mock<IUserPasswordManager<IdentityUser<int>>> Passwords,
+                                    Mock<IExternalLoginService<IdentityUser<int>>> Links);
 
         private static EndpointTestHarness CreateHost(out Mocks mocks, Action<IServiceCollection> configure = null) {
             var account = new Mock<IUserAccountService<IdentityUser<int>>>();

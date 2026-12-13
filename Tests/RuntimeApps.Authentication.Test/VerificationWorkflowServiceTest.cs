@@ -309,7 +309,10 @@ namespace RuntimeApps.Authentication.Test {
             await using var h = await Harness.CreateAsync();
             var workflow = h.CreateWorkflow();
             var handle = await h.StartAsync(workflow, VerificationPurpose.EmailChange, NewEmail);
-            h.EmailManager.Setup(manager => manager.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser { Id = 2, Email = NewEmail });
+            h.EmailManager.Setup(manager => manager.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser {
+                Id = 2,
+                Email = NewEmail
+            });
 
             var result = await workflow.VerifyAsync(handle, h.Sender.LastCode, VerificationPurpose.EmailChange, VerificationChannel.Email, TestContext.Current.CancellationToken);
 
@@ -408,7 +411,10 @@ namespace RuntimeApps.Authentication.Test {
             public List<(VerificationCodeContext<TestUser, int> Context, string Code)> Sent { get; } = [];
             public string LastCode => Sent[^1].Code;
 
-            public Task SendAsync(VerificationCodeContext<TestUser, int> context, string code, DateTimeOffset expiresAt, CancellationToken cancellationToken = default) {
+            public Task SendAsync(VerificationCodeContext<TestUser, int> context,
+                                  string code,
+                                  DateTimeOffset expiresAt,
+                                  CancellationToken cancellationToken = default) {
                 Sent.Add((context, code));
                 return Task.CompletedTask;
             }
@@ -419,22 +425,44 @@ namespace RuntimeApps.Authentication.Test {
             private bool _fired;
             public Func<Task> BeforeFirstConsume { get; init; }
 
-            public Task<bool> TryCreateAsync(VerificationRequest<int> request, DateTimeOffset sendsSince, int maximumSendsPerHour, CancellationToken cancellationToken = default) =>
+            public Task<bool> TryCreateAsync(VerificationRequest<int> request,
+                                             DateTimeOffset sendsSince,
+                                             int maximumSendsPerHour,
+                                             CancellationToken cancellationToken = default) =>
                 inner.TryCreateAsync(request, sendsSince, maximumSendsPerHour, cancellationToken);
 
-            public Task<bool> TrySetInitialVerifierAsync(int requestId, string verifier, DateTimeOffset sentAt, DateTimeOffset expiresAt, CancellationToken cancellationToken = default) =>
+            public Task<bool> TrySetInitialVerifierAsync(int requestId,
+                                                         string verifier,
+                                                         DateTimeOffset sentAt,
+                                                         DateTimeOffset expiresAt,
+                                                         CancellationToken cancellationToken = default) =>
                 inner.TrySetInitialVerifierAsync(requestId, verifier, sentAt, expiresAt, cancellationToken);
 
             public Task<VerificationRequest<int>> FindByHandleHashAsync(string handleHash, CancellationToken cancellationToken = default) =>
                 inner.FindByHandleHashAsync(handleHash, cancellationToken);
 
-            public Task<bool> TryResendAsync(int requestId, int expectedCodeVersion, string newCodeVerifier, DateTimeOffset now, DateTimeOffset expiresAt, TimeSpan resendCooldown, DateTimeOffset sendsSince, int maximumSendsPerHour, CancellationToken cancellationToken = default) =>
+            public Task<bool> TryResendAsync(int requestId,
+                                             int expectedCodeVersion,
+                                             string newCodeVerifier,
+                                             DateTimeOffset now,
+                                             DateTimeOffset expiresAt,
+                                             TimeSpan resendCooldown,
+                                             DateTimeOffset sendsSince,
+                                             int maximumSendsPerHour,
+                                             CancellationToken cancellationToken = default) =>
                 inner.TryResendAsync(requestId, expectedCodeVersion, newCodeVerifier, now, expiresAt, resendCooldown, sendsSince, maximumSendsPerHour, cancellationToken);
 
-            public Task<bool> TryIncrementFailedAttemptsAsync(int requestId, int expectedCodeVersion, int maximumFailedAttempts, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+            public Task<bool> TryIncrementFailedAttemptsAsync(int requestId,
+                                                              int expectedCodeVersion,
+                                                              int maximumFailedAttempts,
+                                                              DateTimeOffset now,
+                                                              CancellationToken cancellationToken = default) =>
                 inner.TryIncrementFailedAttemptsAsync(requestId, expectedCodeVersion, maximumFailedAttempts, now, cancellationToken);
 
-            public async Task<bool> TryConsumeAsync(int requestId, int expectedCodeVersion, DateTimeOffset now, CancellationToken cancellationToken = default) {
+            public async Task<bool> TryConsumeAsync(int requestId,
+                                                    int expectedCodeVersion,
+                                                    DateTimeOffset now,
+                                                    CancellationToken cancellationToken = default) {
                 if(!_fired && BeforeFirstConsume != null) {
                     _fired = true;
                     await BeforeFirstConsume();
@@ -442,10 +470,18 @@ namespace RuntimeApps.Authentication.Test {
                 return await inner.TryConsumeAsync(requestId, expectedCodeVersion, now, cancellationToken);
             }
 
-            public Task SupersedePendingAsync(int userId, VerificationPurpose purpose, VerificationChannel channel, string normalizedDestination, CancellationToken cancellationToken = default) =>
+            public Task SupersedePendingAsync(int userId,
+                                              VerificationPurpose purpose,
+                                              VerificationChannel channel,
+                                              string normalizedDestination,
+                                              CancellationToken cancellationToken = default) =>
                 inner.SupersedePendingAsync(userId, purpose, channel, normalizedDestination, cancellationToken);
 
-            public Task SupersedeOtherPendingAsync(int userId, VerificationPurpose purpose, VerificationChannel channel, int keepRequestId, CancellationToken cancellationToken = default) =>
+            public Task SupersedeOtherPendingAsync(int userId,
+                                                   VerificationPurpose purpose,
+                                                   VerificationChannel channel,
+                                                   int keepRequestId,
+                                                   CancellationToken cancellationToken = default) =>
                 inner.SupersedeOtherPendingAsync(userId, purpose, channel, keepRequestId, cancellationToken);
         }
 
@@ -540,7 +576,12 @@ namespace RuntimeApps.Authentication.Test {
                 ResendCooldown = TimeSpan.FromSeconds(30),
                 MaximumSendsPerHour = 5
             };
-            public TestUser User { get; } = new() { Id = 1, Email = OldEmail, UserName = OldEmail, EmailConfirmed = true };
+            public TestUser User { get; } = new() {
+                Id = 1,
+                Email = OldEmail,
+                UserName = OldEmail,
+                EmailConfirmed = true
+            };
             public Mock<IUserManager<TestUser>> UserManager { get; } = new();
             public Mock<IUserEmailManager<TestUser>> EmailManager { get; }
             public Mock<IUserPasswordManager<TestUser>> PasswordManager { get; } = new();
@@ -572,8 +613,7 @@ namespace RuntimeApps.Authentication.Test {
                 return new Harness(connection, db);
             }
 
-            public Workflow CreateWorkflow(IVerificationRequestStore<int> store = null, IEnumerable<PurposeHandler> handlers = null,
-                RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts.IAuthenticationEventPublisher events = null) =>
+            public Workflow CreateWorkflow(IVerificationRequestStore<int> store = null, IEnumerable<PurposeHandler> handlers = null, RuntimeApps.Authentication.Features.AuthenticationEvents.Contracts.IAuthenticationEventPublisher events = null) =>
                 new(store ?? Store,
                     new RandomVerificationCodeGenerator<TestUser, int>(),
                     new DataProtectionVerificationCodeVerifier<int>(_dataProtection),
@@ -587,7 +627,10 @@ namespace RuntimeApps.Authentication.Test {
                     handlers,
                     events);
 
-            public async Task<string> StartAsync(Workflow workflow, VerificationPurpose purpose, string destination, VerificationChannel channel = VerificationChannel.Email) {
+            public async Task<string> StartAsync(Workflow workflow,
+                                                 VerificationPurpose purpose,
+                                                 string destination,
+                                                 VerificationChannel channel = VerificationChannel.Email) {
                 var result = await workflow.StartAsync(User, purpose, channel, destination);
                 Assert.True(result.Succeeded, result.ErrorCode);
                 return result.VerificationHandle;

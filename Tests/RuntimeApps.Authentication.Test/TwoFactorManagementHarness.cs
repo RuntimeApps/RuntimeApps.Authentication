@@ -21,7 +21,10 @@ namespace RuntimeApps.Authentication.Test {
         private TwoFactorManagementHarness(SqliteConnection connection, ManagementDbContext db, Action<TwoFactorOptions> configure) {
             _connection = connection;
             Db = db;
-            Options = new TwoFactorOptions { Issuer = "Acme", UsedCodeRetention = TimeSpan.FromMinutes(10) };
+            Options = new TwoFactorOptions {
+                Issuer = "Acme",
+                UsedCodeRetention = TimeSpan.FromMinutes(10)
+            };
             configure?.Invoke(Options);
             Store = new EfTwoFactorChallengeStore<ManagementDbContext, int>(db);
 
@@ -41,12 +44,21 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         public RecordingEventPublisher Events { get; } = new();
-        public IdentityUser<int> User { get; } = new() { Id = 7, UserName = "alice" };
+        public IdentityUser<int> User { get; } = new() {
+            Id = 7,
+            UserName = "alice"
+        };
         public bool Enabled { get; set; }
         public bool LockedOut { get; set; }
         public bool Reauthenticated { get; set; } = true;
-        public FakeTwoFactorMethod Authenticator { get; } = new("authenticator") { Enrolled = false, ValidCode = "123456" };
-        public FakeTwoFactorMethod Other { get; } = new("sms", deliveryBased: true) { Enrolled = false, ValidCode = "654321" };
+        public FakeTwoFactorMethod Authenticator { get; } = new("authenticator") {
+            Enrolled = false,
+            ValidCode = "123456"
+        };
+        public FakeTwoFactorMethod Other { get; } = new("sms", deliveryBased: true) {
+            Enrolled = false,
+            ValidCode = "654321"
+        };
         public TestClock Clock { get; } = new(Start);
         public TwoFactorOptions Options { get; }
         public Mock<IUserTwoFactorManager<IdentityUser<int>>> TwoFactor { get; } = new();

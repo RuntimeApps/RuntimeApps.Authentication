@@ -24,9 +24,10 @@ namespace RuntimeApps.Authentication.Test {
 
         // ---- registration ----
 
-        private static RegistrationService<IdentityUser, string> Registration(
-            Mock<IUserManager<IdentityUser>> users, Mock<IUserEmailManager<IdentityUser>> emails,
-            Mock<IVerificationWorkflowService<IdentityUser, string>> workflow, RecordingEventPublisher events) {
+        private static RegistrationService<IdentityUser, string> Registration(Mock<IUserManager<IdentityUser>> users,
+                                                                              Mock<IUserEmailManager<IdentityUser>> emails,
+                                                                              Mock<IVerificationWorkflowService<IdentityUser, string>> workflow,
+                                                                              RecordingEventPublisher events) {
             var validator = new Mock<IPasswordValidator<IdentityUser>>();
             validator.Setup(v => v.ValidateAsync(It.IsAny<UserManager<IdentityUser>>(), It.IsAny<IdentityUser>(), It.IsAny<string>()))
                 .ReturnsAsync(IdentityResult.Success);
@@ -50,7 +51,10 @@ namespace RuntimeApps.Authentication.Test {
             var users = new Mock<IUserManager<IdentityUser>>();
             var emails = new Mock<IUserEmailManager<IdentityUser>>();
             var events = new RecordingEventPublisher();
-            var user = new IdentityUser { Email = "new@example.com", UserName = "new@example.com" };
+            var user = new IdentityUser {
+                Email = "new@example.com",
+                UserName = "new@example.com"
+            };
             emails.Setup(m => m.FindByEmailAsync(user.Email)).ReturnsAsync((IdentityUser)null);
             users.Setup(m => m.CreateAsync(user, Password)).ReturnsAsync(IdentityResult.Success);
             users.Setup(m => m.UpdateAsync(user)).ReturnsAsync(IdentityResult.Success);
@@ -73,7 +77,10 @@ namespace RuntimeApps.Authentication.Test {
             var users = new Mock<IUserManager<IdentityUser>>();
             var emails = new Mock<IUserEmailManager<IdentityUser>>();
             var events = new RecordingEventPublisher();
-            var confirmed = new IdentityUser { Email = "confirmed@example.com", EmailConfirmed = true };
+            var confirmed = new IdentityUser {
+                Email = "confirmed@example.com",
+                EmailConfirmed = true
+            };
             var pending = new IdentityUser { Email = "pending@example.com" };
             emails.Setup(m => m.FindByEmailAsync(confirmed.Email)).ReturnsAsync(confirmed);
             emails.Setup(m => m.FindByEmailAsync(pending.Email)).ReturnsAsync(pending);
@@ -125,7 +132,10 @@ namespace RuntimeApps.Authentication.Test {
         public async Task ResetPassword_Success_PublishesPasswordReset_WithoutAnyCredential() {
             var events = new RecordingEventPublisher();
             var (service, workflow, passwords) = ForgotPassword(events);
-            var user = new IdentityUser { Email = "person@example.com", EmailConfirmed = true };
+            var user = new IdentityUser {
+                Email = "person@example.com",
+                EmailConfirmed = true
+            };
             workflow.Setup(w => w.CheckAsync(It.IsAny<string>(), It.IsAny<string>(), VerificationPurpose.PasswordReset,
                 VerificationChannel.Email, It.IsAny<CancellationToken>())).ReturnsAsync(new Result<IdentityUser>(user));
             workflow.Setup(w => w.VerifyAsync(It.IsAny<string>(), It.IsAny<string>(), VerificationPurpose.PasswordReset,
@@ -168,7 +178,12 @@ namespace RuntimeApps.Authentication.Test {
             jwt.Setup(p => p.GenerateTokenAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(new Token { AuthenticationToken = "access" });
             var refresh = new Mock<IRefreshTokenService<string>>();
             refresh.Setup(s => s.CreateSessionAsync("u1", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new RefreshTokenSession<string> { UserId = "u1", SessionId = sessionId, RefreshToken = "refresh", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+                .ReturnsAsync(new RefreshTokenSession<string> {
+                    UserId = "u1",
+                    SessionId = sessionId,
+                    RefreshToken = "refresh",
+                    ExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
+                });
             var context = new AuthenticationSessionContext();
             var issuer = new JwtAuthenticationSessionIssuer<IdentityUser, string>(jwt.Object, refresh.Object, context);
 

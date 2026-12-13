@@ -82,9 +82,11 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Equal(VerificationRequestStatus.Pending, await StatusOf("user"));
         }
 
-        private static VerificationRequest<int> CreateRequest(
-            int userId, string handleHash, DateTimeOffset now,
-            VerificationPurpose purpose = VerificationPurpose.Registration, string destination = "person@example.com") => new() {
+        private static VerificationRequest<int> CreateRequest(int userId,
+                                                              string handleHash,
+                                                              DateTimeOffset now,
+                                                              VerificationPurpose purpose = VerificationPurpose.Registration,
+                                                              string destination = "person@example.com") => new() {
                 UserId = userId,
                 Purpose = purpose,
                 Channel = VerificationChannel.Email,

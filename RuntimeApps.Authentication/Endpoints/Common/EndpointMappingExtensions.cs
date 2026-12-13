@@ -6,10 +6,7 @@ using RuntimeApps.Authentication.Endpoints.Security;
 namespace RuntimeApps.Authentication.Endpoints.Common {
     internal static class EndpointMappingExtensions {
         /// <summary>Fails at mapping time, naming every service of <paramref name="services"/> that is not registered.</summary>
-        internal static void RequireServices(
-            this IEndpointRouteBuilder endpoints,
-            string feature,
-            params Type[] services) {
+        internal static void RequireServices(this IEndpointRouteBuilder endpoints, string feature, params Type[] services) {
             var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
             var missing = availability == null ? services : services.Where(service => !availability.IsService(service)).ToArray();
             if(missing.Length > 0)

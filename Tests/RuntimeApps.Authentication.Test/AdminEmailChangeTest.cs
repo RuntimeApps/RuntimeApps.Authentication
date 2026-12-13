@@ -26,7 +26,12 @@ namespace RuntimeApps.Authentication.Test {
     public class AdminEmailChangeTest {
         private const string NewEmail = "new@example.com";
 
-        private readonly TestUser _user = new() { Id = 1, Email = "old@example.com", UserName = "old@example.com", EmailConfirmed = true };
+        private readonly TestUser _user = new() {
+            Id = 1,
+            Email = "old@example.com",
+            UserName = "old@example.com",
+            EmailConfirmed = true
+        };
         private readonly Mock<IForgotPasswordVerificationWorkflow<TestUser, int>> _workflow = new();
         private readonly Mock<IUserEmailManager<TestUser>> _emails = new();
         private readonly Mock<ISessionRevocationService<TestUser>> _sessions = new();
@@ -88,7 +93,12 @@ namespace RuntimeApps.Authentication.Test {
             await Sut().SetEmailAsAdministratorAsync(_user, NewEmail, TestContext.Current.CancellationToken);
             Assert.Equal(NewEmail, _user.UserName);
 
-            var custom = new TestUser { Id = 2, Email = "a@example.com", UserName = "alice", EmailConfirmed = true };
+            var custom = new TestUser {
+                Id = 2,
+                Email = "a@example.com",
+                UserName = "alice",
+                EmailConfirmed = true
+            };
             await Sut().SetEmailAsAdministratorAsync(custom, "b@example.com", TestContext.Current.CancellationToken);
             Assert.Equal("alice", custom.UserName);
         }
@@ -106,7 +116,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task AnAddressAnotherAccountHolds_IsAConflict_AndNothingHappens() {
-            _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser { Id = 2, Email = NewEmail });
+            _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser {
+                Id = 2,
+                Email = NewEmail
+            });
 
             var result = await Sut().SetEmailAsAdministratorAsync(_user, NewEmail, TestContext.Current.CancellationToken);
 
@@ -179,7 +192,12 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task TheVerifiedChange_TellsThePreviousAddress_AsTheUser() {
-            var changed = new TestUser { Id = 1, Email = NewEmail, UserName = NewEmail, EmailConfirmed = true };
+            var changed = new TestUser {
+                Id = 1,
+                Email = NewEmail,
+                UserName = NewEmail,
+                EmailConfirmed = true
+            };
             _workflow.Setup(w => w.CheckAsync("handle", "123456", VerificationPurpose.EmailChange, VerificationChannel.Email, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Result<TestUser>(_user));
             _workflow.Setup(w => w.VerifyAsync("handle", "123456", VerificationPurpose.EmailChange, VerificationChannel.Email, It.IsAny<CancellationToken>()))

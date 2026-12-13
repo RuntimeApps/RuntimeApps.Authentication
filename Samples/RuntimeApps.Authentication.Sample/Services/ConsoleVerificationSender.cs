@@ -13,11 +13,10 @@ namespace RuntimeApps.Authentication.Sample.Services {
     /// </remarks>
     public sealed class ConsoleVerificationSender<TUser, TKey>: IVerificationSender<TUser, TKey>
         where TKey : IEquatable<TKey> {
-        public Task SendAsync(
-            VerificationCodeContext<TUser, TKey> context,
-            string code,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default) {
+        public Task SendAsync(VerificationCodeContext<TUser, TKey> context,
+                              string code,
+                              DateTimeOffset expiresAt,
+                              CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentException.ThrowIfNullOrWhiteSpace(context.Destination);
             ArgumentException.ThrowIfNullOrWhiteSpace(code);

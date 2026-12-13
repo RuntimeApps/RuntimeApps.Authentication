@@ -63,7 +63,10 @@ namespace RuntimeApps.Authentication.Features.RateLimiting.Services {
                 policy.Dispose();
         }
 
-        private static async ValueTask<TimeSpan?> RejectAsync(PartitionedRateLimiter<string> limiter, string key, TimeSpan window, CancellationToken cancellationToken) {
+        private static async ValueTask<TimeSpan?> RejectAsync(PartitionedRateLimiter<string> limiter,
+                                                              string key,
+                                                              TimeSpan window,
+                                                              CancellationToken cancellationToken) {
             if(limiter == null)
                 return null;
             using var lease = await limiter.AcquireAsync(key, 1, cancellationToken);

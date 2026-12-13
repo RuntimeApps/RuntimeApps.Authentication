@@ -14,8 +14,7 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         private readonly IAuthenticationSchemeProvider _schemes;
         private readonly IOptionsMonitor<CookieAuthenticationOptions> _cookies;
 
-        public CookieSessionStartupValidator(IOptions<CookieSessionOptions> session, IAuthenticationSchemeProvider schemes,
-            IOptionsMonitor<CookieAuthenticationOptions> cookies) {
+        public CookieSessionStartupValidator(IOptions<CookieSessionOptions> session, IAuthenticationSchemeProvider schemes, IOptionsMonitor<CookieAuthenticationOptions> cookies) {
             _session = session;
             _schemes = schemes;
             _cookies = cookies;

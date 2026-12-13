@@ -17,12 +17,18 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(TwoFactorNoMethodBehavior.RequireTwoFactor)]
         [InlineData(TwoFactorNoMethodBehavior.AllowSignIn)]
         public void NoEnrolledMethodBehavior_AcceptsDefinedValues(TwoFactorNoMethodBehavior behavior) =>
-            new TwoFactorOptions { Issuer = "Acme", NoEnrolledMethodBehavior = behavior }.Validate();
+            new TwoFactorOptions {
+                Issuer = "Acme",
+                NoEnrolledMethodBehavior = behavior
+            }.Validate();
 
         [Fact]
         public void NoEnrolledMethodBehavior_RejectsUndefinedValue() =>
             Assert.Throws<InvalidOperationException>(() =>
-                new TwoFactorOptions { Issuer = "Acme", NoEnrolledMethodBehavior = (TwoFactorNoMethodBehavior)42 }.Validate());
+                new TwoFactorOptions {
+                    Issuer = "Acme",
+                    NoEnrolledMethodBehavior = (TwoFactorNoMethodBehavior)42
+                }.Validate());
 
         [Fact]
         public void NewOptions_BindFromConfiguration() {
@@ -49,12 +55,18 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(TwoFactorExternalLoginPolicy.RequireWhenEnabled)]
         [InlineData(TwoFactorExternalLoginPolicy.TrustProvider)]
         public void ExternalLoginPolicy_AcceptsDefinedValues(TwoFactorExternalLoginPolicy policy) =>
-            new TwoFactorOptions { Issuer = "Acme", ExternalLoginPolicy = policy }.Validate();
+            new TwoFactorOptions {
+                Issuer = "Acme",
+                ExternalLoginPolicy = policy
+            }.Validate();
 
         [Fact]
         public void ExternalLoginPolicy_RejectsUndefinedValue() =>
             Assert.Throws<InvalidOperationException>(() =>
-                new TwoFactorOptions { Issuer = "Acme", ExternalLoginPolicy = (TwoFactorExternalLoginPolicy)42 }.Validate());
+                new TwoFactorOptions {
+                    Issuer = "Acme",
+                    ExternalLoginPolicy = (TwoFactorExternalLoginPolicy)42
+                }.Validate());
 
         [Fact]
         public void ExternalLoginPolicy_BindsFromConfiguration() {
@@ -96,6 +108,9 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public void UserSendCooldown_CanBeTurnedOff() =>
-            new TwoFactorOptions { Issuer = "Acme", UserSendCooldown = TimeSpan.Zero }.Validate();
+            new TwoFactorOptions {
+                Issuer = "Acme",
+                UserSendCooldown = TimeSpan.Zero
+            }.Validate();
     }
 }

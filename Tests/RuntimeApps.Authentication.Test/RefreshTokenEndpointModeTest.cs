@@ -323,13 +323,12 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Null(app.Services.GetService<IAuthenticationRateLimiter>());
         }
 
-        private static EndpointHost CreateApp(
-            AuthenticationSessionMode mode,
-            IRefreshTokenService<string> refreshService,
-            IJwtProvider<IdentityUser> jwtProvider = null,
-            IAuthenticationRateLimiter limiter = null,
-            Action<CookieSessionOptions> configureCookie = null,
-            ISessionRevocationService<IdentityUser> sessionRevocation = null) {
+        private static EndpointHost CreateApp(AuthenticationSessionMode mode,
+                                              IRefreshTokenService<string> refreshService,
+                                              IJwtProvider<IdentityUser> jwtProvider = null,
+                                              IAuthenticationRateLimiter limiter = null,
+                                              Action<CookieSessionOptions> configureCookie = null,
+                                              ISessionRevocationService<IdentityUser> sessionRevocation = null) {
             var services = new ServiceCollection();
             var wrongDefault = mode == AuthenticationSessionMode.Jwt ? JwtDefaultScheme : CookieDefaultScheme;
             var authentication = services.AddAuthentication(options => {
@@ -408,12 +407,18 @@ namespace RuntimeApps.Authentication.Test {
             return refresh;
         }
 
-        private static IdentityUser NewUser() => new() { Id = "user-1", EmailConfirmed = true };
+        private static IdentityUser NewUser() => new() {
+            Id = "user-1",
+            EmailConfirmed = true
+        };
 
         private static ClaimsPrincipal PrincipalFor(IdentityUser user) => new(new ClaimsIdentity(
             new[] { new Claim(ClaimTypes.NameIdentifier, user.Id) }, "test"));
 
-        private static DefaultHttpContext NewRequest(EndpointHost app, string path, string refreshToken, bool asJson) {
+        private static DefaultHttpContext NewRequest(EndpointHost app,
+                                                     string path,
+                                                     string refreshToken,
+                                                     bool asJson) {
             var context = new DefaultHttpContext { RequestServices = app.Services };
             context.Request.Method = "POST";
             context.Request.Path = "/" + path;

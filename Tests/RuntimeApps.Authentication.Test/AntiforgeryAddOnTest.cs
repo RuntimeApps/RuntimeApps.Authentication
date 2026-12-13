@@ -74,7 +74,10 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
 
-        private static HttpRequestMessage Post(string path, string cookies, string origin, string token) {
+        private static HttpRequestMessage Post(string path,
+                                               string cookies,
+                                               string origin,
+                                               string token) {
             var request = new HttpRequestMessage(HttpMethod.Post, path);
             request.Headers.Add("Cookie", cookies);
             request.Headers.Add("Origin", origin);
@@ -148,9 +151,8 @@ namespace RuntimeApps.Authentication.Test {
             builder.AddEndpointFilter(async (context, next) => {
                 var http = context.HttpContext;
                 if(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method) ||
-                    HttpMethods.IsOptions(http.Request.Method) || HttpMethods.IsTrace(http.Request.Method)) {
+                    HttpMethods.IsOptions(http.Request.Method) || HttpMethods.IsTrace(http.Request.Method))
                     return await next(context);
-                }
 
                 var antiforgery = http.RequestServices.GetRequiredService<IAntiforgery>();
                 if(!await antiforgery.IsRequestValidAsync(http)) {

@@ -30,8 +30,15 @@ namespace RuntimeApps.Authentication.EF.Features.Verification.Configurations {
                 request.Channel,
                 request.CreatedAt
             });
-            builder.HasIndex(request => new { request.UserId, request.Purpose, request.Status });
-            builder.HasIndex(request => new { request.Status, request.ExpiresAt });
+            builder.HasIndex(request => new {
+                request.UserId,
+                request.Purpose,
+                request.Status
+            });
+            builder.HasIndex(request => new {
+                request.Status,
+                request.ExpiresAt
+            });
         }
     }
 }

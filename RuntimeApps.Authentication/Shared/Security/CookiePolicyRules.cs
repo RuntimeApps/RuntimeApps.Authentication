@@ -15,7 +15,12 @@ namespace RuntimeApps.Authentication.Shared.Security {
         /// Returns one message for every rule the cookie breaks. Whether the cookie is Secure at all is the caller's rule,
         /// because each cookie exposes that setting differently; this method only checks what depends on it.
         /// </summary>
-        internal static IEnumerable<string> Check(string name, bool secure, string path, string domain, SameSiteMode sameSite, bool httpOnly) {
+        internal static IEnumerable<string> Check(string name,
+                                                  bool secure,
+                                                  string path,
+                                                  string domain,
+                                                  SameSiteMode sameSite,
+                                                  bool httpOnly) {
             if(string.IsNullOrWhiteSpace(name)) {
                 yield return "The cookie name is required.";
                 yield break;

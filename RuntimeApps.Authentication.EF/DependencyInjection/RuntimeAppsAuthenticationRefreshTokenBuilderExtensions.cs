@@ -7,8 +7,7 @@ using RuntimeApps.Authentication.Features.RefreshTokens.Contracts;
 namespace RuntimeApps.Authentication.EF.DependencyInjection {
     public static class RuntimeAppsAuthenticationRefreshTokenBuilderExtensions {
         /// <summary>Registers the EF-backed refresh-token store for an Identity DbContext.</summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddEfRefreshTokenStore<TDbContext, TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddEfRefreshTokenStore<TDbContext, TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder)
             where TDbContext : DbContext
             where TUser : IdentityUser<TKey>, new()
             where TRole : IdentityRole<TKey>

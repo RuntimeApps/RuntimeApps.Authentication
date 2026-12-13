@@ -202,10 +202,17 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                 : _externalLoginProviders.Select(provider => provider.Provider)
                     .FirstOrDefault(name => string.Equals(name, requested, StringComparison.OrdinalIgnoreCase));
 
-        private Task LoginFailedAsync(AuthenticationMethod method, string reason, TUser user, string provider = null, string statusReason = null) =>
+        private Task LoginFailedAsync(AuthenticationMethod method,
+                                      string reason,
+                                      TUser user,
+                                      string provider = null,
+                                      string statusReason = null) =>
             _events.PublishForAsync(new LoginFailed(method, reason, provider, StatusReason: statusReason), user == null ? null : (object)user.Id);
 
-        private async Task LoginSucceededAsync(Result<TUser, Token> result, TUser user, AuthenticationMethod method, string provider = null) {
+        private async Task LoginSucceededAsync(Result<TUser, Token> result,
+                                               TUser user,
+                                               AuthenticationMethod method,
+                                               string provider = null) {
             if(_events == null || !result.Succeeded)
                 return;
             // JWT mode returns the session id in the token; cookie mode returns no token, so the issuer reports it here.

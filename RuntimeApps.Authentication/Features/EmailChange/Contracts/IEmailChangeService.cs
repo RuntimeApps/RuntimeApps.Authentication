@@ -13,14 +13,19 @@ namespace RuntimeApps.Authentication.Features.EmailChange.Contracts {
         /// account holds, or that has reached its send limit, gets the same answer as any other address (a handle that never
         /// completes) so the caller learns nothing about other accounts.
         /// </summary>
-        Task<Result<EmailChangeVerificationResponse>> StartAsync(
-            TUser user, string newEmail, ReauthenticationModel reauthentication, CancellationToken cancellationToken = default);
+        Task<Result<EmailChangeVerificationResponse>> StartAsync(TUser user,
+                                                                 string newEmail,
+                                                                 ReauthenticationModel reauthentication,
+                                                                 CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Changes the email when the code is right. The request must have been started by <paramref name="user"/>. Every
         /// failure that does not come from Identity's own validation is the same <c>InvalidEmailChange</c> error.
         /// </summary>
-        Task<Result> VerifyAsync(TUser user, string verificationHandle, string code, CancellationToken cancellationToken = default);
+        Task<Result> VerifyAsync(TUser user,
+                                 string verificationHandle,
+                                 string code,
+                                 CancellationToken cancellationToken = default);
 
         /// <summary>Sends a fresh code for a pending change, subject to the resend cooldown and the hourly send limit.</summary>
         Task<Result<EmailChangeVerificationResponse>> ResendAsync(string verificationHandle, CancellationToken cancellationToken = default);

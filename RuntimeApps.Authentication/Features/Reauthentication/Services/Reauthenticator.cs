@@ -8,12 +8,11 @@ namespace RuntimeApps.Authentication.Features.Reauthentication.Services {
     /// provider already linked to the account. Shared by two-factor setup and the email change; it mirrors the
     /// re-authentication of external-login linking.
     /// </summary>
-    public class Reauthenticator<TUser>(
-        IUserLockoutManager<TUser> lockoutManager,
-        IUserPasswordManager<TUser> passwordManager,
-        ISignInManager<TUser> signInManager,
-        IUserLoginManager<TUser> loginManager,
-        IEnumerable<IExternalLoginProvider<TUser>> providers) where TUser : class {
+    public class Reauthenticator<TUser>(IUserLockoutManager<TUser> lockoutManager,
+                                        IUserPasswordManager<TUser> passwordManager,
+                                        ISignInManager<TUser> signInManager,
+                                        IUserLoginManager<TUser> loginManager,
+                                        IEnumerable<IExternalLoginProvider<TUser>> providers) where TUser : class {
         /// <summary>
         /// True only when the proof is valid. A locked-out account never passes. When a password is supplied it alone
         /// decides: a wrong password does not fall back to the provider token. A wrong password counts toward lockout.

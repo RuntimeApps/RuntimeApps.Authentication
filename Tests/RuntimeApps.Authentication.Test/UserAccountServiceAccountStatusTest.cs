@@ -21,7 +21,11 @@ namespace RuntimeApps.Authentication.Test {
     public class UserAccountServiceAccountStatusTest {
         private static readonly DateTimeOffset Expires = new(2026, 1, 1, 9, 5, 0, TimeSpan.Zero);
 
-        private readonly IdentityUser _user = new() { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            UserName = "alice",
+            Email = "alice@example.com",
+            EmailConfirmed = true
+        };
         private readonly Mock<IUserManager<IdentityUser>> _users = new();
         private readonly Mock<ISignInManager<IdentityUser>> _signIn = new();
         private readonly Mock<IExternalLoginService<IdentityUser>> _external = new();
@@ -44,8 +48,9 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         private UserAccountService<IdentityUser, string> Service(IAccountStatusPolicy<IdentityUser> policy,
-            ITwoFactorLoginService<IdentityUser> twoFactor = null, VerificationOptions verification = null,
-            IVerificationWorkflowService<IdentityUser, string> workflow = null) =>
+                                                                 ITwoFactorLoginService<IdentityUser> twoFactor = null,
+                                                                 VerificationOptions verification = null,
+                                                                 IVerificationWorkflowService<IdentityUser, string> workflow = null) =>
             new(_users.Object, _signIn.Object, Array.Empty<IExternalLoginProvider<IdentityUser>>(),
                 Mock.Of<IAuthenticationHandlerProvider>(), Mock.Of<IHttpContextAccessor>(),
                 Mock.Of<IUserClaimsPrincipalFactory<IdentityUser>>(), Mock.Of<IAuthenticationSchemeProvider>(),
@@ -271,7 +276,10 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task CompleteRegistration_UnconfirmedAccount_IsRejectedWithoutAskingThePolicy() {
             var policy = PolicyReturning(AccountStatusResult.Allowed);
-            var unconfirmed = new IdentityUser { UserName = "bob", EmailConfirmed = false };
+            var unconfirmed = new IdentityUser {
+                UserName = "bob",
+                EmailConfirmed = false
+            };
 
             var result = await Service(policy.Object).CompleteRegistrationAsync(unconfirmed, TestContext.Current.CancellationToken);
 

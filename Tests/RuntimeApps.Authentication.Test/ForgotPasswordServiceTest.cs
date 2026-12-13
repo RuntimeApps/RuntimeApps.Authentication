@@ -94,10 +94,7 @@ namespace RuntimeApps.Authentication.Test {
                 null, null, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        private static ForgotPasswordService<IdentityUser, string> CreateService(
-            Mock<IUserEmailManager<IdentityUser>> emailManager,
-            Mock<IForgotPasswordVerificationWorkflow<IdentityUser, string>> workflow,
-            ForgotPasswordMethod method = ForgotPasswordMethod.VerificationCode) {
+        private static ForgotPasswordService<IdentityUser, string> CreateService(Mock<IUserEmailManager<IdentityUser>> emailManager, Mock<IForgotPasswordVerificationWorkflow<IdentityUser, string>> workflow, ForgotPasswordMethod method = ForgotPasswordMethod.VerificationCode) {
             var store = new Mock<IUserStore<IdentityUser>>();
             var identityManager = new UserManager<IdentityUser>(
                 store.Object,

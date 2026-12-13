@@ -67,9 +67,8 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
                     Add($"ValidAlgorithms contains '{algorithm}', which none of the configured signing keys can verify.");
             }
             if(activeKey != null && JwtSigningAlgorithms.Infer(activeKey) != null
-                && !algorithms.Any(algorithm => JwtSigningAlgorithms.IsCompatible(algorithm, activeKey))) {
+                && !algorithms.Any(algorithm => JwtSigningAlgorithms.IsCompatible(algorithm, activeKey)))
                 Add("ValidAlgorithms must contain an algorithm that the active signing key supports.");
-            }
 
             void Require(bool value, string setting) {
                 if(!value)

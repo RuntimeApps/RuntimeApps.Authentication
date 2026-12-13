@@ -8,9 +8,7 @@ namespace RuntimeApps.Authentication.Sample.TwoFactor.Services {
     /// send throttling; this class only says where codes come from, whether the user has a confirmed email address, and
     /// how to deliver the code (here: print it to the console). Codes are produced by Identity's stock Email token provider, so they are never stored.
     /// </summary>
-    public sealed class EmailTwoFactorMethod(
-        IUserTwoFactorManager<IdentityUser<int>> twoFactorManager,
-        IUserTokenManager<IdentityUser<int>> tokenManager): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
+    public sealed class EmailTwoFactorMethod(IUserTwoFactorManager<IdentityUser<int>> twoFactorManager, IUserTokenManager<IdentityUser<int>> tokenManager): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactorManager, tokenManager) {
         public override string Name => "email";
 
         // Must match the provider name passed to AddTwoFactorMethod<TMethod, TProvider>; startup fails otherwise.

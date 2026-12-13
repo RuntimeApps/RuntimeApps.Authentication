@@ -21,7 +21,10 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts {
         /// (re-authentication or current code failed), Conflict (authenticator while enabled, or method already enrolled),
         /// Locked (account locked out).
         /// </summary>
-        Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user, string method, TwoFactorSetupModel request, CancellationToken cancellationToken = default);
+        Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user,
+                                                              string method,
+                                                              TwoFactorSetupModel request,
+                                                              CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Confirms a started setup with a code from the new method and turns two-factor on. The code is recorded in the
@@ -29,7 +32,10 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts {
         /// method's stored enrollment is cleared first, so an abandoned setup cannot count as enrolled.
         /// Failures: BadRequest (unknown method, incorrect code), Conflict (already enabled), Locked (account locked out).
         /// </summary>
-        Task<Result<TwoFactorStatus>> ConfirmSetupAsync(TUser user, string method, string code, CancellationToken cancellationToken = default);
+        Task<Result<TwoFactorStatus>> ConfirmSetupAsync(TUser user,
+                                                        string method,
+                                                        string code,
+                                                        CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Turns two-factor off. Needs fresh re-authentication and a current code from an enrolled method, so a stolen

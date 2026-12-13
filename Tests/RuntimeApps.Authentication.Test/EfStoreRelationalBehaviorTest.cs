@@ -184,7 +184,10 @@ namespace RuntimeApps.Authentication.Test {
             ExpiresAt = Now.AddDays(30)
         };
 
-        private static VerificationRequest<int> NewRequest(int userId, string handleHash, DateTimeOffset now, string customPurpose = null) => new() {
+        private static VerificationRequest<int> NewRequest(int userId,
+                                                           string handleHash,
+                                                           DateTimeOffset now,
+                                                           string customPurpose = null) => new() {
             UserId = userId,
             Purpose = customPurpose == null ? VerificationPurpose.Registration : VerificationPurpose.Custom,
             Channel = VerificationChannel.Email,

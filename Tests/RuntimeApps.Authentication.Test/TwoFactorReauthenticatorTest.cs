@@ -60,7 +60,10 @@ namespace RuntimeApps.Authentication.Test {
             _lockout.Setup(l => l.IsLockedOutAsync(_user)).ReturnsAsync(true);
 
             Assert.False(await Check(new() { CurrentPassword = "right" }));
-            Assert.False(await Check(new() { ReauthenticationProvider = "Google", ReauthenticationToken = "fresh" }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "fresh"
+            }));
 
             _signIn.Verify(s => s.CheckPasswordSignInAsync(It.IsAny<IdentityUser>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
             _provider.Verify(p => p.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -68,7 +71,11 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task WrongPassword_DoesNotFallBackToAValidProviderToken() {
-            Assert.False(await Check(new() { CurrentPassword = "wrong", ReauthenticationProvider = "Google", ReauthenticationToken = "fresh" }));
+            Assert.False(await Check(new() {
+                CurrentPassword = "wrong",
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "fresh"
+            }));
 
             _provider.Verify(p => p.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
@@ -77,37 +84,58 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData("Google")]
         [InlineData("google")]
         public async Task FreshTokenOfALinkedIdentity_Passes(string providerName) {
-            Assert.True(await Check(new() { ReauthenticationProvider = providerName, ReauthenticationToken = "fresh" }));
+            Assert.True(await Check(new() {
+                ReauthenticationProvider = providerName,
+                ReauthenticationToken = "fresh"
+            }));
         }
 
         [Fact]
         public async Task FreshTokenOfADifferentIdentityOfTheSameProvider_Fails() {
             _logins.Setup(l => l.GetLoginsAsync(_user)).ReturnsAsync(new List<UserLoginInfo> { new("Google", "another-subject", "Google") });
 
-            Assert.False(await Check(new() { ReauthenticationProvider = "Google", ReauthenticationToken = "fresh" }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "fresh"
+            }));
         }
 
         [Fact]
         public async Task ProviderKeyComparisonIsCaseSensitive() {
             _logins.Setup(l => l.GetLoginsAsync(_user)).ReturnsAsync(new List<UserLoginInfo> { new("Google", "SUBJECT-1", "Google") });
 
-            Assert.False(await Check(new() { ReauthenticationProvider = "Google", ReauthenticationToken = "fresh" }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "fresh"
+            }));
         }
 
         [Fact]
         public async Task ProviderNotLinkedToTheAccount_Fails() {
             _logins.Setup(l => l.GetLoginsAsync(_user)).ReturnsAsync(new List<UserLoginInfo>());
 
-            Assert.False(await Check(new() { ReauthenticationProvider = "Google", ReauthenticationToken = "fresh" }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "fresh"
+            }));
         }
 
         [Fact]
         public async Task UnknownProvider_InvalidToken_OrNoIdentity_Fail() {
-            Assert.False(await Check(new() { ReauthenticationProvider = "Unknown", ReauthenticationToken = "fresh" }));
-            Assert.False(await Check(new() { ReauthenticationProvider = "Google", ReauthenticationToken = "stale" }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Unknown",
+                ReauthenticationToken = "fresh"
+            }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "stale"
+            }));
             _provider.Setup(p => p.ValidateAsync("no-login", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ExternalLoginProviderResult<IdentityUser>());
-            Assert.False(await Check(new() { ReauthenticationProvider = "Google", ReauthenticationToken = "no-login" }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = "Google",
+                ReauthenticationToken = "no-login"
+            }));
         }
 
         [Theory]
@@ -116,7 +144,10 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(null, "fresh")]
         [InlineData(" ", " ")]
         public async Task IncompleteProviderProof_Fails(string provider, string token) {
-            Assert.False(await Check(new() { ReauthenticationProvider = provider, ReauthenticationToken = token }));
+            Assert.False(await Check(new() {
+                ReauthenticationProvider = provider,
+                ReauthenticationToken = token
+            }));
         }
 
         [Fact]

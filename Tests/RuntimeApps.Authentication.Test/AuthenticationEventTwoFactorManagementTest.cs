@@ -43,7 +43,11 @@ namespace RuntimeApps.Authentication.Test {
             await using var h = await TwoFactorManagementHarness.CreateAsync();
             h.Enabled = true;
             h.Authenticator.Enrolled = true;
-            var request = new TwoFactorDisableModel { CurrentPassword = "password-VALUE", Method = "authenticator", Code = "123456" };
+            var request = new TwoFactorDisableModel {
+                CurrentPassword = "password-VALUE",
+                Method = "authenticator",
+                Code = "123456"
+            };
 
             h.Reauthenticated = false;
             Assert.False((await h.Service.DisableAsync(h.User, request, h.Token)).Succeeded);

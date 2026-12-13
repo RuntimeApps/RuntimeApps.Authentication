@@ -22,7 +22,10 @@ namespace RuntimeApps.Authentication.Test {
             public FakeTwoFactorMethod Authenticator { get; } = new("authenticator");
             public FakeTwoFactorMethod Other { get; } = new("email", deliveryBased: true);
             public List<string> Calls { get; } = [];
-            public IdentityUser<int> User { get; } = new() { Id = 7, UserName = "alice" };
+            public IdentityUser<int> User { get; } = new() {
+                Id = 7,
+                UserName = "alice"
+            };
 
             public Fixture() {
                 TwoFactor.Setup(m => m.SetTwoFactorEnabledAsync(It.IsAny<IdentityUser<int>>(), false))

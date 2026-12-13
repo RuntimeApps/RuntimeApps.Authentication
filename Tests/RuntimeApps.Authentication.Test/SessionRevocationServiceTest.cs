@@ -13,7 +13,10 @@ using RuntimeApps.Authentication.Identity.Contracts;
 
 namespace RuntimeApps.Authentication.Test {
     public class SessionRevocationServiceTest {
-        private readonly IdentityUser _user = new() { Id = "user-1", UserName = "alice" };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            UserName = "alice"
+        };
         private readonly Mock<IUserSecurityStampManager<IdentityUser>> _stamp = new();
         private readonly Mock<IRefreshTokenService<string>> _refresh = new();
         private readonly List<string> _calls = [];
@@ -60,7 +63,10 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task AFailedStampRotation_Throws_WithoutLeakingIdentityErrors() {
             _stamp.Setup(s => s.UpdateSecurityStampAsync(_user))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure", Description = "secret-detail" }));
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError {
+                    Code = "ConcurrencyFailure",
+                    Description = "secret-detail"
+                }));
 
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Create().RevokeAllSessionsAsync(_user, "test", Token));
 

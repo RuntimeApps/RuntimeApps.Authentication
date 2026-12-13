@@ -15,7 +15,10 @@ namespace RuntimeApps.Authentication.Test {
         private readonly RefreshTokenServiceTest.MutableTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         private readonly Mock<IUserManager<IdentityUser>> _users = new();
         private readonly Mock<IAccountStatusPolicy<IdentityUser>> _policy = new();
-        private readonly IdentityUser _user = new() { Id = "user-1", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            EmailConfirmed = true
+        };
         private readonly RecordingEventPublisher _events = new();
         private AccountStatusResult _status = AccountStatusResult.Allowed;
 

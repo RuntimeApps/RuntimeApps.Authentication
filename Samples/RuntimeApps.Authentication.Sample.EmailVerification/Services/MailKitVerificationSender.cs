@@ -15,11 +15,10 @@ namespace RuntimeApps.Authentication.Sample.EmailVerification.Services {
                 throw new InvalidOperationException("SMTP verification options are invalid.");
         }
 
-        public async Task SendAsync(
-            VerificationCodeContext<TUser, TKey> context,
-            string code,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default) {
+        public async Task SendAsync(VerificationCodeContext<TUser, TKey> context,
+                                    string code,
+                                    DateTimeOffset expiresAt,
+                                    CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentException.ThrowIfNullOrWhiteSpace(context.Destination);
             ArgumentException.ThrowIfNullOrWhiteSpace(code);

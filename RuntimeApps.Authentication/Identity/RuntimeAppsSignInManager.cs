@@ -79,10 +79,12 @@ namespace RuntimeApps.Authentication.Identity {
             return SignInResult.Failed;
         }
 
-        protected override async Task<SignInResult> SignInOrTwoFactorAsync(TUser user, bool isPersistent, string loginProvider = null, bool bypassTwoFactor = false) {
-            if(!bypassTwoFactor && await IsTfaEnabled(user)) {
+        protected override async Task<SignInResult> SignInOrTwoFactorAsync(TUser user,
+                                                                           bool isPersistent,
+                                                                           string loginProvider = null,
+                                                                           bool bypassTwoFactor = false) {
+            if(!bypassTwoFactor && await IsTfaEnabled(user))
                 return SignInResult.TwoFactorRequired;
-            }
 
             return SignInResult.Success;
         }

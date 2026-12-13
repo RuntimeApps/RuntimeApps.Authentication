@@ -24,12 +24,11 @@ namespace RuntimeApps.Authentication.Features.AuthenticationEvents.Services {
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILogger _logger;
 
-        public AuthenticationEventPublisher(
-            IEnumerable<IAuthenticationEventSink> sinks,
-            IOptions<AuthenticationEventOptions> options,
-            TimeProvider timeProvider = null,
-            IHttpContextAccessor httpContextAccessor = null,
-            ILogger<AuthenticationEventPublisher> logger = null) {
+        public AuthenticationEventPublisher(IEnumerable<IAuthenticationEventSink> sinks,
+                                            IOptions<AuthenticationEventOptions> options,
+                                            TimeProvider timeProvider = null,
+                                            IHttpContextAccessor httpContextAccessor = null,
+                                            ILogger<AuthenticationEventPublisher> logger = null) {
             ArgumentNullException.ThrowIfNull(sinks);
             ArgumentNullException.ThrowIfNull(options);
             _sinks = sinks.ToArray();

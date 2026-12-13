@@ -27,14 +27,12 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// registered is kept. To use your own (for example a Redis-backed one), register it as a singleton before or
         /// after this call; the last registration wins.
         /// </summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationRateLimiter<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<AuthenticationRateLimitOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationRateLimiter<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<AuthenticationRateLimitOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> =>
             AddAuthenticationRateLimiterCore(builder, null, configure);
 
         /// <summary>Registers the built-in limiter, binding options from <c>Authentication:RateLimiting</c>.</summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationRateLimiter<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationRateLimitOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationRateLimiter<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationRateLimitOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(configuration);
             return AddAuthenticationRateLimiterCore(builder, configuration, configure);
@@ -46,16 +44,14 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// <c>UseRateLimiter()</c> to the pipeline. A name that is tagged but not defined makes ASP.NET Core fail the
         /// request, so define all the policies for the endpoints you map. Call this before the endpoints are mapped.
         /// </summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> UseAspNetCoreRateLimiting<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> UseAspNetCoreRateLimiting<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             builder.Services.TryAddSingleton<AspNetCoreRateLimitingMarker>();
             return builder;
         }
 
-        private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationRateLimiterCore<TUser, TRole, TKey>(
-            RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationRateLimitOptions> configure)
+        private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddAuthenticationRateLimiterCore<TUser, TRole, TKey>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<AuthenticationRateLimitOptions> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             var options = builder.Services.AddOptions<AuthenticationRateLimitOptions>();

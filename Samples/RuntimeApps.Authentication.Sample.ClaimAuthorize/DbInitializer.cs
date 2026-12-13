@@ -4,12 +4,14 @@ using RuntimeApps.Authentication.Identity.Contracts;
 using System.Security.Claims;
 namespace RuntimeApps.Authentication.Sample.ClaimAuthorize {
     public class DbInitializer {
-        public static void Initialize(ApplicationDbContext context, IUserManager<IdentityUser<int>> userManager, IUserRoleManager<IdentityUser<int>> userRoleManager, IRoleManager<IdentityRole<int>> roleManager) {
+        public static void Initialize(ApplicationDbContext context,
+                                      IUserManager<IdentityUser<int>> userManager,
+                                      IUserRoleManager<IdentityUser<int>> userRoleManager,
+                                      IRoleManager<IdentityRole<int>> roleManager) {
             context.Database.Migrate();
 
-            if(context.Users.Any()) {
+            if(context.Users.Any())
                 return;
-            }
 
             var role = new IdentityRole<int>("Admin");
             var addRoleResult = roleManager.CreateAsync(role).Result;

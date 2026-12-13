@@ -7,7 +7,11 @@ namespace RuntimeApps.Authentication.Test {
     /// <summary>Adding a delivery method (here "sms") to an account that already has two-factor on.</summary>
     public class TwoFactorManagementAddMethodTest {
         private static TwoFactorSetupModel StepUp(string method = "authenticator", string code = "123456") =>
-            new() { CurrentPassword = "password", CurrentMethod = method, CurrentCode = code };
+            new() {
+                CurrentPassword = "password",
+                CurrentMethod = method,
+                CurrentCode = code
+            };
 
         private static async Task<TwoFactorManagementHarness> EnabledAsync() {
             var h = await TwoFactorManagementHarness.CreateAsync();

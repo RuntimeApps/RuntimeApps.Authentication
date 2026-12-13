@@ -9,8 +9,10 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Contracts {
     public interface IForgotPasswordVerificationWorkflow<TUser, TKey>: IVerificationWorkflowService<TUser, TKey>
         where TKey : IEquatable<TKey> {
         /// <summary>Validates a recovery credential without consuming the request.</summary>
-        Task<Result<TUser>> CheckAsync(string verificationHandle, string credential,
-            VerificationPurpose expectedPurpose, VerificationChannel expectedChannel,
-            CancellationToken cancellationToken = default);
+        Task<Result<TUser>> CheckAsync(string verificationHandle,
+                                       string credential,
+                                       VerificationPurpose expectedPurpose,
+                                       VerificationChannel expectedChannel,
+                                       CancellationToken cancellationToken = default);
     }
 }

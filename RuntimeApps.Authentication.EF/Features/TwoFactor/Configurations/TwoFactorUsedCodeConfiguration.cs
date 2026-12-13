@@ -16,7 +16,11 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Configurations {
             builder.Property(code => code.UsedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             builder.Property(code => code.ExpiresAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             // The unique index is the atomic replay guard: of two parallel submissions of the same code, one insert fails.
-            builder.HasIndex(code => new { code.UserId, code.Method, code.CodeHash }).IsUnique();
+            builder.HasIndex(code => new {
+                code.UserId,
+                code.Method,
+                code.CodeHash
+            }).IsUnique();
             builder.HasIndex(code => code.ExpiresAt);
         }
     }

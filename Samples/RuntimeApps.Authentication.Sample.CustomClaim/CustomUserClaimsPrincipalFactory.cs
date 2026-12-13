@@ -9,9 +9,8 @@ namespace RuntimeApps.Authentication.Sample.CustomClaim {
 
         protected override async Task<ClaimsIdentity> GenerateClaimsAsync(IdentityUser<int> user) {
             var id = await base.GenerateClaimsAsync(user).ConfigureAwait(false);
-            if(!string.IsNullOrEmpty(user.PhoneNumber)) {
+            if(!string.IsNullOrEmpty(user.PhoneNumber))
                 id.AddClaim(new Claim(ClaimTypes.MobilePhone, user.PhoneNumber));
-            }
             return id;
         }
     }

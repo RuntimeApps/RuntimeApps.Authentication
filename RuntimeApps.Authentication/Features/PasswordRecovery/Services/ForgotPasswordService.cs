@@ -25,16 +25,15 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
         private readonly ForgotPasswordOptions _options;
         private readonly IAuthenticationEventPublisher _events;
 
-        public ForgotPasswordService(
-            IUserEmailManager<TUser> emailManager,
-            IUserPasswordManager<TUser> passwordManager,
-            UserManager<TUser> identityUserManager,
-            IForgotPasswordVerificationWorkflow<TUser, TKey> verification,
-            IEnumerable<IPasswordValidator<TUser>> passwordValidators,
-            ILogger<ForgotPasswordService<TUser, TKey>> logger,
-            IOptions<ForgotPasswordOptions> options,
-            ISessionRevocationService<TUser> sessionRevocation = null,
-            IAuthenticationEventPublisher eventPublisher = null) {
+        public ForgotPasswordService(IUserEmailManager<TUser> emailManager,
+                                     IUserPasswordManager<TUser> passwordManager,
+                                     UserManager<TUser> identityUserManager,
+                                     IForgotPasswordVerificationWorkflow<TUser, TKey> verification,
+                                     IEnumerable<IPasswordValidator<TUser>> passwordValidators,
+                                     ILogger<ForgotPasswordService<TUser, TKey>> logger,
+                                     IOptions<ForgotPasswordOptions> options,
+                                     ISessionRevocationService<TUser> sessionRevocation = null,
+                                     IAuthenticationEventPublisher eventPublisher = null) {
             _events = eventPublisher;
             _emailManager = emailManager ?? throw new ArgumentNullException(nameof(emailManager));
             _passwordManager = passwordManager ?? throw new ArgumentNullException(nameof(passwordManager));
@@ -77,14 +76,14 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
             return CreateGenericResponse();
         }
 
-        public async Task<Result> ResetAsync(
-            string verificationHandle, string credential, string newPassword,
-            CancellationToken cancellationToken = default) {
+        public async Task<Result> ResetAsync(string verificationHandle,
+                                             string credential,
+                                             string newPassword,
+                                             CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || verificationHandle.Length > 128 ||
                string.IsNullOrWhiteSpace(credential) || credential.Length > 4096 ||
-               string.IsNullOrEmpty(newPassword) || newPassword.Length > 1024) {
+               string.IsNullOrEmpty(newPassword) || newPassword.Length > 1024)
                 return Failure("InvalidPasswordReset", "The password reset request is invalid.");
-            }
 
             // First validate possession of the recovery credential without consuming it. This
             // prevents password-policy errors from becoming a way to probe whether a handle exists.
@@ -100,9 +99,8 @@ namespace RuntimeApps.Authentication.Features.PasswordRecovery.Services {
                    user,
                    _identityUserManager.Options.Tokens.PasswordResetTokenProvider,
                    "ResetPassword",
-                   credential)) {
+                   credential))
                 return Failure("InvalidPasswordReset", "The password reset request is invalid.");
-            }
 
             // Validate the proposed password before consuming the recovery request. Identity's
             // ResetPasswordAsync validates it again when persisting the new password.

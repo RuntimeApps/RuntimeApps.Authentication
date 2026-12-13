@@ -15,7 +15,10 @@ namespace RuntimeApps.Authentication.Test {
         private readonly MutableTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         private readonly Mock<IUserManager<IdentityUser>> _users = new();
         private readonly Mock<IAccountStatusPolicy<IdentityUser>> _policy = new();
-        private readonly IdentityUser _user = new() { Id = "user-1", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            EmailConfirmed = true
+        };
         private AccountStatusResult _status = AccountStatusResult.Allowed;
 
         public RefreshTokenServiceTest() {
@@ -347,8 +350,11 @@ namespace RuntimeApps.Authentication.Test {
                     return Task.FromResult(_tokens.Where(token => token.TokenHash == tokenHash).Select(Clone).SingleOrDefault());
             }
 
-            public Task<bool> TryRotateAsync(T tokenId, string expectedTokenHash, RefreshToken<T> replacement,
-                DateTimeOffset now, CancellationToken cancellationToken = default) {
+            public Task<bool> TryRotateAsync(T tokenId,
+                                             string expectedTokenHash,
+                                             RefreshToken<T> replacement,
+                                             DateTimeOffset now,
+                                             CancellationToken cancellationToken = default) {
                 lock(_sync) {
                     var current = _tokens.SingleOrDefault(token => EqualityComparer<T>.Default.Equals(token.Id, tokenId) &&
                         token.TokenHash == expectedTokenHash && token.RevokedAt == null && token.ExpiresAt > now);

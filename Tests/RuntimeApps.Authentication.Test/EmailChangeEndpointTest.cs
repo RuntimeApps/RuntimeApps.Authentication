@@ -30,7 +30,10 @@ namespace RuntimeApps.Authentication.Test {
             { "email/change/resend", ResendBody, AuthenticationRateLimitPolicies.ResendEmailChange, "handle-1" },
         };
 
-        private static readonly TestUser Signed = new() { Id = 7, Email = "old@example.com" };
+        private static readonly TestUser Signed = new() {
+            Id = 7,
+            Email = "old@example.com"
+        };
 
         [Fact]
         public async Task Start_Returns202WithTheHandle_AndPassesTheProofAlong() {
@@ -98,7 +101,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route, string body, string _1, string _2) {
+        public async Task WhenTheLimiterRejects_AnswersWith429AndRetryAfter_AndDoesNoWork(string route,
+                                                                                          string body,
+                                                                                          string _1,
+                                                                                          string _2) {
             var limiter = new Mock<IAuthenticationRateLimiter>();
             limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
                 .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Rejected(TimeSpan.FromSeconds(9))));
@@ -113,7 +119,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public async Task EachEndpoint_CountsItsOwnPolicyWithItsSubject(string route, string body, string policy, string subject) {
+        public async Task EachEndpoint_CountsItsOwnPolicyWithItsSubject(string route,
+                                                                        string body,
+                                                                        string policy,
+                                                                        string subject) {
             var limiter = new Mock<IAuthenticationRateLimiter>();
             limiter.Setup(l => l.AcquireAsync(It.IsAny<AuthenticationRateLimitRequest>(), It.IsAny<CancellationToken>()))
                 .Returns(new ValueTask<AuthenticationRateLimitResult>(AuthenticationRateLimitResult.Allowed));
@@ -145,7 +154,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public void EachEndpoint_RequiresAnAuthenticatedUser_AndDeclaresTooManyRequests(string route, string _1, string _2, string _3) {
+        public void EachEndpoint_RequiresAnAuthenticatedUser_AndDeclaresTooManyRequests(string route,
+                                                                                        string _1,
+                                                                                        string _2,
+                                                                                        string _3) {
             using var host = CreateHost(out _, out _);
             var metadata = host.Endpoint(route).Metadata;
 
@@ -155,7 +167,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(Endpoints))]
-        public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route, string _1, string policy, string _2) {
+        public void EachEndpoint_IsTaggedForAspNetCoreRateLimiting_OnlyWhenTheApplicationOptedIn(string route,
+                                                                                                 string _1,
+                                                                                                 string policy,
+                                                                                                 string _2) {
             using var optedIn = CreateHost(out _, out _, services => EndpointTestHarness.UseAspNetCoreRateLimiting(services));
             using var optedOut = CreateHost(out _, out _);
 

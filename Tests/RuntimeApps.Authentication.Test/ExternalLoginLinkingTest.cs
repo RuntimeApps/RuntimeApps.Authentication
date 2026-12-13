@@ -23,7 +23,11 @@ namespace RuntimeApps.Authentication.Test {
         private readonly Mock<IUserPasswordManager<IdentityUser>> _passwordManager = new();
         private readonly Mock<ISignInManager<IdentityUser>> _signInManager = new();
         private readonly Mock<ISessionRevocationService<IdentityUser>> _refreshTokens = new();
-        private readonly IdentityUser _user = new() { Id = "user-1", Email = "owner@example.com", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            Id = "user-1",
+            Email = "owner@example.com",
+            EmailConfirmed = true
+        };
         private readonly List<UserLoginInfo> _logins = new();
         private readonly RecordingEventPublisher _events = new();
 
@@ -47,7 +51,11 @@ namespace RuntimeApps.Authentication.Test {
                 _refreshTokens.Object,
                 eventPublisher: _events);
 
-        private void Validates(Mock<IExternalLoginProvider<IdentityUser>> provider, string token, string providerName, string subject, string email = null) =>
+        private void Validates(Mock<IExternalLoginProvider<IdentityUser>> provider,
+                               string token,
+                               string providerName,
+                               string subject,
+                               string email = null) =>
             provider.Setup(p => p.ValidateAsync(token, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new ExternalLoginProviderResult<IdentityUser> {
                     User = new IdentityUser { Email = email },
@@ -60,7 +68,11 @@ namespace RuntimeApps.Authentication.Test {
                 .ReturnsAsync(correct ? SignInResult.Success : SignInResult.Failed);
 
         private static LinkExternalLoginModel LinkWithPassword(string provider = Microsoft, string token = "new-token", string password = "correct") =>
-            new() { Provider = provider, Token = token, CurrentPassword = password };
+            new() {
+                Provider = provider,
+                Token = token,
+                CurrentPassword = password
+            };
 
         private static void AssertFailure(Result result, ResultCode code, string errorCode) {
             Assert.False(result.Succeeded);
@@ -76,7 +88,11 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(Microsoft, null)]
         [InlineData(Microsoft, " ")]
         public async Task Link_MissingProviderOrToken_IsBadRequest(string provider, string token) {
-            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel { Provider = provider, Token = token, CurrentPassword = "correct" }, TestContext.Current.CancellationToken);
+            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
+                Provider = provider,
+                Token = token,
+                CurrentPassword = "correct"
+            }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.BadRequest, "InvalidExternalLogin");
             _loginManager.Verify(m => m.AddLoginAsync(It.IsAny<IdentityUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
@@ -86,7 +102,10 @@ namespace RuntimeApps.Authentication.Test {
         public async Task Link_WithoutReauthentication_IsForbidden() {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
 
-            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel { Provider = Microsoft, Token = "new-token" }, TestContext.Current.CancellationToken);
+            var result = await CreateService().LinkAsync(_user, new LinkExternalLoginModel {
+                Provider = Microsoft,
+                Token = "new-token"
+            }, TestContext.Current.CancellationToken);
 
             AssertFailure(result, ResultCode.Forbidden, "ReauthenticationRequired");
             _microsoft.Verify(p => p.ValidateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -262,7 +281,10 @@ namespace RuntimeApps.Authentication.Test {
             Validates(_microsoft, "new-token", Microsoft, "tenant:oid");
             PasswordIs("correct", correct: true);
             _loginManager.Setup(m => m.AddLoginAsync(_user, It.IsAny<UserLoginInfo>()))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "Db", Description = "private db detail" }));
+                .ReturnsAsync(IdentityResult.Failed(new IdentityError {
+                    Code = "Db",
+                    Description = "private db detail"
+                }));
 
             var result = await CreateService().LinkAsync(_user, LinkWithPassword(), TestContext.Current.CancellationToken);
 

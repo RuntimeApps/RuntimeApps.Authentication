@@ -11,17 +11,16 @@ using RuntimeApps.Authentication.Shared.Models;
 using System.Globalization;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
-    public class TwoFactorManagementService<TUser, TKey>(
-        IEnumerable<ITwoFactorMethod<TUser>> methods,
-        IUserTwoFactorManager<TUser> twoFactorManager,
-        IUserLockoutManager<TUser> lockoutManager,
-        TwoFactorReauthenticator<TUser> reauthenticator,
-        ITwoFactorChallengeStore<TKey> challengeStore,
-        IOptions<TwoFactorOptions> options,
-        TimeProvider timeProvider,
-        ITwoFactorCodeHasher codeHasher,
-        ISessionRevocationService<TUser> sessionRevocation = null,
-        IAuthenticationEventPublisher eventPublisher = null): ITwoFactorManagementService<TUser>
+    public class TwoFactorManagementService<TUser, TKey>(IEnumerable<ITwoFactorMethod<TUser>> methods,
+                                                         IUserTwoFactorManager<TUser> twoFactorManager,
+                                                         IUserLockoutManager<TUser> lockoutManager,
+                                                         TwoFactorReauthenticator<TUser> reauthenticator,
+                                                         ITwoFactorChallengeStore<TKey> challengeStore,
+                                                         IOptions<TwoFactorOptions> options,
+                                                         TimeProvider timeProvider,
+                                                         ITwoFactorCodeHasher codeHasher,
+                                                         ISessionRevocationService<TUser> sessionRevocation = null,
+                                                         IAuthenticationEventPublisher eventPublisher = null): ITwoFactorManagementService<TUser>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
         public virtual async Task<TwoFactorStatus> GetStatusAsync(TUser user, CancellationToken cancellationToken = default) {
@@ -36,7 +35,10 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
             return new TwoFactorStatus(enabled, statuses);
         }
 
-        public virtual async Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user, string method, TwoFactorSetupModel request, CancellationToken cancellationToken = default) {
+        public virtual async Task<Result<TwoFactorEnrollmentInfo>> BeginSetupAsync(TUser user,
+                                                                                   string method,
+                                                                                   TwoFactorSetupModel request,
+                                                                                   CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(user);
             cancellationToken.ThrowIfCancellationRequested();
             var selected = FindMethod(method);
@@ -76,7 +78,10 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
         /// Order: the code is checked first, then recorded as used, and only then is anything changed. Clearing the other
         /// methods happens before the flag is turned on, so there is never a moment with the flag on and a stale secret.
         /// </remarks>
-        public virtual async Task<Result<TwoFactorStatus>> ConfirmSetupAsync(TUser user, string method, string code, CancellationToken cancellationToken = default) {
+        public virtual async Task<Result<TwoFactorStatus>> ConfirmSetupAsync(TUser user,
+                                                                             string method,
+                                                                             string code,
+                                                                             CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(user);
             cancellationToken.ThrowIfCancellationRequested();
             var selected = FindMethod(method);
@@ -133,9 +138,8 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
 
             // The code must come from a method the user can really answer with.
             if(!await selected.IsEnrolledAsync(user, cancellationToken) ||
-               !await AcceptCodeAsync(user, selected, request.Code, confirmEnrollment: false, cancellationToken)) {
+               !await AcceptCodeAsync(user, selected, request.Code, confirmEnrollment: false, cancellationToken))
                 return Failure<TwoFactorStatus>(ResultCode.Forbidden, "InvalidCode", "The code is incorrect or has already been used.");
-            }
 
             var disabled = await twoFactorManager.SetTwoFactorEnabledAsync(user, false);
             if(!disabled.Succeeded)
@@ -157,9 +161,8 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
             if(current == null)
                 return Failure<T>(ResultCode.BadRequest, "InvalidTwoFactorMethod", "The two-factor method is not available.");
             if(!await current.IsEnrolledAsync(user, cancellationToken) ||
-               !await AcceptCodeAsync(user, current, request.CurrentCode, confirmEnrollment: false, cancellationToken)) {
+               !await AcceptCodeAsync(user, current, request.CurrentCode, confirmEnrollment: false, cancellationToken))
                 return Failure<T>(ResultCode.Forbidden, "InvalidCode", "The code is incorrect or has already been used.");
-            }
 
             return null;
         }
@@ -168,7 +171,11 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
         /// Validates a submitted code for <paramref name="selected"/> and records it as used. Wrong, malformed-but-verified
         /// and replayed codes count toward lockout. Returns false for any rejected code.
         /// </summary>
-        protected async Task<bool> AcceptCodeAsync(TUser user, ITwoFactorMethod<TUser> selected, string code, bool confirmEnrollment, CancellationToken cancellationToken) {
+        protected async Task<bool> AcceptCodeAsync(TUser user,
+                                                   ITwoFactorMethod<TUser> selected,
+                                                   string code,
+                                                   bool confirmEnrollment,
+                                                   CancellationToken cancellationToken) {
             var normalized = string.IsNullOrWhiteSpace(code) ? null : selected.NormalizeCode(code);
             if(normalized == null)
                 return false;

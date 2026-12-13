@@ -80,9 +80,7 @@ namespace RuntimeApps.Authentication.Test {
             }
         }
 
-        private static async Task<Env> StartAsync(
-            Action<JwtSessionValidationOptions> configureSession = null,
-            Action<JwtBearerOptions> configureJwt = null) {
+        private static async Task<Env> StartAsync(Action<JwtSessionValidationOptions> configureSession = null, Action<JwtBearerOptions> configureJwt = null) {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync(Token);
             var key = JwtTestHarness.HmacKey("k1");
@@ -119,11 +117,20 @@ namespace RuntimeApps.Authentication.Test {
             using(var scope = app.Services.CreateScope()) {
                 await scope.ServiceProvider.GetRequiredService<EfIdentityIntegrationTest.StringKeyDbContext>().Database.EnsureCreatedAsync(Token);
                 var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-                var user = new IdentityUser { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+                var user = new IdentityUser {
+                    UserName = "alice",
+                    Email = "alice@example.com",
+                    EmailConfirmed = true
+                };
                 Assert.True((await users.CreateAsync(user, Password)).Succeeded);
                 userId = user.Id;
             }
-            return new Env { App = app, Connection = connection, Key = key, UserId = userId };
+            return new Env {
+                App = app,
+                Connection = connection,
+                Key = key,
+                UserId = userId
+            };
         }
 
         private static async Task AssertRejectedWithoutDetailAsync(HttpResponseMessage response) {

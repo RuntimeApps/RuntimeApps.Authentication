@@ -10,6 +10,10 @@ namespace RuntimeApps.Authentication.Features.EmailChange.Contracts {
     /// never fails or undoes the change. Do not put secrets in the message.
     /// </remarks>
     public interface IEmailChangeNotifier<TUser> where TUser : class {
-        Task NotifyEmailChangedAsync(TUser user, string previousEmail, string newEmail, EmailChangeInitiator initiator, CancellationToken cancellationToken = default);
+        Task NotifyEmailChangedAsync(TUser user,
+                                     string previousEmail,
+                                     string newEmail,
+                                     EmailChangeInitiator initiator,
+                                     CancellationToken cancellationToken = default);
     }
 }

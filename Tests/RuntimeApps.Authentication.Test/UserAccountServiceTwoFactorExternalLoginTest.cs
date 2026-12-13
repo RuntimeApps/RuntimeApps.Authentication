@@ -18,7 +18,11 @@ namespace RuntimeApps.Authentication.Test {
     public class UserAccountServiceTwoFactorExternalLoginTest {
         private static readonly DateTimeOffset Expires = new(2026, 1, 1, 9, 5, 0, TimeSpan.Zero);
 
-        private readonly IdentityUser _user = new() { UserName = "ext-user", Email = "ext@example.com", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            UserName = "ext-user",
+            Email = "ext@example.com",
+            EmailConfirmed = true
+        };
         private readonly Mock<IExternalLoginService<IdentityUser>> _external = new();
         private readonly Mock<IAuthenticationSessionIssuer<IdentityUser>> _issuer = new();
         private readonly Mock<ITwoFactorLoginService<IdentityUser>> _twoFactor = new();
@@ -28,8 +32,7 @@ namespace RuntimeApps.Authentication.Test {
             _issuer.Setup(i => i.IssueAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(new Token { AuthenticationToken = "access-token" });
         }
 
-        private UserAccountService<IdentityUser, string> Service(ITwoFactorLoginService<IdentityUser> twoFactor, VerificationOptions verification = null,
-            IVerificationWorkflowService<IdentityUser, string> workflow = null) =>
+        private UserAccountService<IdentityUser, string> Service(ITwoFactorLoginService<IdentityUser> twoFactor, VerificationOptions verification = null, IVerificationWorkflowService<IdentityUser, string> workflow = null) =>
             new(Mock.Of<IUserManager<IdentityUser>>(), Mock.Of<ISignInManager<IdentityUser>>(), Array.Empty<IExternalLoginProvider<IdentityUser>>(),
                 Mock.Of<IAuthenticationHandlerProvider>(), Mock.Of<IHttpContextAccessor>(),
                 Mock.Of<IUserClaimsPrincipalFactory<IdentityUser>>(), Mock.Of<IAuthenticationSchemeProvider>(),

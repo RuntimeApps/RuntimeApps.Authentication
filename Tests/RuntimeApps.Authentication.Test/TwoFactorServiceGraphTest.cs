@@ -30,7 +30,10 @@ namespace RuntimeApps.Authentication.Test {
                 .AddTwoFactor(o => o.Issuer = "Acme");
             afterTwoFactor?.Invoke(builder);
             services.AddTwoFactorChallengeStore<GraphDbContext, int>();
-            return (services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false }), connection);
+            return (services.BuildServiceProvider(new ServiceProviderOptions {
+                ValidateScopes = true,
+                ValidateOnBuild = false
+            }), connection);
         }
 
         [Fact]
@@ -59,7 +62,11 @@ namespace RuntimeApps.Authentication.Test {
             var sp = scope.ServiceProvider;
             await sp.GetRequiredService<GraphDbContext>().Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             var users = sp.GetRequiredService<UserManager<IdentityUser<int>>>();
-            var user = new IdentityUser<int> { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+            var user = new IdentityUser<int> {
+                UserName = "alice",
+                Email = "alice@example.com",
+                EmailConfirmed = true
+            };
             Assert.True((await users.CreateAsync(user, "Passw0rd!x")).Succeeded);
 
             var status = await sp.GetRequiredService<ITwoFactorManagementService<IdentityUser<int>>>().GetStatusAsync(user, TestContext.Current.CancellationToken);
@@ -77,7 +84,11 @@ namespace RuntimeApps.Authentication.Test {
             var sp = scope.ServiceProvider;
             await sp.GetRequiredService<GraphDbContext>().Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             var users = sp.GetRequiredService<UserManager<IdentityUser<int>>>();
-            var user = new IdentityUser<int> { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+            var user = new IdentityUser<int> {
+                UserName = "alice",
+                Email = "alice@example.com",
+                EmailConfirmed = true
+            };
             Assert.True((await users.CreateAsync(user, "Passw0rd!x")).Succeeded);
             Assert.True((await users.ResetAuthenticatorKeyAsync(user)).Succeeded);
             Assert.True((await users.SetTwoFactorEnabledAsync(user, true)).Succeeded);
@@ -94,11 +105,10 @@ namespace RuntimeApps.Authentication.Test {
             public List<string> Codes { get; } = [];
         }
 
-        public sealed class GraphEmailMethod(
-            IUserTwoFactorManager<IdentityUser<int>> twoFactor,
-            IUserTokenManager<IdentityUser<int>> tokens,
-            UserManager<IdentityUser<int>> users,
-            GraphMailbox mailbox): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
+        public sealed class GraphEmailMethod(IUserTwoFactorManager<IdentityUser<int>> twoFactor,
+                                             IUserTokenManager<IdentityUser<int>> tokens,
+                                             UserManager<IdentityUser<int>> users,
+                                             GraphMailbox mailbox): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
             public override string Name => "email";
             public override string TokenProvider => TokenOptions.DefaultEmailProvider;
             protected override Task<bool> IsDestinationConfirmedAsync(IdentityUser<int> user, CancellationToken cancellationToken) => users.IsEmailConfirmedAsync(user);
@@ -120,7 +130,11 @@ namespace RuntimeApps.Authentication.Test {
             var sp = scope.ServiceProvider;
             await sp.GetRequiredService<GraphDbContext>().Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
             var users = sp.GetRequiredService<UserManager<IdentityUser<int>>>();
-            var user = new IdentityUser<int> { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+            var user = new IdentityUser<int> {
+                UserName = "alice",
+                Email = "alice@example.com",
+                EmailConfirmed = true
+            };
             Assert.True((await users.CreateAsync(user, "Passw0rd!x")).Succeeded);
             var email = sp.GetServices<ITwoFactorMethod<IdentityUser<int>>>().Single(m => m.Name == "email");
             var ct = TestContext.Current.CancellationToken;

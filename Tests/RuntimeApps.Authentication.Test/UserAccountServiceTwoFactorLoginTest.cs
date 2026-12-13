@@ -15,7 +15,10 @@ namespace RuntimeApps.Authentication.Test {
     public class UserAccountServiceTwoFactorLoginTest {
         private static readonly DateTimeOffset Expires = new(2026, 1, 1, 9, 5, 0, TimeSpan.Zero);
 
-        private readonly IdentityUser _user = new() { UserName = "mfa-user", EmailConfirmed = true };
+        private readonly IdentityUser _user = new() {
+            UserName = "mfa-user",
+            EmailConfirmed = true
+        };
         private readonly Mock<IUserManager<IdentityUser>> _users = new();
         private readonly Mock<IUserLockoutManager<IdentityUser>> _lockout;
         private readonly Mock<ISignInManager<IdentityUser>> _signIn = new();

@@ -218,10 +218,7 @@ namespace RuntimeApps.Authentication.Test {
 
         [Theory]
         [MemberData(nameof(SingleMaps))]
-        public async Task SingleMapFunction_ExposesOnlyItsEndpoint_AsTheGroupFunctionDoes(
-            string map,
-            string group,
-            string endpoint) {
+        public async Task SingleMapFunction_ExposesOnlyItsEndpoint_AsTheGroupFunctionDoes(string map, string group, string endpoint) {
             var limiter = new RecordingLimiter();
             using var services = CreateServices(limiter);
             var routes = new RouteBuilder(services);
@@ -335,10 +332,7 @@ namespace RuntimeApps.Authentication.Test {
             Assert.False(administrator);
         }
 
-        private static async Task<(bool Anonymous, bool User, bool Allowed)> Authorize(
-            string map,
-            string policy,
-            ClaimsPrincipal allowedCaller) {
+        private static async Task<(bool Anonymous, bool User, bool Allowed)> Authorize(string map, string policy, ClaimsPrincipal allowedCaller) {
             using var services = CreateServices(new RecordingLimiter());
             var routes = new RouteBuilder(services);
             MapAdministrator(routes, map, policy);
@@ -357,10 +351,7 @@ namespace RuntimeApps.Authentication.Test {
         private static ClaimsPrincipal Caller(string role) =>
             new(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "test"));
 
-        private static void MapAdministrator(
-            IEndpointRouteBuilder routes,
-            string map,
-            string policy) {
+        private static void MapAdministrator(IEndpointRouteBuilder routes, string map, string policy) {
             switch(map) {
                 case "admin-create-user":
                     routes.MapAdminCreateUserApi<IdentityUser<int>, UserDto, int>(policy);
@@ -674,7 +665,10 @@ namespace RuntimeApps.Authentication.Test {
             : data.Roles != null ? "role:" + data.Roles
             : "user";
 
-        private static async Task<string> Invoke(RouteEndpoint endpoint, IServiceProvider services, string method, string origin) {
+        private static async Task<string> Invoke(RouteEndpoint endpoint,
+                                                 IServiceProvider services,
+                                                 string method,
+                                                 string origin) {
             var context = new DefaultHttpContext { RequestServices = services };
             context.Request.Method = method;
             context.Request.Scheme = "https";

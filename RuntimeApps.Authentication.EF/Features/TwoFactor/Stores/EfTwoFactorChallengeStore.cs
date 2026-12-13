@@ -101,7 +101,10 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores {
         public Task<TwoFactorChallenge<TKey>> FindByHandleHashAsync(string handleHash, CancellationToken cancellationToken = default) =>
             Challenges.AsNoTracking().SingleOrDefaultAsync(item => item.HandleHash == handleHash, cancellationToken);
 
-        public async Task<bool> TryReserveAttemptAsync(TKey challengeId, int maxAttempts, DateTimeOffset now, CancellationToken cancellationToken = default) {
+        public async Task<bool> TryReserveAttemptAsync(TKey challengeId,
+                                                       int maxAttempts,
+                                                       DateTimeOffset now,
+                                                       CancellationToken cancellationToken = default) {
             EnsureRelational();
             var affected = await Challenges.Where(item =>
                     item.Id.Equals(challengeId) &&
@@ -112,7 +115,12 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores {
             return affected == 1;
         }
 
-        public async Task<bool> TryReserveSendAsync(TKey challengeId, int maxSends, TimeSpan cooldown, TimeSpan userCooldown, DateTimeOffset now, CancellationToken cancellationToken = default) {
+        public async Task<bool> TryReserveSendAsync(TKey challengeId,
+                                                    int maxSends,
+                                                    TimeSpan cooldown,
+                                                    TimeSpan userCooldown,
+                                                    DateTimeOffset now,
+                                                    CancellationToken cancellationToken = default) {
             ArgumentOutOfRangeException.ThrowIfLessThan(maxSends, 1);
             ArgumentOutOfRangeException.ThrowIfLessThan(cooldown, TimeSpan.Zero);
             ArgumentOutOfRangeException.ThrowIfLessThan(userCooldown, TimeSpan.Zero);
@@ -155,7 +163,12 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores {
             return affected == 1;
         }
 
-        public async Task<bool> TryMarkCodeUsedAsync(TKey userId, string method, string codeHash, DateTimeOffset usedAt, DateTimeOffset expiresAt, CancellationToken cancellationToken = default) {
+        public async Task<bool> TryMarkCodeUsedAsync(TKey userId,
+                                                     string method,
+                                                     string codeHash,
+                                                     DateTimeOffset usedAt,
+                                                     DateTimeOffset expiresAt,
+                                                     CancellationToken cancellationToken = default) {
             ArgumentException.ThrowIfNullOrEmpty(method);
             ArgumentException.ThrowIfNullOrEmpty(codeHash);
             EnsureRelational();
@@ -206,7 +219,10 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Stores {
             });
         }
 
-        public async Task<int> DeleteExpiredAsync(DateTimeOffset now, TimeSpan retention, int batchSize, CancellationToken cancellationToken = default) {
+        public async Task<int> DeleteExpiredAsync(DateTimeOffset now,
+                                                  TimeSpan retention,
+                                                  int batchSize,
+                                                  CancellationToken cancellationToken = default) {
             EnsureRelational();
             ArgumentOutOfRangeException.ThrowIfLessThan(retention, TimeSpan.Zero);
             ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);

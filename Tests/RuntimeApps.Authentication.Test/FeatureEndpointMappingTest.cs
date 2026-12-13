@@ -230,7 +230,10 @@ namespace RuntimeApps.Authentication.Test {
             var endpoint = MapExternalLogin(host);
             Mock.Get(host.Endpoints.ServiceProvider.GetRequiredService<IUserAccountService<IdentityUser<int>>>())
                 .Setup(service => service.ExternalLoginAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new Result<IdentityUser<int>, Token>(new IdentityUser<int> { Id = 1 }, new Token { VerificationRequired = true, VerificationHandle = "verify-handle" }));
+                .ReturnsAsync(new Result<IdentityUser<int>, Token>(new IdentityUser<int> { Id = 1 }, new Token {
+                    VerificationRequired = true,
+                    VerificationHandle = "verify-handle"
+                }));
 
             var response = await SendJson(endpoint, host.Endpoints.ServiceProvider, ExternalBody);
 
@@ -842,7 +845,10 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Contains("IVerificationSender", error.Message, StringComparison.Ordinal);
         }
 
-        private static async Task<(int Status, string Body)> SendJson(RouteEndpoint endpoint, IServiceProvider services, string json, Action<HttpContext> configure = null) {
+        private static async Task<(int Status, string Body)> SendJson(RouteEndpoint endpoint,
+                                                                      IServiceProvider services,
+                                                                      string json,
+                                                                      Action<HttpContext> configure = null) {
             var context = new DefaultHttpContext { RequestServices = services };
             context.Request.Method = "POST";
             context.Request.ContentType = "application/json";
@@ -858,7 +864,11 @@ namespace RuntimeApps.Authentication.Test {
             return (context.Response.StatusCode, await new StreamReader(response).ReadToEndAsync());
         }
 
-        private static TestHost CreateHost(bool includeVerificationDependencies, bool includeExternalProvider = false, bool includeTwoFactor = false, bool includeTwoFactorManagement = false, bool includeAccountManagement = false) {
+        private static TestHost CreateHost(bool includeVerificationDependencies,
+                                           bool includeExternalProvider = false,
+                                           bool includeTwoFactor = false,
+                                           bool includeTwoFactorManagement = false,
+                                           bool includeAccountManagement = false) {
             var services = new ServiceCollection();
             services.AddLogging().AddProblemDetails();
             services.AddSingleton(Mock.Of<IRegistrationService<IdentityUser<int>, int>>());
@@ -868,7 +878,10 @@ namespace RuntimeApps.Authentication.Test {
                 services.AddSingleton<IExternalLoginProvider<IdentityUser<int>>>(Mock.Of<IExternalLoginProvider<IdentityUser<int>>>());
             if(includeAccountManagement || includeTwoFactorManagement) {
                 var users = new Mock<IUserManager<IdentityUser<int>>>();
-                users.Setup(m => m.GetUserAsync(It.IsAny<System.Security.Claims.ClaimsPrincipal>())).ReturnsAsync(new IdentityUser<int> { Id = 7, UserName = "alice" });
+                users.Setup(m => m.GetUserAsync(It.IsAny<System.Security.Claims.ClaimsPrincipal>())).ReturnsAsync(new IdentityUser<int> {
+                    Id = 7,
+                    UserName = "alice"
+                });
                 services.AddSingleton(users);
                 services.AddSingleton(users.Object);
                 services.AddSingleton(Mock.Of<IUserPasswordManager<IdentityUser<int>>>());

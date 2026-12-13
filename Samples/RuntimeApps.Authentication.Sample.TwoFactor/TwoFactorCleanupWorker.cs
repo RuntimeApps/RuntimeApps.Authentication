@@ -9,9 +9,7 @@ namespace RuntimeApps.Authentication.Sample.TwoFactor {
     /// retention. Each call deletes at most <c>CleanupBatchSize</c> records, so the worker repeats the call until a
     /// batch comes back smaller than that. Running this on several instances at once is safe.
     /// </summary>
-    public sealed class TwoFactorCleanupWorker(
-        IServiceScopeFactory scopeFactory,
-        ILogger<TwoFactorCleanupWorker> logger): BackgroundService {
+    public sealed class TwoFactorCleanupWorker(IServiceScopeFactory scopeFactory, ILogger<TwoFactorCleanupWorker> logger): BackgroundService {
         private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(1);
         private static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
 

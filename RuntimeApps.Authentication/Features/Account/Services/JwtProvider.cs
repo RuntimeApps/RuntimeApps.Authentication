@@ -35,7 +35,11 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
         /// <param name="sessionVersionClaimType">When set, the token carries a hash of the user's security stamp under this claim.
         /// Issuing then fails if the principal factory supplies no security stamp, because the token could never be validated.</param>
         /// <param name="sessionVersionDomain">Must equal <c>JwtSessionValidationOptions.Domain</c>, or the API rejects the token. Null means the default.</param>
-        public JwtProvider(JwtBearerOptions options, IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory, IdentityOptions identityOptions, string sessionVersionClaimType, string sessionVersionDomain = null)
+        public JwtProvider(JwtBearerOptions options,
+                           IUserClaimsPrincipalFactory<TUser> userClaimsPrincipalFactory,
+                           IdentityOptions identityOptions,
+                           string sessionVersionClaimType,
+                           string sessionVersionDomain = null)
             : this(options, userClaimsPrincipalFactory, identityOptions) {
             _sessionVersionClaimType = string.IsNullOrWhiteSpace(sessionVersionClaimType) ? null : sessionVersionClaimType;
             _sessionVersionDomain = sessionVersionDomain;

@@ -52,21 +52,30 @@ namespace RuntimeApps.Authentication.Test {
         [InlineData(901)]
         public void Options_RejectChallengeLifetimeOutOfRange(int seconds) =>
             Assert.Throws<InvalidOperationException>(() =>
-                new TwoFactorOptions { Issuer = "Acme", ChallengeLifetime = TimeSpan.FromSeconds(seconds) }.Validate());
+                new TwoFactorOptions {
+                    Issuer = "Acme",
+                    ChallengeLifetime = TimeSpan.FromSeconds(seconds)
+                }.Validate());
 
         [Theory]
         [InlineData(0)]
         [InlineData(11)]
         public void Options_RejectAttemptLimitOutOfRange(int attempts) =>
             Assert.Throws<InvalidOperationException>(() =>
-                new TwoFactorOptions { Issuer = "Acme", MaxAttemptsPerChallenge = attempts }.Validate());
+                new TwoFactorOptions {
+                    Issuer = "Acme",
+                    MaxAttemptsPerChallenge = attempts
+                }.Validate());
 
         [Theory]
         [InlineData(0)]
         [InlineData(21)]
         public void Options_RejectPendingLimitOutOfRange(int pending) =>
             Assert.Throws<InvalidOperationException>(() =>
-                new TwoFactorOptions { Issuer = "Acme", MaxPendingChallengesPerUser = pending }.Validate());
+                new TwoFactorOptions {
+                    Issuer = "Acme",
+                    MaxPendingChallengesPerUser = pending
+                }.Validate());
 
         // ---- registration ----
 
@@ -278,7 +287,10 @@ namespace RuntimeApps.Authentication.Test {
             using var scope = provider.CreateScope();
             await scope.ServiceProvider.GetRequiredService<TwoFactorDbContext>().Database.EnsureCreatedAsync(cancellationToken);
             var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-            var user = new IdentityUser { UserName = "alice", Email = "alice@example.com" };
+            var user = new IdentityUser {
+                UserName = "alice",
+                Email = "alice@example.com"
+            };
             Assert.True((await users.CreateAsync(user)).Succeeded);
             var method = scope.ServiceProvider.GetServices<ITwoFactorMethod<IdentityUser>>().Single();
 
@@ -367,7 +379,10 @@ namespace RuntimeApps.Authentication.Test {
         public sealed class CustomAuthenticatorProvider: IUserTwoFactorTokenProvider<IdentityUser> {
             public Task<bool> CanGenerateTwoFactorTokenAsync(UserManager<IdentityUser> manager, IdentityUser user) => Task.FromResult(false);
             public Task<string> GenerateAsync(string purpose, UserManager<IdentityUser> manager, IdentityUser user) => Task.FromResult("");
-            public Task<bool> ValidateAsync(string purpose, string token, UserManager<IdentityUser> manager, IdentityUser user) => Task.FromResult(false);
+            public Task<bool> ValidateAsync(string purpose,
+                                            string token,
+                                            UserManager<IdentityUser> manager,
+                                            IdentityUser user) => Task.FromResult(false);
         }
 
         public abstract class StubMethod(string name, bool delivery = false): ITwoFactorMethod<IdentityUser> {

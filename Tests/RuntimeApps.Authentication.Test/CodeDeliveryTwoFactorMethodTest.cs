@@ -8,9 +8,7 @@ namespace RuntimeApps.Authentication.Test {
         private const string Provider = "TestProvider";
         private const string GoodCode = "123456";
 
-        public sealed class TestDeliveryMethod(
-            IUserTwoFactorManager<IdentityUser<int>> twoFactor,
-            IUserTokenManager<IdentityUser<int>> tokens): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
+        public sealed class TestDeliveryMethod(IUserTwoFactorManager<IdentityUser<int>> twoFactor, IUserTokenManager<IdentityUser<int>> tokens): CodeDeliveryTwoFactorMethod<IdentityUser<int>>(twoFactor, tokens) {
             public bool DestinationConfirmed { get; set; } = true;
             public List<string> Delivered { get; } = [];
             public override string Name => "email";
@@ -28,7 +26,10 @@ namespace RuntimeApps.Authentication.Test {
             public Dictionary<string, string> Stored { get; } = [];
             public bool Enabled { get; set; } = true;
             public TestDeliveryMethod Method { get; }
-            public IdentityUser<int> User { get; } = new() { Id = 7, UserName = "alice" };
+            public IdentityUser<int> User { get; } = new() {
+                Id = 7,
+                UserName = "alice"
+            };
 
             public Fixture() {
                 TwoFactor.Setup(m => m.GetTwoFactorEnabledAsync(It.IsAny<IdentityUser<int>>())).ReturnsAsync(() => Enabled);

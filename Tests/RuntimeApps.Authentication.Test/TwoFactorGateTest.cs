@@ -169,7 +169,11 @@ namespace RuntimeApps.Authentication.Test {
             }
 
             public async Task<IdentityUser<int>> CreateUserAsync(bool twoFactorEnabled) {
-                var user = new IdentityUser<int> { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true };
+                var user = new IdentityUser<int> {
+                    UserName = "alice",
+                    Email = "alice@example.com",
+                    EmailConfirmed = true
+                };
                 Assert.True((await Users.CreateAsync(user, Password)).Succeeded);
                 if(twoFactorEnabled)
                     Assert.True((await Users.SetTwoFactorEnabledAsync(user, true)).Succeeded);

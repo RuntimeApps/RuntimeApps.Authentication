@@ -18,7 +18,11 @@ namespace RuntimeApps.Authentication.EF.Features.TwoFactor.Configurations {
             builder.Property(challenge => challenge.LastSentAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             builder.Property(challenge => challenge.CompletedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             builder.HasIndex(challenge => challenge.HandleHash).IsUnique();
-            builder.HasIndex(challenge => new { challenge.UserId, challenge.Status, challenge.CreatedAt });
+            builder.HasIndex(challenge => new {
+                challenge.UserId,
+                challenge.Status,
+                challenge.CreatedAt
+            });
             builder.HasIndex(challenge => challenge.ExpiresAt);
         }
     }

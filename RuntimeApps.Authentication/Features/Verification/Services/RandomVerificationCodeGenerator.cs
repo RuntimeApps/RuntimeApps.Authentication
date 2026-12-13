@@ -4,10 +4,7 @@ using System.Security.Cryptography;
 namespace RuntimeApps.Authentication.Features.Verification.Services {
     public sealed class RandomVerificationCodeGenerator<TUser, TKey>: IVerificationCodeGenerator<TUser, TKey>
         where TKey : IEquatable<TKey> {
-        public Task<string> GenerateAsync(
-            VerificationCodeContext<TUser, TKey> context,
-            VerificationOptions options,
-            CancellationToken cancellationToken = default) {
+        public Task<string> GenerateAsync(VerificationCodeContext<TUser, TKey> context, VerificationOptions options, CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentNullException.ThrowIfNull(options);
             options.Validate();

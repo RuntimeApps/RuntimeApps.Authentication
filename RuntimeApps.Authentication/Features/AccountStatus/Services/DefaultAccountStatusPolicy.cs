@@ -16,11 +16,10 @@ namespace RuntimeApps.Authentication.Features.AccountStatus.Services {
     /// the email rule is skipped entirely, because the external-login email gate decides it. <c>CanSignIn</c> is consulted only
     /// for confirmed accounts, since Identity's own rule would otherwise refuse every unconfirmed account.
     /// </remarks>
-    public class DefaultAccountStatusPolicy<TUser, TKey>(
-        IUserLockoutManager<TUser> lockoutManager,
-        IUserLoginManager<TUser> loginManager,
-        ISignInManager<TUser> signInManager,
-        IOptions<VerificationOptions> verificationOptions): IAccountStatusPolicy<TUser>
+    public class DefaultAccountStatusPolicy<TUser, TKey>(IUserLockoutManager<TUser> lockoutManager,
+                                                         IUserLoginManager<TUser> loginManager,
+                                                         ISignInManager<TUser> signInManager,
+                                                         IOptions<VerificationOptions> verificationOptions): IAccountStatusPolicy<TUser>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
 

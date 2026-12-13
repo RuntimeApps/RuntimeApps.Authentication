@@ -27,19 +27,18 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
         private readonly TimeProvider _timeProvider;
         private readonly IAuthenticationEventPublisher _events;
 
-        public VerificationWorkflowService(
-            IVerificationRequestStore<TKey> store,
-            IVerificationCodeGenerator<TUser, TKey> generator,
-            IVerificationCodeVerifier<TKey> verifier,
-            IVerificationSender<TUser, TKey> sender,
-            IUserManager<TUser> userManager,
-            IUserPasswordManager<TUser> passwordManager,
-            ILookupNormalizer normalizer,
-            IOptions<VerificationOptions> options,
-            IOptions<ForgotPasswordOptions> forgotOptions,
-            TimeProvider timeProvider = null,
-            IEnumerable<IVerificationPurposeHandler<TUser, TKey>> purposeHandlers = null,
-            IAuthenticationEventPublisher eventPublisher = null) {
+        public VerificationWorkflowService(IVerificationRequestStore<TKey> store,
+                                           IVerificationCodeGenerator<TUser, TKey> generator,
+                                           IVerificationCodeVerifier<TKey> verifier,
+                                           IVerificationSender<TUser, TKey> sender,
+                                           IUserManager<TUser> userManager,
+                                           IUserPasswordManager<TUser> passwordManager,
+                                           ILookupNormalizer normalizer,
+                                           IOptions<VerificationOptions> options,
+                                           IOptions<ForgotPasswordOptions> forgotOptions,
+                                           TimeProvider timeProvider = null,
+                                           IEnumerable<IVerificationPurposeHandler<TUser, TKey>> purposeHandlers = null,
+                                           IAuthenticationEventPublisher eventPublisher = null) {
             _events = eventPublisher;
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _generator = generator ?? throw new ArgumentNullException(nameof(generator));
@@ -71,9 +70,13 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
         private IVerificationPurposeHandler<TUser, TKey> HandlerFor(VerificationPurpose purpose) =>
             _handlers.TryGetValue(purpose, out var handler) ? handler : _fallbackHandler;
 
-        public async Task<VerificationOperationResult> StartAsync(
-            TUser user, VerificationPurpose purpose, VerificationChannel channel, string destination,
-            string customPurpose = null, string customChannel = null, CancellationToken cancellationToken = default) {
+        public async Task<VerificationOperationResult> StartAsync(TUser user,
+                                                                  VerificationPurpose purpose,
+                                                                  VerificationChannel channel,
+                                                                  string destination,
+                                                                  string customPurpose = null,
+                                                                  string customChannel = null,
+                                                                  CancellationToken cancellationToken = default) {
             ArgumentNullException.ThrowIfNull(user);
             ArgumentException.ThrowIfNullOrWhiteSpace(destination);
             _options.Validate();
@@ -140,18 +143,18 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             return VerificationOperationResult.Success(handle, request.ExpiresAt);
         }
 
-        public async Task<VerificationOperationResult> ResendAsync(
-            string verificationHandle, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel,
-            CancellationToken cancellationToken = default) {
+        public async Task<VerificationOperationResult> ResendAsync(string verificationHandle,
+                                                                   VerificationPurpose expectedPurpose,
+                                                                   VerificationChannel expectedChannel,
+                                                                   CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle))
                 return VerificationOperationResult.Failure(VerificationErrorCodes.InvalidHandle, "The verification request is invalid.");
 
             var request = await _store.FindByHandleHashAsync(VerificationHandle.ComputeHash(verificationHandle), cancellationToken);
             var now = _timeProvider.GetUtcNow();
             if(request == null || request.Status != VerificationRequestStatus.Pending ||
-               request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now) {
+               request.Purpose != expectedPurpose || request.Channel != expectedChannel || request.ExpiresAt <= now)
                 return VerificationOperationResult.Failure(VerificationErrorCodes.Unavailable, "The verification request is unavailable.");
-            }
 
             var user = await _userManager.FindByIdAsync(Convert.ToString(request.UserId, CultureInfo.InvariantCulture));
             if(user == null || !HandlerFor(request.Purpose).IsRequestCurrent(user, request))
@@ -187,9 +190,11 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             return VerificationOperationResult.Success(verificationHandle, expiresAt);
         }
 
-        public async Task<Result<TUser>> CheckAsync(
-            string verificationHandle, string credential, VerificationPurpose expectedPurpose,
-            VerificationChannel expectedChannel, CancellationToken cancellationToken = default) {
+        public async Task<Result<TUser>> CheckAsync(string verificationHandle,
+                                                    string credential,
+                                                    VerificationPurpose expectedPurpose,
+                                                    VerificationChannel expectedChannel,
+                                                    CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || string.IsNullOrWhiteSpace(credential))
                 return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.InvalidCode, null, "The verification credential is invalid.");
 
@@ -213,9 +218,11 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
             return new Result<TUser>(user);
         }
 
-        public async Task<Result<TUser>> VerifyAsync(
-            string verificationHandle, string code, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel,
-            CancellationToken cancellationToken = default) {
+        public async Task<Result<TUser>> VerifyAsync(string verificationHandle,
+                                                     string code,
+                                                     VerificationPurpose expectedPurpose,
+                                                     VerificationChannel expectedChannel,
+                                                     CancellationToken cancellationToken = default) {
             if(string.IsNullOrWhiteSpace(verificationHandle) || string.IsNullOrWhiteSpace(code))
                 return await FailedAsync(expectedPurpose, expectedChannel, VerificationErrorCodes.InvalidCode, null, "The verification code is invalid.");
 
@@ -256,19 +263,26 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
         /// Publishes the audit-only failure, then returns the unchanged client-facing failure. The subject is set only when the
         /// handle matched a stored request.
         /// </summary>
-        private async Task<Result<TUser>> FailedAsync(
-            VerificationPurpose purpose, VerificationChannel channel, string code, VerificationRequest<TKey> request, string description) {
+        private async Task<Result<TUser>> FailedAsync(VerificationPurpose purpose,
+                                                      VerificationChannel channel,
+                                                      string code,
+                                                      VerificationRequest<TKey> request,
+                                                      string description) {
             await _events.PublishForAsync(new VerificationFailed(purpose, channel, code), request == null ? null : (object)request.UserId);
             return Failure(code, description);
         }
 
-        private static bool IsUsable(
-            VerificationRequest<TKey> request, VerificationPurpose expectedPurpose, VerificationChannel expectedChannel, DateTimeOffset now) =>
+        private static bool IsUsable(VerificationRequest<TKey> request,
+                                     VerificationPurpose expectedPurpose,
+                                     VerificationChannel expectedChannel,
+                                     DateTimeOffset now) =>
             request != null && request.Status == VerificationRequestStatus.Pending &&
             request.Purpose == expectedPurpose && request.Channel == expectedChannel && request.ExpiresAt > now;
 
-        private async Task<string> CreateCredentialAsync(
-            TUser user, VerificationRequest<TKey> request, string handle, CancellationToken cancellationToken) {
+        private async Task<string> CreateCredentialAsync(TUser user,
+                                                         VerificationRequest<TKey> request,
+                                                         string handle,
+                                                         CancellationToken cancellationToken) {
             var credential = await HandlerFor(request.Purpose).CreateCredentialAsync(user, request, cancellationToken);
             if(credential != null)
                 return credential;
@@ -276,8 +290,10 @@ namespace RuntimeApps.Authentication.Features.Verification.Services {
                 CreateContext(user, request, handle, null), _options, cancellationToken);
         }
 
-        private VerificationCodeContext<TUser, TKey> CreateContext(
-            TUser user, VerificationRequest<TKey> request, string handle, string credential) {
+        private VerificationCodeContext<TUser, TKey> CreateContext(TUser user,
+                                                                   VerificationRequest<TKey> request,
+                                                                   string handle,
+                                                                   string credential) {
             var delivery = HandlerFor(request.Purpose).GetDelivery(request) ?? VerificationDelivery.Default;
             return new VerificationCodeContext<TUser, TKey> {
                 User = user,

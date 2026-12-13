@@ -14,16 +14,14 @@ namespace RuntimeApps.Authentication.DependencyInjection {
         /// <see cref="TwoFactorOptions.Issuer"/> is required and validated at startup. Without this call
         /// no two-factor services are registered and existing authentication behavior is unchanged.
         /// </summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactor<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<TwoFactorOptions> configure)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactor<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, Action<TwoFactorOptions> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(configure);
             return AddTwoFactorCore(builder, null, configure);
         }
 
         /// <summary>Enables two-factor authentication, binding options from <c>Authentication:TwoFactor</c>.</summary>
-        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactor<TUser, TRole, TKey>(
-            this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<TwoFactorOptions> configure = null)
+        public static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactor<TUser, TRole, TKey>(this RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<TwoFactorOptions> configure = null)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(configuration);
             return AddTwoFactorCore(builder, configuration, configure);
@@ -43,8 +41,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             services.TryAddEnumerable(ServiceDescriptor.Scoped<ITwoFactorMethod<TUser>, TMethod>());
         }
 
-        private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactorCore<TUser, TRole, TKey>(
-            RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<TwoFactorOptions> configure)
+        private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddTwoFactorCore<TUser, TRole, TKey>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> builder, IConfiguration configuration, Action<TwoFactorOptions> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey> {
             ArgumentNullException.ThrowIfNull(builder);
             var options = builder.Services.AddOptions<TwoFactorOptions>();

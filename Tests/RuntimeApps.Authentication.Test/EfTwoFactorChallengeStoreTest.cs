@@ -311,7 +311,11 @@ namespace RuntimeApps.Authentication.Test {
             var store = new Mock<ITwoFactorChallengeStore<int>>();
             store.Setup(c => c.DeleteExpiredAsync(Now, TimeSpan.FromMinutes(90), 250, It.IsAny<CancellationToken>())).ReturnsAsync(7);
             var service = new TwoFactorCleanupService<int>(store.Object,
-                Options.Create(new TwoFactorOptions { Issuer = "Acme", CleanupRetention = TimeSpan.FromMinutes(90), CleanupBatchSize = 250 }),
+                Options.Create(new TwoFactorOptions {
+                    Issuer = "Acme",
+                    CleanupRetention = TimeSpan.FromMinutes(90),
+                    CleanupBatchSize = 250
+                }),
                 new FixedTimeProvider(Now));
 
             Assert.Equal(7, await service.CleanupAsync(TestContext.Current.CancellationToken));
@@ -383,16 +387,34 @@ namespace RuntimeApps.Authentication.Test {
             Assert.Equal(TimeSpan.FromMinutes(10), options.UsedCodeRetention);
             Assert.Equal(TimeSpan.FromHours(1), options.CleanupRetention);
             Assert.Equal(1000, options.CleanupBatchSize);
-            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions { Issuer = "Acme", UsedCodeRetention = TimeSpan.FromMinutes(2) }.Validate());
-            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions { Issuer = "Acme", UsedCodeRetention = TimeSpan.FromDays(2) }.Validate());
-            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions { Issuer = "Acme", CleanupRetention = TimeSpan.FromSeconds(-1) }.Validate());
-            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions { Issuer = "Acme", CleanupBatchSize = 0 }.Validate());
-            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions { Issuer = "Acme", CleanupBatchSize = 10001 }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
+                Issuer = "Acme",
+                UsedCodeRetention = TimeSpan.FromMinutes(2)
+            }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
+                Issuer = "Acme",
+                UsedCodeRetention = TimeSpan.FromDays(2)
+            }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
+                Issuer = "Acme",
+                CleanupRetention = TimeSpan.FromSeconds(-1)
+            }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
+                Issuer = "Acme",
+                CleanupBatchSize = 0
+            }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new TwoFactorOptions {
+                Issuer = "Acme",
+                CleanupBatchSize = 10001
+            }.Validate());
         }
 
         // ---- helpers ----
 
-        private static TwoFactorChallenge<int> NewChallenge(int userId, string hash, DateTimeOffset? createdAt = null, TimeSpan? lifetime = null) {
+        private static TwoFactorChallenge<int> NewChallenge(int userId,
+                                                            string hash,
+                                                            DateTimeOffset? createdAt = null,
+                                                            TimeSpan? lifetime = null) {
             var created = createdAt ?? Now;
             return new TwoFactorChallenge<int> {
                 UserId = userId,
@@ -403,7 +425,11 @@ namespace RuntimeApps.Authentication.Test {
             };
         }
 
-        private static async Task<int> CreateAndGetIdAsync(Fixture fixture, int userId, string hash, DateTimeOffset? createdAt = null, TimeSpan? lifetime = null) {
+        private static async Task<int> CreateAndGetIdAsync(Fixture fixture,
+                                                           int userId,
+                                                           string hash,
+                                                           DateTimeOffset? createdAt = null,
+                                                           TimeSpan? lifetime = null) {
             await fixture.Store.CreateAsync(NewChallenge(userId, hash, createdAt, lifetime), 9, fixture.Token);
             return (await fixture.Store.FindByHandleHashAsync(hash, fixture.Token)).Id;
         }

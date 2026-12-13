@@ -39,6 +39,9 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Contracts {
         /// </summary>
         Task<TwoFactorSendOutcome> SendCodeAsync(string challenge, string method, CancellationToken cancellationToken = default);
 
-        Task<Result<TUser, Token>> CompleteAsync(string challenge, string method, string code, CancellationToken cancellationToken = default);
+        Task<Result<TUser, Token>> CompleteAsync(string challenge,
+                                                 string method,
+                                                 string code,
+                                                 CancellationToken cancellationToken = default);
     }
 }

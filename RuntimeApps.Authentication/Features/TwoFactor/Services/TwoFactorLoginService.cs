@@ -14,19 +14,18 @@ using RuntimeApps.Authentication.Shared.Models;
 using System.Globalization;
 
 namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
-    public class TwoFactorLoginService<TUser, TKey>(
-        ITwoFactorChallengeStore<TKey> challengeStore,
-        IEnumerable<ITwoFactorMethod<TUser>> methods,
-        IOptions<TwoFactorOptions> options,
-        TimeProvider timeProvider,
-        IUserManager<TUser> userManager,
-        IUserLockoutManager<TUser> lockoutManager,
-        IAccountStatusPolicy<TUser> accountStatusPolicy,
-        IAuthenticationSessionIssuer<TUser> sessionIssuer,
-        IUserTwoFactorManager<TUser> twoFactorManager,
-        ITwoFactorCodeHasher codeHasher,
-        IAuthenticationEventPublisher eventPublisher = null,
-        AuthenticationSessionContext sessionContext = null): ITwoFactorLoginService<TUser>
+    public class TwoFactorLoginService<TUser, TKey>(ITwoFactorChallengeStore<TKey> challengeStore,
+                                                    IEnumerable<ITwoFactorMethod<TUser>> methods,
+                                                    IOptions<TwoFactorOptions> options,
+                                                    TimeProvider timeProvider,
+                                                    IUserManager<TUser> userManager,
+                                                    IUserLockoutManager<TUser> lockoutManager,
+                                                    IAccountStatusPolicy<TUser> accountStatusPolicy,
+                                                    IAuthenticationSessionIssuer<TUser> sessionIssuer,
+                                                    IUserTwoFactorManager<TUser> twoFactorManager,
+                                                    ITwoFactorCodeHasher codeHasher,
+                                                    IAuthenticationEventPublisher eventPublisher = null,
+                                                    AuthenticationSessionContext sessionContext = null): ITwoFactorLoginService<TUser>
         where TUser : IdentityUser<TKey>
         where TKey : IEquatable<TKey> {
         private const int MaxChallengeLength = 256;
@@ -79,13 +78,15 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
         /// per-challenge limit. The code is recorded as used before the challenge is consumed, and no session is issued
         /// unless every earlier step succeeded.
         /// </remarks>
-        public virtual async Task<Result<TUser, Token>> CompleteAsync(string challenge, string method, string code, CancellationToken cancellationToken = default) {
+        public virtual async Task<Result<TUser, Token>> CompleteAsync(string challenge,
+                                                                      string method,
+                                                                      string code,
+                                                                      CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
             if(string.IsNullOrWhiteSpace(challenge) || challenge.Length > MaxChallengeLength ||
                string.IsNullOrWhiteSpace(method) || method.Length > MaxMethodLength ||
-               string.IsNullOrWhiteSpace(code) || code.Length > MaxCodeLength) {
+               string.IsNullOrWhiteSpace(code) || code.Length > MaxCodeLength)
                 return await RejectedAsync(LoginFailureReasons.InvalidChallenge);
-            }
 
             var now = timeProvider.GetUtcNow();
             var stored = await challengeStore.FindByHandleHashAsync(VerificationHandle.ComputeHash(challenge), cancellationToken);
@@ -146,9 +147,8 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
         public virtual async Task<TwoFactorSendOutcome> SendCodeAsync(string challenge, string method, CancellationToken cancellationToken = default) {
             cancellationToken.ThrowIfCancellationRequested();
             if(string.IsNullOrWhiteSpace(challenge) || challenge.Length > MaxChallengeLength ||
-               string.IsNullOrWhiteSpace(method) || method.Length > MaxMethodLength) {
+               string.IsNullOrWhiteSpace(method) || method.Length > MaxMethodLength)
                 return TwoFactorSendOutcome.Rejected;
-            }
 
             var now = timeProvider.GetUtcNow();
             var stored = await challengeStore.FindByHandleHashAsync(VerificationHandle.ComputeHash(challenge), cancellationToken);

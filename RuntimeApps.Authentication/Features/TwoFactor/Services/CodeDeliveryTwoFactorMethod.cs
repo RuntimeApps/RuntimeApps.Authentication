@@ -23,9 +23,7 @@ namespace RuntimeApps.Authentication.Features.TwoFactor.Services {
     /// resend within the same time window produces the same code. Subclasses must never log the code.
     /// </para>
     /// </remarks>
-    public abstract class CodeDeliveryTwoFactorMethod<TUser>(
-        IUserTwoFactorManager<TUser> twoFactorManager,
-        IUserTokenManager<TUser> tokenManager): ITwoFactorMethod<TUser> where TUser : class {
+    public abstract class CodeDeliveryTwoFactorMethod<TUser>(IUserTwoFactorManager<TUser> twoFactorManager, IUserTokenManager<TUser> tokenManager): ITwoFactorMethod<TUser> where TUser : class {
         private const string MarkerProvider = "RuntimeApps.TwoFactor";
         private const string MarkerValue = "1";
 

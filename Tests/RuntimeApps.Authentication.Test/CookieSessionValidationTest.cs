@@ -55,10 +55,7 @@ namespace RuntimeApps.Authentication.Test {
             }
         }
 
-        private static async Task<Env> StartAsync(
-            Action<CookieSessionOptions> configure = null,
-            Action<CookieAuthenticationOptions> configureCookie = null,
-            bool registerCookieWithAddCookie = false) {
+        private static async Task<Env> StartAsync(Action<CookieSessionOptions> configure = null, Action<CookieAuthenticationOptions> configureCookie = null, bool registerCookieWithAddCookie = false) {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync(Token);
             var builder = WebApplication.CreateBuilder();
@@ -101,9 +98,16 @@ namespace RuntimeApps.Authentication.Test {
             using(var scope = app.Services.CreateScope()) {
                 await scope.ServiceProvider.GetRequiredService<EfIdentityIntegrationTest.StringKeyDbContext>().Database.EnsureCreatedAsync(Token);
                 var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-                Assert.True((await users.CreateAsync(new IdentityUser { UserName = "alice", Email = "alice@example.com", EmailConfirmed = true }, Password)).Succeeded);
+                Assert.True((await users.CreateAsync(new IdentityUser {
+                    UserName = "alice",
+                    Email = "alice@example.com",
+                    EmailConfirmed = true
+                }, Password)).Succeeded);
             }
-            return new Env { App = app, Connection = connection };
+            return new Env {
+                App = app,
+                Connection = connection
+            };
         }
 
         private static void EveryRequest(CookieSessionOptions options) => options.ValidationInterval = TimeSpan.Zero;

@@ -12,10 +12,9 @@
         /// before <paramref name="now"/>. Implementations must never delete a record that is neither revoked
         /// nor expired, and must reject a negative <paramref name="retention"/>.
         /// </summary>
-        Task<int> DeleteInactiveAsync(
-            DateTimeOffset now,
-            TimeSpan retention,
-            int batchSize,
-            CancellationToken cancellationToken = default);
+        Task<int> DeleteInactiveAsync(DateTimeOffset now,
+                                      TimeSpan retention,
+                                      int batchSize,
+                                      CancellationToken cancellationToken = default);
     }
 }

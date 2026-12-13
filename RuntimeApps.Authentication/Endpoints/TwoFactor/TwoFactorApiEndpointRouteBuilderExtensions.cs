@@ -236,9 +236,8 @@ namespace RuntimeApps.Authentication.Endpoints.TwoFactor {
             var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
             if(availability == null ||
                !availability.IsService(typeof(IUserManager<TUser>)) ||
-               !availability.IsService(typeof(ITwoFactorManagementService<TUser>))) {
+               !availability.IsService(typeof(ITwoFactorManagementService<TUser>)))
                 throw new InvalidOperationException("Admin two-factor endpoints require these registered services: IUserManager, ITwoFactorManagementService. Call AddTwoFactor first.");
-            }
 
             var routeGroup = endpoints.MapAdminUsersGroup(authorizationPolicy);
 

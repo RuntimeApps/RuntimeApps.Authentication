@@ -191,9 +191,8 @@ namespace RuntimeApps.Authentication.Endpoints.EmailChange {
             var availability = endpoints.ServiceProvider.GetService<IServiceProviderIsService>();
             if(availability == null ||
                !availability.IsService(typeof(IUserManager<TUser>)) ||
-               !availability.IsService(typeof(IEmailChangeService<TUser>))) {
+               !availability.IsService(typeof(IEmailChangeService<TUser>)))
                 throw new InvalidOperationException("Admin email change endpoints require these registered services: IUserManager, IEmailChangeService. Call AddVerificationServices and AddEmailChange first.");
-            }
 
             var routeGroup = endpoints.MapGroup("admin/users").RequireTrustedOriginInCookieMode(endpoints);
             if(string.IsNullOrWhiteSpace(authorizationPolicy))

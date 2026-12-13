@@ -20,7 +20,12 @@ namespace RuntimeApps.Authentication.Test {
         private static readonly ReauthenticationModel Proof = new() { CurrentPassword = "right" };
         private static readonly DateTimeOffset Expiry = new(2026, 1, 1, 0, 10, 0, TimeSpan.Zero);
 
-        private readonly TestUser _user = new() { Id = 1, Email = "old@example.com", UserName = "old@example.com", EmailConfirmed = true };
+        private readonly TestUser _user = new() {
+            Id = 1,
+            Email = "old@example.com",
+            UserName = "old@example.com",
+            EmailConfirmed = true
+        };
         private readonly Mock<IForgotPasswordVerificationWorkflow<TestUser, int>> _workflow = new();
         private readonly Mock<IUserEmailManager<TestUser>> _emails = new();
         private readonly Mock<IUserLockoutManager<TestUser>> _lockout = new();
@@ -120,7 +125,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task Start_WithReauthenticationTurnedOff_TheAddressRulesStillApply() {
-            _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser { Id = 2, Email = NewEmail });
+            _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser {
+                Id = 2,
+                Email = NewEmail
+            });
             var sut = Sut(requireReauthentication: false);
 
             var taken = await sut.StartAsync(_user, NewEmail, null, TestContext.Current.CancellationToken);
@@ -167,7 +175,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task Start_AnAddressAnotherAccountHolds_GetsTheSameKindOfAnswer_AndNothingIsSent() {
-            _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser { Id = 2, Email = NewEmail });
+            _emails.Setup(e => e.FindByEmailAsync(NewEmail)).ReturnsAsync(new TestUser {
+                Id = 2,
+                Email = NewEmail
+            });
 
             var result = await Sut().StartAsync(_user, NewEmail, Proof, TestContext.Current.CancellationToken);
 
@@ -234,7 +245,10 @@ namespace RuntimeApps.Authentication.Test {
 
         [Fact]
         public async Task Verify_ARequestStartedByAnotherAccount_IsInvalid_AndNothingIsConsumedOrRevoked() {
-            SetupCheck(new Result<TestUser>(new TestUser { Id = 2, Email = "someone@example.com" }));
+            SetupCheck(new Result<TestUser>(new TestUser {
+                Id = 2,
+                Email = "someone@example.com"
+            }));
 
             var result = await Sut().VerifyAsync(_user, "handle", "123456", TestContext.Current.CancellationToken);
 
@@ -311,7 +325,10 @@ namespace RuntimeApps.Authentication.Test {
         [Fact]
         public async Task Verify_WhenIdentityRejectsTheAddress_ItsErrorsAreReturned() {
             SetupCheck(new Result<TestUser>(_user));
-            SetupVerify(new Result<TestUser>(ResultCode.BadRequest, [new IdentityError { Code = "InvalidEmail", Description = "bad" }]));
+            SetupVerify(new Result<TestUser>(ResultCode.BadRequest, [new IdentityError {
+                Code = "InvalidEmail",
+                Description = "bad"
+            }]));
 
             var result = await Sut().VerifyAsync(_user, "handle", "123456", TestContext.Current.CancellationToken);
 
