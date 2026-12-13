@@ -1,0 +1,9 @@
+{
+  "[csharp]": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit"
+    }
+  },
+  "dotnet.formatting.organizeImportsOnFormat": true
+}
