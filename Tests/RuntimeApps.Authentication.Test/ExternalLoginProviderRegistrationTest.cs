@@ -132,7 +132,7 @@ namespace RuntimeApps.Authentication.Test {
 
             await RunValidatorAsync(provider);
 
-            var entry = Assert.Single(logs.Entries);
+            var entry = Assert.Single(logs.ValidatorEntries);
             Assert.Equal(LogLevel.Warning, entry.Level);
             Assert.Contains("IExternalLoginEmailTrustPolicy", entry.Message);
         }
@@ -147,7 +147,7 @@ namespace RuntimeApps.Authentication.Test {
 
             await RunValidatorAsync(provider);
 
-            Assert.Empty(logs.Entries);
+            Assert.Empty(logs.ValidatorEntries);
         }
 
         [Fact]
@@ -190,15 +190,20 @@ namespace RuntimeApps.Authentication.Test {
         }
 
         private sealed class ListLoggerProvider: ILoggerProvider {
-            public List<(LogLevel Level, string Message)> Entries { get; } = [];
+            public List<(string Category, LogLevel Level, string Message)> Entries { get; } = [];
 
-            public ILogger CreateLogger(string categoryName) => new ListLogger(Entries);
+            /// <summary>Only what the startup validator logged. Other components, such as data protection, log too.</summary>
+            public IEnumerable<(LogLevel Level, string Message)> ValidatorEntries => Entries
+                .Where(entry => entry.Category.Contains("ExternalLoginStartupValidator", StringComparison.Ordinal))
+                .Select(entry => (entry.Level, entry.Message));
+
+            public ILogger CreateLogger(string categoryName) => new ListLogger(categoryName, Entries);
 
             public void Dispose() {
             }
         }
 
-        private sealed class ListLogger(List<(LogLevel Level, string Message)> _entries): ILogger {
+        private sealed class ListLogger(string _category, List<(string Category, LogLevel Level, string Message)> _entries): ILogger {
             public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
 
             public bool IsEnabled(LogLevel logLevel) => true;
@@ -207,7 +212,7 @@ namespace RuntimeApps.Authentication.Test {
                                     EventId eventId,
                                     TState state,
                                     Exception exception,
-                                    Func<TState, Exception, string> formatter) => _entries.Add((logLevel, formatter(state, exception)));
+                                    Func<TState, Exception, string> formatter) => _entries.Add((_category, logLevel, formatter(state, exception)));
         }
     }
 }
