@@ -294,6 +294,19 @@ namespace RuntimeApps.Authentication.DependencyInjection {
 
         private sealed record JwtSessionValidationMarker(string Scheme);
 
+        /// <summary>
+        /// The one registration path for every external login provider, built-in or custom: the provider, the email trust
+        /// policy and <see cref="IExternalLoginService{TUser}"/>. Registering the same provider twice adds it once, and a
+        /// policy or service the application registered earlier is kept. Used by
+        /// <c>RuntimeAppsAuthenticationBuilder.AddExternalLoginProvider</c> and the <c>Add...ExternalLogin</c> methods.
+        /// </summary>
+        internal static void AddExternalLoginProviderServices<TUser, TKey, TProvider>(IServiceCollection services)
+            where TUser : IdentityUser<TKey> where TKey : IEquatable<TKey> where TProvider : class, IExternalLoginProvider<TUser> {
+            services.TryAddEnumerable(ServiceDescriptor.Transient<IExternalLoginProvider<TUser>, TProvider>());
+            services.TryAddScoped<IExternalLoginEmailTrustPolicy<TUser>, DefaultExternalLoginEmailTrustPolicy<TUser>>();
+            services.TryAddScoped<IExternalLoginService<TUser>, ExternalLoginService<TUser, TKey>>();
+        }
+
         private static RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddProvider<TUser, TRole, TKey, TOption, TProvider>(RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> b, IConfiguration c, Action<TOption> configure)
             where TUser : IdentityUser<TKey>, new() where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey>
             where TOption : BaseExternalLoginOption, new() where TProvider : class, IExternalLoginProvider<TUser> {
@@ -304,9 +317,7 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             if(configure != null)
                 o.Configure(configure);
             o.Validate(x => !string.IsNullOrWhiteSpace(x.ClientId) && !string.IsNullOrWhiteSpace(x.ClientSecret), "External login requires ClientId and ClientSecret.").ValidateOnStart();
-            b.Services.TryAddEnumerable(ServiceDescriptor.Transient<IExternalLoginProvider<TUser>, TProvider>());
-            b.Services.TryAddScoped<IExternalLoginEmailTrustPolicy<TUser>, DefaultExternalLoginEmailTrustPolicy<TUser>>();
-            b.Services.TryAddScoped<IExternalLoginService<TUser>, ExternalLoginService<TUser, TKey>>();
+            AddExternalLoginProviderServices<TUser, TKey, TProvider>(b.Services);
             return b;
         }
         private static class TOptionSection<T> { public static string Name => typeof(T).Name.StartsWith("Google", StringComparison.Ordinal) ? "Authentication:ExternalLogin:Google" : typeof(T).Name.StartsWith("Facebook", StringComparison.Ordinal) ? "Authentication:ExternalLogin:Facebook" : "Authentication:ExternalLogin:Microsoft"; }

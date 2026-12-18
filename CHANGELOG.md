@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `AddExternalLoginProvider<TProvider>()` and `AddExternalLoginProvider<TProvider, TOptions>(configure)` on the builder register a custom external login provider with the same wiring as the built-in providers: the provider, the email trust policy and `IExternalLoginService<TUser>`. The Google, Facebook and Microsoft methods use the same registration path, so their behavior does not change. See [External login](docs/external-login.md#custom-providers).
+
+### Changed
+
+- Startup now fails when an `IExternalLoginProvider<TUser>` is registered without `IExternalLoginService<TUser>`. Before, the application started, trusted no provider email and created a second account for an existing user, and the link, unlink and list endpoints were not mapped. Register custom providers with `AddExternalLoginProvider<TProvider>()`. See [Upgrading](docs/upgrading.md#from-30-to-31).
+- A warning is logged at startup when `IExternalLoginService<TUser>` is registered without an `IExternalLoginEmailTrustPolicy<TUser>`.
+- Documentation: a custom provider must set `EmailTrustMode` on its result, because `Verified` trusts Google only, and `LoginInfo.ProviderKey` must be the provider's stable subject id. [Upgrading](docs/upgrading.md#custom-provider-keys) explains why 2.x hid a changing key.
+
 ## [3.0.0] - 2026-12-13
 
 This release is a large step and contains breaking changes. Read [Upgrading](docs/upgrading.md) before moving an existing application to it.
