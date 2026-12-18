@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using RuntimeApps.Authentication.Identity;
 using RuntimeApps.Authentication.Identity.Contracts;
 using RuntimeApps.Authentication.Identity.Models;
@@ -38,6 +39,8 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             Services.TryAddScoped<IUserConfirmation<TUser>, DefaultUserConfirmation<TUser>>();
             Services.TryAddScoped<Features.AccountStatus.Contracts.IAccountStatusPolicy<TUser>, Features.AccountStatus.Services.DefaultAccountStatusPolicy<TUser, TKey>>();
             Services.TryAddScoped<Features.SessionRevocation.Contracts.ISessionRevocationService<TUser>, Features.SessionRevocation.Services.SessionRevocationService<TUser, TKey>>();
+            // Registered here, not by an Add...ExternalLogin method, so it also covers a provider registered by hand.
+            Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, Features.ExternalLogin.Services.ExternalLoginStartupValidator<TUser>>());
             AddUserManagerRegistration();
             Services.TryAddScoped<IUserManager<TUser>>(sp => sp.GetRequiredService<RuntimeAppsUserManager<TUser>>());
             AddUserManagerInterfaces();
@@ -129,6 +132,41 @@ namespace RuntimeApps.Authentication.DependencyInjection {
             TwoFactorBuilderExtensions.AddTwoFactorTokenProviderCore<TUser, TProvider>(Services, providerName);
             TwoFactorBuilderExtensions.AddTwoFactorMethodCore<TUser, TMethod>(Services);
             return this;
+        }
+        /// <summary>
+        /// Registers a custom external login provider (Apple, GitHub, LinkedIn, your company IdP) with the same wiring as the
+        /// built-in Google, Facebook and Microsoft providers: the provider itself, the email trust policy and
+        /// <see cref="Features.ExternalLogin.Contracts.IExternalLoginService{TUser}"/>, which the login, link, unlink and list
+        /// endpoints need. Registering a provider by hand without the service fails startup.
+        /// <para>
+        /// The default trust policy trusts a custom provider's email only when the provider sets
+        /// <see cref="Features.ExternalLogin.Models.ExternalLoginProviderResult{TUser}.EmailTrustMode"/> to <c>Always</c>
+        /// (the email proves mailbox ownership) or <c>Never</c>. The default <c>Verified</c> mode trusts Google only, so the
+        /// email of a custom provider is ignored and an existing user who signs in gets a second account.
+        /// <see cref="Features.ExternalLogin.Models.ExternalLoginProviderResult{TUser}.LoginInfo"/> must carry the provider's
+        /// stable subject id as its key.
+        /// </para>
+        /// </summary>
+        /// <typeparam name="TProvider">The provider. It is created per use, so it can take dependencies from the container.</typeparam>
+        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddExternalLoginProvider<TProvider>()
+            where TProvider : class, Features.ExternalLogin.Contracts.IExternalLoginProvider<TUser> {
+            FeatureRegistrationExtensions.AddExternalLoginProviderServices<TUser, TKey, TProvider>(Services);
+            return this;
+        }
+
+        /// <summary>
+        /// Registers a custom external login provider like <see cref="AddExternalLoginProvider{TProvider}()"/> and configures
+        /// the options type the provider reads through <c>IOptions&lt;TOptions&gt;</c>. The options are not validated by the library.
+        /// </summary>
+        /// <typeparam name="TProvider">The provider.</typeparam>
+        /// <typeparam name="TOptions">The provider's options type.</typeparam>
+        /// <param name="configure">Sets the provider options.</param>
+        public RuntimeAppsAuthenticationBuilder<TUser, TRole, TKey> AddExternalLoginProvider<TProvider, TOptions>(Action<TOptions> configure)
+            where TProvider : class, Features.ExternalLogin.Contracts.IExternalLoginProvider<TUser>
+            where TOptions : class {
+            ArgumentNullException.ThrowIfNull(configure);
+            Services.AddOptions<TOptions>().Configure(configure);
+            return AddExternalLoginProvider<TProvider>();
         }
         /// <summary>
         /// Adds a sink that receives every authentication event, for example
