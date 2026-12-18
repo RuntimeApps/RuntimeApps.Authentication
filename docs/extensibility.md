@@ -32,7 +32,7 @@ A few seams use a dedicated builder method, and behave differently:
 | User manager | `AddUserManager<TManager>()` | Your manager must derive from `RuntimeAppsUserManager<TUser>`. All the focused manager interfaces then resolve to your instance. |
 | Two-factor methods | `AddTwoFactorMethod<TMethod>()` or `AddTwoFactorMethod<TMethod, TProvider>(providerName)` | You can add several. Names must be unique. |
 | Authentication event sinks | `AddAuthenticationEventSink<TSink>()` | You can add several; each receives every event. |
-| External login providers | `AddGoogle...`, `AddFacebook...`, `AddMicrosoft...` | One provider per name. |
+| External login providers | `AddGoogle...`, `AddFacebook...`, `AddMicrosoft...`, or `AddExternalLoginProvider<TProvider>()` for your own | One provider per name. A provider registered by hand, without `AddExternalLoginProvider`, fails startup. A custom provider must set `EmailTrustMode` on its result. See [External login](external-login.md#custom-providers). |
 | Verification purpose handlers | Register an `IVerificationPurposeHandler<TUser, TKey>` **after** `AddVerificationServices` | When two handlers share a purpose, the last one registered is used. |
 | Session issuers | `UseJwt` or `AddCookieSession` | A conflicting issuer for the same user type is refused at startup. |
 
@@ -124,9 +124,9 @@ Every interface is in the `Features/<Feature>/Contracts` folder of the `RuntimeA
 
 | Interface | Responsibility | Default |
 | --- | --- | --- |
-| `IExternalLoginProvider<TUser>` | Validate a provider token and return the identity. `Provider` is the name clients send. | Google, Facebook and Microsoft providers |
+| `IExternalLoginProvider<TUser>` | Validate a provider token and return the identity. `Provider` is the name clients send. `LoginInfo.ProviderKey` must be the provider's stable subject id. | Google, Facebook and Microsoft providers. Add your own with `AddExternalLoginProvider<TProvider>()`. |
 | `IExternalLoginService<TUser>` | Resolve a local account for a validated identity, link, unlink and list logins. | `ExternalLoginService<TUser, TKey>` |
-| `IExternalLoginEmailTrustPolicy<TUser>` | Decide whether a provider's email is trusted enough to link to an existing account. | `DefaultExternalLoginEmailTrustPolicy<TUser>` |
+| `IExternalLoginEmailTrustPolicy<TUser>` | Decide whether a provider's email is trusted enough to link to an existing account. | `DefaultExternalLoginEmailTrustPolicy<TUser>`. It trusts a custom provider only when the provider sets `EmailTrustMode` to `Always`. |
 
 ### Two-factor authentication
 

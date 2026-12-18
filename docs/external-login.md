@@ -118,6 +118,8 @@ The same pair exists for `AddFacebookExternalLogin` (section `...:Facebook`) and
 
 Defaults: **Google `Verified`**, **Facebook `Always`**, **Microsoft `Never`**.
 
+A custom provider has no option class that sets a default. The `EmailTrustMode` of its result is `Verified` unless the provider sets it, and `Verified` never trusts a provider other than Google. See [Custom providers](#custom-providers).
+
 What "trusted" buys:
 
 - it can link the provider to an existing account with that email;
@@ -209,23 +211,44 @@ Resolving a provider identity asks the [account status policy](account-status-an
 | `IExternalLoginEmailTrustPolicy<TUser>` | Decides whether the provider's email may be trusted. | `DefaultExternalLoginEmailTrustPolicy` (the modes above). |
 | `IExternalLoginService<TUser>` | Resolve, link, unlink, list. Virtual methods can be overridden. | `ExternalLoginService<TUser, TKey>` |
 
-A **custom provider** (Apple, GitHub, your company IdP) is a class implementing `IExternalLoginProvider<TUser>`. Register it so that the service sees it:
+### Custom providers
+
+A **custom provider** (Apple, GitHub, LinkedIn, your company IdP) is a class implementing `IExternalLoginProvider<TUser>`. Register it with `AddExternalLoginProvider`. It gives the provider the same wiring as Google, Facebook and Microsoft: the provider, the email trust policy and `IExternalLoginService<TUser>`.
 
 ```cs
-builder.Services.TryAddEnumerable(ServiceDescriptor.Transient<IExternalLoginProvider<IdentityUser<int>>, MyProvider>());
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddExternalLoginProvider<LinkedInProvider>();
 ```
 
-You must also register `IExternalLoginService<TUser>` (for example `ExternalLoginService<TUser, TKey>`), because that is normally added by the built-in `Add...ExternalLogin` methods. Take care that the provider:
+If the provider reads an options class, use the overload that configures it. The library does not validate that class:
+
+```cs
+.AddExternalLoginProvider<LinkedInProvider, LinkedInOptions>(options => options.ClientId = "...");
+```
+
+Do not register the provider by hand with `TryAddEnumerable`. Without `IExternalLoginService<TUser>` the application **refuses to start**, and the message names the missing service. The service is what the link, unlink and list endpoints need, and it is what applies the email trust policy.
+
+**A custom provider must set `EmailTrustMode` on the `ExternalLoginProviderResult` it returns.** The default mode, `Verified`, trusts Google only, so for any other provider the email is ignored. It is never used to find an account, and a user who already has an account with that email gets a second account named `<PROVIDER>_<subject>` without an email. Nothing is logged or returned when that happens. Choose one of:
+
+| `EmailTrustMode` | Use it when |
+| --- | --- |
+| `Always` | The provider asserts that the email is verified, and your provider code checked that assertion in the validated token (for example the `email_verified` claim). Then the email is trusted, and it links the identity to the account with that address. |
+| `Never` | The provider does not verify emails, or you are not sure. The email is never trusted, so the identity never links to an existing account by email, and a new account is created without an email. |
+| A custom policy | You need another rule. Register your own `IExternalLoginEmailTrustPolicy<TUser>` **before** `AddExternalLoginProvider`, which keeps a policy that is already registered. |
+
+Set `Always` only when the provider proves mailbox ownership. If it does not, whoever can claim an address at the provider can sign in to the local account with that address. A provider that only sometimes verifies the email should return `Always` when the claim says verified and `Never` otherwise.
+
+Take care that the provider:
 
 - validates the **signature**, the **issuer**, the **expiry** and the **audience** (your client id);
-- returns a stable, unique subject in `LoginInfo.ProviderKey`;
+- returns the provider's **stable subject id** in `LoginInfo.ProviderKey` (for OpenID Connect, the `sub` claim), and its own name in `LoginInfo.LoginProvider`. Never use an access token, an ID token or any value that changes between logins as the key. The key is how the local account is found on every later login. A key that changes never matches, so each login either creates another account (`Never`) or adds another login to the account (`Always`);
 - sets `EmailVerified` honestly, and never sets it from an unverified claim;
 - never logs the token.
 
-Custom providers are never trusted in `Verified` mode, since they carry no verified assertion the default policy can use. Replace the trust policy if you need to trust them.
-
 ## Security notes
 
+- **A custom provider decides its own email trust.** Registering it does not make its email trusted. It sets `EmailTrustMode` itself, and `Always` on a provider that does not verify emails allows account takeover. See [Custom providers](#custom-providers).
 - **Audience checks are the core defense.** A token issued for another app must not log in here. Google, Microsoft and Facebook providers check it against `ClientId`. A custom provider must too.
 - **Account linking by email is the main risk.** A trusted email links a provider to an existing local account. A wrong trust decision gives account takeover: if a provider lets someone claim an address they do not own, they can sign in to that address's account. That is why Microsoft defaults to `Never` (email claims are mutable and are not proof of mailbox ownership, especially with the multi-tenant endpoint) and why Google needs a verified Gmail or Workspace address.
 - **Facebook defaults to `Always`.** The code comment says it is "trusted by default so users are not blocked". Facebook does not assert verification in the response the library reads. If you cannot accept that Facebook's email claim proves mailbox ownership, set `EmailTrust = Never`. Then a Facebook login never links to an existing account by email, and creates an account with no email.

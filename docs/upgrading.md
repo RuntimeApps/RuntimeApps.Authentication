@@ -7,6 +7,7 @@ How to move an existing application between versions of `RuntimeApps.Authenticat
 ## Contents
 
 - [Before you start](#before-you-start)
+- [From 3.0 to 3.1](#from-30-to-31)
 - [From 2.x to 3.0](#from-2x-to-30)
   - [Target framework and packages](#target-framework-and-packages)
   - [Namespace changes](#namespace-changes)
@@ -26,6 +27,33 @@ How to move an existing application between versions of `RuntimeApps.Authenticat
 2. Move to the target in a branch and let the compiler list what changed. Most breaking changes are namespaces and method names, and they show up as build errors.
 3. Test the sign-in flows of your clients (login, refresh, logout, registration and password reset) against a copy of your data before you deploy.
 4. Keep your Identity tables as they are. No version of this library changes them. See [Database](#database).
+
+## From 3.0 to 3.1
+
+### Custom external login providers
+
+If your application has a custom `IExternalLoginProvider<TUser>`, change how you register it. 3.0 documented registering the provider by hand. Registering only the provider compiles and starts, but leaves it without the email trust policy and `IExternalLoginService<TUser>`. The account service then trusts no provider email and creates a **second account** for a user who already has one. The link, unlink and list endpoints are not mapped. Registering the service by hand without a trust policy has the same effect on email trust.
+
+3.1 refuses to start in that state. The message names the missing service. Replace the manual registration:
+
+```cs
+// 3.0
+builder.Services.TryAddEnumerable(ServiceDescriptor.Transient<IExternalLoginProvider<IdentityUser<int>>, MyProvider>());
+
+// 3.1
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddRuntimeAppsAuthentication<IdentityUser<int>, IdentityRole<int>, int>()
+    .AddExternalLoginProvider<MyProvider>();
+```
+
+Then check two things in the provider. The new method does not change either:
+
+- **`EmailTrustMode`.** Set it on the `ExternalLoginProviderResult` (`Always` only when the provider verifies emails, otherwise `Never`). The default `Verified` trusts Google only. See [External login](external-login.md#custom-providers).
+- **`LoginInfo.ProviderKey`.** It must be the provider's stable subject id. See [From 2.x to 3.0](#custom-provider-keys).
+
+A warning is also logged at startup when `IExternalLoginService<TUser>` is registered without an `IExternalLoginEmailTrustPolicy<TUser>`, because the default service then trusts no provider email.
+
+The built-in Google, Facebook and Microsoft registrations behave as before.
 
 ## From 2.x to 3.0
 
@@ -158,6 +186,7 @@ Tell the people who write your frontend about these.
 - **Registration of an unconfirmed address replaces its password.** Registering again for an address whose account is not confirmed now replaces the account's password, user name and phone number with the new submission once the new code exists, and earlier codes stop working. This closes pre-registration takeover. Delete unconfirmed accounts that an earlier version created. If you use a custom user store, it must enforce `ConcurrencyStamp`. See [Registration](registration.md#security-notes).
 - **Registration hides sender failures.** A failing mail sender no longer produces a `500` from `register`; the failure is logged and the caller gets the standard `202`. Monitor the log, because clients can no longer see the failure. See [Registration](registration.md#security-notes).
 - **External login.** Providers now need their client secret and email-trust mode configured. See [External login](external-login.md).
+- <a id="custom-provider-keys"></a>**Custom provider keys.** 2.x looked up the account by the provider key and, when that found nothing, by email without any trust check. A custom provider that returned a token, or any value that changes between logins, as `LoginInfo.ProviderKey` therefore still signed users in to the right account, and nobody noticed. 3.0 finds an account by email only when the email is trusted, so such a provider now creates a new account on every login (or, with trusted email, adds another login to the existing account). Make the provider return the provider's stable subject id (for OpenID Connect, the `sub` claim). Accounts that were created with a token as the key need their login rows corrected, because the stored keys do not match any later login.
 - **User and role endpoints now require the `Administrator` role.** `MapUserGetApi`, `MapUserClaimGetApi`/`ManageApi`, `MapUserRoleGetApi`/`ManageApi`, `MapRoleGetApi`/`ManageApi` and `MapRoleClaimGetApi`/`ManageApi` used to add no authorization. They now do, and take an optional `authorizationPolicy`. If you protected a group with your own policy or role, register it as a named policy and pass its name to the method, and remove the `RequireAuthorization` on the group (it would apply in addition). Groups that were mapped without authorization are now closed to non-administrators. See [User and role management](user-and-role-management.md#security-notes).
 
 ### Database
@@ -172,6 +201,7 @@ Tell the people who write your frontend about these.
 - [ ] `using` directives updated; the project builds.
 - [ ] Code that used moved `IUserManager<TUser>` methods injects the focused interface.
 - [ ] Custom external login providers, JWT providers and account services match the new signatures.
+- [ ] Custom external login providers return a stable subject id as `LoginInfo.ProviderKey` and set `EmailTrustMode`.
 - [ ] Login, registration and account endpoints are mapped with the new method names.
 - [ ] Seeded and imported users have `EmailConfirmed` set as you intend.
 - [ ] JWT settings pass startup validation.

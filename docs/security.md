@@ -98,6 +98,7 @@ Refresh tokens and the used two-factor codes are stored as hashes. Authenticatio
 The client sends a provider token, and the API validates it with the provider. The decision that matters is whether to trust the email address the provider reports, because it can link an existing account to the external identity.
 
 - Trust is configured per provider (`EmailTrust`) and decided by `IExternalLoginEmailTrustPolicy`. An untrusted email never links to an existing account.
+- A custom provider sets its own trust mode on the result it returns. The default `Verified` trusts Google only, and `Always` is safe only when the provider proves mailbox ownership. A custom provider must also return its stable subject id as `LoginInfo.ProviderKey`, never a token.
 - When a new external identity matches an unconfirmed email registration, the unconfirmed account is neutralized and linked only if the email is trusted, so someone cannot take over an address they do not control.
 - Unlinking is refused when the provider is the account's last way to sign in.
 - Linking an external login to the current account needs fresh re-authentication.
