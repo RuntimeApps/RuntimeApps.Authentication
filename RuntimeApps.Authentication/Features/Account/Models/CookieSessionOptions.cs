@@ -57,5 +57,14 @@
         /// Empty by default, which trusts only the application's own origin.
         /// </summary>
         public IList<string> TrustedOrigins { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Exact request paths for anonymous, state-changing APIs that the host application's trusted-origin middleware must
+        /// protect even when no session cookie is present. This is useful for endpoints such as registration verification that
+        /// establish a session, and password-recovery endpoints that perform sensitive actions. Paths start with <c>/</c> and
+        /// must not include a query or fragment. The library does not install host middleware for these routes; the application
+        /// must use this list when deciding which anonymous requests require a trusted <c>Origin</c>.
+        /// </summary>
+        public IList<string> TrustedUnauthorizedApis { get; set; } = new List<string>();
     }
 }
