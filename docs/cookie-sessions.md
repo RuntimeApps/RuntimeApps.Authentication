@@ -104,7 +104,7 @@ A browser attaches cookies to **any** request to your API, including one started
 - the origin of the request itself (scheme, host and port the server sees), or
 - an entry in `CookieSessionOptions.TrustedOrigins`.
 
-Otherwise the server answers `403` with `code: "forbidden_origin"` and does no work. This covers login, refresh and logout, the account, email-change, administration, user and role endpoints. It does **not** cover the anonymous registration, registration verification and password-recovery endpoints.
+Otherwise the server answers `403` with `code: "forbidden_origin"` and does no work. This covers login, refresh and logout, the account, email-change, administration, user and role endpoints. It does **not** automatically cover anonymous registration, registration verification and password-recovery endpoints. Add the exact paths of anonymous state-changing endpoints to `CookieSessionOptions.TrustedUnauthorizedApis`, then have your host origin middleware check those paths even when the session cookie is absent. For example, registration verification should be included because it establishes a cookie session.
 
 **What it means in practice**
 
@@ -178,6 +178,7 @@ In cookie mode:
 | `ValidateSession` | `true` | Check the cookie against the security stamp and account status. See [Session validation](#session-validation). |
 | `ValidationInterval` | `null` (Identity's 30 minutes) | How often the check runs. Must not be negative. |
 | `TrustedOrigins` | empty | Extra origins allowed to send state-changing requests. Empty trusts only the application's own origin. |
+| `TrustedUnauthorizedApis` | empty | Exact paths of anonymous state-changing APIs that the host application's origin middleware must protect even without a session cookie. Paths start with `/` and contain no query or fragment. |
 
 The "AddCookieSession only" options are ignored when you register the cookie yourself with `AddCookie`; set the equivalent on the cookie options.
 
