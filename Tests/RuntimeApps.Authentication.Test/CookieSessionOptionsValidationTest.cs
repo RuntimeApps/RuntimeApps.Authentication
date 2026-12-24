@@ -51,6 +51,26 @@ namespace RuntimeApps.Authentication.Test {
         public void MalformedOrigins_FailStartup(string origin) =>
             AssertRejected(options => options.TrustedOrigins.Add(origin), "TrustedOrigins entry");
 
+        [Theory]
+        [InlineData("/api/register/verify")]
+        [InlineData("/api/password/forgot")]
+        public void ValidTrustedUnauthorizedApis_AreAccepted(string path) =>
+            Resolve(options => options.TrustedUnauthorizedApis.Add(path));
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("api/register/verify")]
+        [InlineData(" /api/register/verify")]
+        [InlineData("/api/register/verify?token=x")]
+        [InlineData("/api/register/verify#fragment")]
+        [InlineData(null)]
+        public void InvalidTrustedUnauthorizedApis_FailStartup(string path) =>
+            AssertRejected(options => options.TrustedUnauthorizedApis.Add(path), "TrustedUnauthorizedApis entry");
+
+        [Fact]
+        public void NullTrustedUnauthorizedApis_FailsStartup() =>
+            AssertRejected(options => options.TrustedUnauthorizedApis = null, "TrustedUnauthorizedApis must not be null");
+
         [Fact]
         public void NullOriginList_FailsStartup() =>
             AssertRejected(options => options.TrustedOrigins = null, "TrustedOrigins must not be null");
