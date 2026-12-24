@@ -32,6 +32,19 @@ namespace RuntimeApps.Authentication.Features.Account.Services {
             if(options.ValidationInterval < TimeSpan.Zero)
                 failures.Add("Cookie session: ValidationInterval must not be negative.");
 
+            if(options.TrustedUnauthorizedApis == null) {
+                failures.Add("Cookie session: TrustedUnauthorizedApis must not be null.");
+            }
+            else {
+                foreach(var path in options.TrustedUnauthorizedApis) {
+                    if(string.IsNullOrWhiteSpace(path) || path[0] != '/' ||
+                       path.Contains('?') || path.Contains('#') ||
+                       !string.Equals(path, path.Trim(), StringComparison.Ordinal)) {
+                        failures.Add($"Cookie session: TrustedUnauthorizedApis entry '{path}' is not valid. Use an absolute request path starting with '/' and without a query or fragment, for example /api/register/verify.");
+                    }
+                }
+            }
+
             if(options.TrustedOrigins == null) {
                 failures.Add("Cookie session: TrustedOrigins must not be null.");
             }
